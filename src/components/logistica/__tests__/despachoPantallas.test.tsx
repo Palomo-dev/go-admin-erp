@@ -143,8 +143,8 @@ describe('Asignar domiciliario (2800:8231)', () => {
     await waitFor(() => expect(onAsignado).toHaveBeenCalled());
     // Sin vehículo elegido: la base usa el del envío o el por defecto (regla 4.5).
     expect(assignVehicleAndDriver.mock.calls).toEqual([
-      ['a', null, 'd1', undefined, { sinVehiculo: null, excepcion: null }],
-      ['b', null, 'd1', undefined, { sinVehiculo: null, excepcion: null }],
+      ['a', null, 'd1', undefined, { sinVehiculo: null, excepcion: null, fechaManual: false }],
+      ['b', null, 'd1', undefined, { sinVehiculo: null, excepcion: null, fechaManual: false }],
     ]);
     expect(errores).toEqual([]);
   });

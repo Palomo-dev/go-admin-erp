@@ -12,7 +12,7 @@ import type { WebOrder } from '@/lib/services/webOrdersService';
 import type { EnvioDePedido } from '@/lib/services/logistica/despachoService';
 import { esTransportadora, hitosDelEnvio, momentoAvisoDeHito } from '@/lib/pos/pedidosWeb/entregaEnvio';
 import { vehiculoDelEnvio } from '@/lib/logistica/vehiculoAsignacion';
-import { formatTimeInTz } from '@/lib/utils/dateDisplay';
+import { formatAproxEnZona } from '@/lib/utils/dateDisplay';
 import { IconoCabecera } from './IconoCabecera';
 
 interface OrderTimelineCardProps {
@@ -93,7 +93,7 @@ export function OrderTimelineCard({ order, timezone, envio }: OrderTimelineCardP
       const momentoAviso = momento && h.estado !== 'pendiente' && !avisosPuestos.has(momento) ? (avisosPuestos.add(momento), momento) : null;
       const horaPendiente =
         h.estado === 'pendiente' && h.canonico === 'delivered' && order.estimated_delivery_at
-          ? tE('aprox', { hora: formatTimeInTz(order.estimated_delivery_at, timezone) })
+          ? tE('aprox', { hora: formatAproxEnZona(order.estimated_delivery_at, timezone) })
           : null;
       return {
         clave: h.clave,

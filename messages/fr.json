@@ -69369,6 +69369,12 @@
           "DOMICILIARIO_NO_COBRA": "Ce livreur n'encaisse pas le paiement à la livraison et cet envoi a un montant à encaisser.",
           "ENVIO_AJENO": "Cet envoi appartient à un autre livreur.",
           "SIN_PERMISO": "Seuls ceux qui expédient peuvent attribuer : caissiers et administrateurs."
+        },
+        "fecha": {
+          "etiqueta": "Date de livraison estimée",
+          "ayuda": "Calculée à partir d'aujourd'hui avec les délais de Paramètres › Ventes › Commandes en ligne. Modifiez-la si cet envoi arrive un autre jour.",
+          "ayudaManual": "Cette date s'applique aux envois de la tournée, à la commande et à l'avis au client.",
+          "placeholder": "Sans date"
         }
       },
       "impresion": {
@@ -70372,6 +70378,7 @@
       "pieDespachado": "Expédié {fecha}",
       "pieTransportadora": "Remis au transporteur {fecha}",
       "pieImpreso": "Imprimé {fecha}",
+      "pieEntregaEstimada": "Livraison estimée {fecha}",
       "pedidoWeb": "Commande web {numero}",
       "vehiculoMoto": "Moto {placa}",
       "vehiculoCarro": "Voiture {placa}",
@@ -72105,7 +72112,7 @@
       "dias": "{n, plural, one {# jour} other {# jours}}"
     },
     "fabrica": {
-      "nota": "Valeurs d’usine : commerce, préparer en 1 jour et livrer en 5 jours ; restaurant, 30 min et 30 min. Ce sont les mêmes qu’aujourd’hui : rien ne change tant que vous ne les modifiez pas.",
+      "nota": "Valeurs par défaut : commerce, préparer 1 jour et livrer 15 jours ; restaurant, 30 min et 30 min. Le délai de livraison est aussi compté à l'expédition (attribuer un livreur ou « En livraison »), pour que le client reçoive une date à jour.",
       "restablecer": "Rétablir"
     },
     "automatica": {

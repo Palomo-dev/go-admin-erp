@@ -537,6 +537,14 @@ class WebOrdersService {
 
     if (error) throw error;
 
+    // «En reparto»: la fecha estimada se cuenta desde este despacho (tiempos de Configuración ›
+    // Ventas › Pedidos online) y queda igual en el pedido y en su envío, ANTES del aviso. Si el
+    // operario mandó su propia hora de entrega (`estimated_delivery_at`), esa manda.
+    if (status === 'in_delivery' && !options?.estimated_delivery_at && typeof window !== 'undefined') {
+      const { sincronizarFechaEstimada } = await import('@/lib/logistica/fechaEstimadaApi');
+      await sincronizarFechaEstimada({ pedidos: [orderId], momento: 'despacho' });
+    }
+
     if (control.esperarAviso) await this.avisarCambioEstado(orderId, status);
     else void this.avisarCambioEstado(orderId, status);
   }

@@ -124,6 +124,7 @@ describe('Logística 1b · hoja «Asignar» con vehículo', () => {
     expect(mockAsignar).toHaveBeenCalledWith('e1', 'v2', 'd1', undefined, {
       sinVehiculo: null,
       excepcion: { motivo: 'Entrega urgente', supervisorId: 'u2', pin: '000000' },
+      fechaManual: false,
     });
     expect(onAsignado).not.toHaveBeenCalled();
     expect(errores).toEqual([]);
@@ -141,7 +142,7 @@ describe('Logística 1b · hoja «Asignar» con vehículo', () => {
     await waitFor(() => expect(boton.disabled).toBe(false));
     fireEvent.click(boton);
     await waitFor(() => expect(onAsignado).toHaveBeenCalled());
-    expect(mockAsignar).toHaveBeenCalledWith('e1', null, 'd2', undefined, { sinVehiculo: 'bicycle', excepcion: null });
+    expect(mockAsignar).toHaveBeenCalledWith('e1', null, 'd2', undefined, { sinVehiculo: 'bicycle', excepcion: null, fechaManual: false });
     expect(errores).toEqual([]);
   });
 

@@ -429,6 +429,8 @@ class WebOrderConfirmationService {
       console.error('Error actualizando web_order:', updateError);
       throw new Error(`Error vinculando pedido con venta: ${updateError.message}`);
     }
+    // El envío (paso 6) se creó antes de guardar los tiempos: se le copia la fecha estimada.
+    if (shipmentId) await deliveryIntegrationService.completarFechaEstimadaEnvio(supabase, order.id, order.organization_id);
 
     if (pagarPorPasarelaTrasConfirmar) {
       return {
@@ -605,6 +607,8 @@ class WebOrderConfirmationService {
     } else {
       // Sin «Marcar como pagado», o sin E4: nada más que hacer aquí.
     }
+    // El envío se creó antes de que el pedido tuviera sus tiempos guardados: se copia la fecha.
+    if (shipmentId) await deliveryIntegrationService.completarFechaEstimadaEnvio(supabase, order.id, order.organization_id);
     const pasarela = pagarPorPasarelaTrasConfirmar ? await this.pagarPasarelaTrasConfirmar(order, saleId) : {};
 
     return {

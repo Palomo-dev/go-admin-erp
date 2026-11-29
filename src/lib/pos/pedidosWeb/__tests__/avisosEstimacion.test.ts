@@ -28,8 +28,9 @@ const CASOS = [
   // 22:00 en Bogotá ya es 9-nov en UTC: sigue siendo «hoy» en la zona de la org.
   { nombre: 'mismo día, ya mañana en UTC', instante: '2026-11-09T03:00:00Z', corto: 'hoy, 22:00', frase: 'hoy alrededor de las 22:00' },
   { nombre: 'mañana', instante: '2026-11-09T19:26:56Z', corto: 'mañana, 14:26', frase: 'mañana alrededor de las 14:26' },
-  { nombre: '+3 días', instante: '2026-11-11T19:26:56Z', corto: 'mié 11 nov, 14:26', frase: 'alrededor del mié 11 nov a las 14:26' },
-  { nombre: '+18 días', instante: '2026-11-26T19:26:56Z', corto: 'jue 26 nov, 14:26', frase: 'alrededor del jue 26 nov a las 14:26' },
+  // Otro día (2026-11-28): el día y el mes completos, sin la hora del despacho.
+  { nombre: '+3 días', instante: '2026-11-11T19:26:56Z', corto: 'mié 11 nov, 14:26', frase: 'el miércoles 11 de noviembre' },
+  { nombre: '+18 días', instante: '2026-11-26T19:26:56Z', corto: 'jue 26 nov, 14:26', frase: 'el jueves 26 de noviembre' },
 ];
 
 describe('formatEstimateInTz', () => {
@@ -57,13 +58,15 @@ describe('textoAviso (WhatsApp y texto del correo)', () => {
 
   it.each(CASOS)('confirmado, $nombre: la promesa lleva el día', ({ instante, frase }) => {
     const t = textoAviso('confirmado', base(instante, instante));
-    expect(t).toContain(`Estará listo ${frase} y llegará a tu dirección ${frase} (hora de Bogota).`);
+    // La zona solo acompaña a una hora (hoy / mañana).
+    const zona = frase.startsWith('el ') ? '' : ' (hora de Bogota)';
+    expect(t).toContain(`Estará listo ${frase} y llegará a tu dirección ${frase}${zona}.`);
   });
 
   it('el caso real: listo el 11-nov y entrega el 26-nov, nunca solo «14:26»', () => {
     const t = textoAviso('confirmado', base('2026-11-11T19:26:56Z', '2026-11-26T19:26:56Z'));
     expect(t).toContain(
-      'Estará listo alrededor del mié 11 nov a las 14:26 y llegará a tu dirección alrededor del jue 26 nov a las 14:26 (hora de Bogota).',
+      'Estará listo el miércoles 11 de noviembre y llegará a tu dirección el jueves 26 de noviembre.',
     );
     expect(t).not.toMatch(/alrededor de las 14:26/);
     expect(t).toContain('Ya estamos alistando tu pedido WO-333-1.');
@@ -71,7 +74,7 @@ describe('textoAviso (WhatsApp y texto del correo)', () => {
 
   it('en camino también lleva el día', () => {
     const t = textoAviso('en_camino', base('2026-11-11T19:26:56Z', '2026-11-26T19:26:56Z'));
-    expect(t).toContain('Llega alrededor del jue 26 nov a las 14:26 (hora de Bogota).');
+    expect(t).toContain('Llega el jueves 26 de noviembre.');
   });
 
   it('un restaurante sigue «preparando»', () => {

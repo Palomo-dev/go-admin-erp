@@ -14,7 +14,8 @@ import { webOrdersService, type WebOrder, type WebOrderStatus } from '@/lib/serv
 import { esDomicilio } from '@/lib/pos/pedidosWeb/tipoEntrega';
 import { type EstimatedTime, timeToMs, formatEstimatedTime } from '../components';
 import { useTiemposPedidos } from '@/components/pos/pedidos-online/tiempos/useTiemposPedidos';
-import { aTiempoDialogo, resolverTiempos, verticalDeTipo } from '@/lib/pos/pedidosWeb/tiemposPedidos';
+import { sincronizarFechaEstimada } from '@/lib/logistica/fechaEstimadaApi';
+import { aTiempoDialogo, FABRICA_ENTREGA_COMERCIO, resolverTiempos, verticalDeTipo } from '@/lib/pos/pedidosWeb/tiemposPedidos';
 import { claveRubro } from '@/lib/pos/pedidosWeb/rubroPedidos';
 import { useRubroPedidos } from '@/components/pos/pedidos-online/rubroPedidosUi';
 
@@ -110,7 +111,7 @@ export function useWebOrderDetail(orderId: string): UseWebOrderDetailReturn {
     isRetail ? { value: 1, unit: 'days' } : { value: 30, unit: 'minutes' }
   );
   const [transitTime, setTransitTime] = useState<EstimatedTime>(
-    isRetail ? { value: 5, unit: 'days' } : { value: 30, unit: 'minutes' }
+    isRetail ? aTiempoDialogo(FABRICA_ENTREGA_COMERCIO) : { value: 30, unit: 'minutes' }
   );
   const [markAsPaid, setMarkAsPaid] = useState(false);
   // Tiempos de Configuración › Punto de venta › Pedidos online: los de la sede y el tipo de
@@ -204,6 +205,10 @@ export function useWebOrderDetail(orderId: string): UseWebOrderDetailReturn {
       .eq('organization_id', organizationId);
 
     if (error) throw error;
+    // «En reparto»: fecha estimada contada desde este despacho, igual en pedido y envío, antes del aviso.
+    if (status === 'in_delivery' && !extraData?.estimated_delivery_at) {
+      await sincronizarFechaEstimada({ pedidos: [orderId], momento: 'despacho' });
+    }
     // Correo al cliente con el nuevo estado (best-effort, en el servidor).
     void webOrdersService.avisarCambioEstado(orderId, status);
   };
@@ -315,14 +320,10 @@ export function useWebOrderDetail(orderId: string): UseWebOrderDetailReturn {
   const handleStartDelivery = async () => {
     setActionLoading(true);
     try {
-      // Para retail, el tiempo de entrega se calcula en días, no minutos.
-      // Usar el estimated_delivery_at que ya se calculó al confirmar el pedido.
-      // Si no existe, dejar que el ERP lo calcule después (no hardcodear 30 min).
-      const extraData: Record<string, unknown> = {};
-      if (order?.estimated_delivery_at) {
-        extraData.estimated_delivery_at = order.estimated_delivery_at;
-      }
-      await updateOrderStatus('in_delivery', extraData);
+      // La fecha estimada de entrega se vuelve a contar desde este despacho con los tiempos de
+      // Configuración › Ventas › Pedidos online (`webOrdersService`, 2026-11-28): ya no se reenvía
+      // la que se calculó al confirmar, que en un comercio que despacha días después queda vencida.
+      await updateOrderStatus('in_delivery', {});
       toast({ title: t('useWebOrderDetail.pedidoCamino') });
       loadOrder();
     } catch {

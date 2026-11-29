@@ -25,7 +25,7 @@ jest.mock('@/lib/hooks/useOrganization', () => ({
 
 const mockCrearEnvio = jest.fn(async () => ({ id: 'ship-1' }));
 jest.mock('../deliveryIntegrationService', () => ({
-  deliveryIntegrationService: { createShipmentFromWebOrder: (...a: unknown[]) => mockCrearEnvio(...(a as [])) },
+  deliveryIntegrationService: { createShipmentFromWebOrder: (...a: unknown[]) => mockCrearEnvio(...(a as [])), completarFechaEstimadaEnvio: async () => undefined },
 }));
 
 jest.spyOn(console, 'error').mockImplementation(() => {});

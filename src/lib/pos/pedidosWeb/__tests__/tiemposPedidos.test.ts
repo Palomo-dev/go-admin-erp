@@ -29,7 +29,8 @@ function dialogoDeHoy(typeId: number | null | undefined) {
   const orgTypeId = typeId ?? 3;
   const isRetail = orgTypeId === 3;
   const prepTime = isRetail ? { value: 1, unit: 'days' } : { value: 30, unit: 'minutes' };
-  const transitTime = isRetail ? { value: 5, unit: 'days' } : { value: 30, unit: 'minutes' };
+  // Comercio: 15 días desde 2026-11-28 (antes 5; con 5 la fecha quedaba vencida al despachar tarde).
+  const transitTime = isRetail ? { value: 15, unit: 'days' } : { value: 30, unit: 'minutes' };
   return { prepTime, transitTime };
 }
 
@@ -71,10 +72,10 @@ describe('valores de fábrica = los de hoy', () => {
     }
   });
 
-  test('comercio 1 día / 5 días; restaurante 30 min / 30 min; recoger sin entrega', () => {
+  test('comercio 1 día / 15 días (desde 2026-11-28); restaurante 30 min / 30 min; recoger sin entrega', () => {
     expect(tiemposDeFabrica('comercio')).toEqual({
-      domicilio: { alistar: { valor: 1, unidad: 'dias' }, entrega: { valor: 5, unidad: 'dias' } },
-      transportadora: { alistar: { valor: 1, unidad: 'dias' }, entrega: { valor: 5, unidad: 'dias' } },
+      domicilio: { alistar: { valor: 1, unidad: 'dias' }, entrega: { valor: 15, unidad: 'dias' } },
+      transportadora: { alistar: { valor: 1, unidad: 'dias' }, entrega: { valor: 15, unidad: 'dias' } },
       recoger: { alistar: { valor: 1, unidad: 'dias' }, entrega: null },
     });
     expect(tiemposDeFabrica('restaurante').domicilio).toEqual({ alistar: { valor: 30, unidad: 'minutos' }, entrega: { valor: 30, unidad: 'minutos' } });

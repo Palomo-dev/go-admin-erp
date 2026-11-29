@@ -15,6 +15,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { DatosAviso, MomentoAviso } from '@/lib/pos/pedidosWeb/avisosCliente';
 import { resolverContextoMoneda } from '@/lib/services/monedaOrganizacion';
 import { crearFormateadorMoneda } from '@/lib/utils/moneda';
+import { estimacionDeDia, estimacionEnZona, type EstimacionEnZona } from '@/lib/utils/dateDisplay';
+import { toPlainDate } from '@/lib/utils/dateCore';
+import { getOrganizationTimezone } from '@/lib/services/organizationTimezoneService';
 
 export interface EnvioDelPedido {
   id: string;
@@ -59,6 +62,19 @@ export async function envioDelPedidoWeb(db: SupabaseClient, organizationId: numb
   };
 }
 
+/**
+ * Entrega aprox. del aviso «en camino» a partir del día del envío y el instante del pedido. Puro.
+ * Mismo día → el instante del pedido (con hora); otro día o sin instante → el día del envío.
+ */
+export function entregaAproxDelEnvio(diaEnvio: string | null, instantePedido: string | null, zona: string, ahora: Date = new Date()): EstimacionEnZona | null {
+  if (!diaEnvio) return instantePedido ? estimacionEnZona(instantePedido, zona, ahora) : null;
+  if (instantePedido) {
+    const d = new Date(instantePedido);
+    if (!Number.isNaN(d.getTime()) && toPlainDate(d, zona) === diaEnvio.slice(0, 10)) return estimacionEnZona(d, zona, ahora);
+  }
+  return estimacionDeDia(diaEnvio, zona, ahora);
+}
+
 /** Lo que agrega el envío al aviso de «en camino» o «entregado». Sin envío: nada. */
 export async function datosEnvioParaAviso(
   db: SupabaseClient,
@@ -80,6 +96,17 @@ export async function datosEnvioParaAviso(
   if (envio.codMonto > 0) {
     const moneda = await resolverContextoMoneda(db, organizationId, envio.moneda);
     extra.pagaAlRecibir = crearFormateadorMoneda(moneda)(envio.codMonto);
+  }
+
+  // «En camino»: la entrega aprox. sale de la fecha del ENVÍO (recalculada al despachar), no de la
+  // que se guardó al confirmar. Si el pedido cae el mismo día, se usa la suya (con hora); si no, el
+  // día del envío sin hora. Así el aviso nunca dice una fecha distinta a la del envío.
+  if (momento === 'en_camino' && envio.fechaEstimada) {
+    const zona = await getOrganizationTimezone(organizationId, db);
+    const { data } = await db.from('web_orders').select('estimated_delivery_at').eq('id', orderId).eq('organization_id', organizationId).maybeSingle();
+    const instante = (data as { estimated_delivery_at?: string | null } | null)?.estimated_delivery_at ?? null;
+    const entrega = entregaAproxDelEnvio(envio.fechaEstimada, instante, zona);
+    if (entrega) extra.entregaAprox = entrega;
   }
 
   if (momento === 'en_camino' && envio.codRequerido) {

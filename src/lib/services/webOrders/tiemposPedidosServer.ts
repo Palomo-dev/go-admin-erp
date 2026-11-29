@@ -48,7 +48,7 @@ export async function guardarAjustesTiempos(db: SupabaseClient, organizationId: 
   return { ok: true };
 }
 
-interface PedidoTiempos {
+export interface PedidoTiempos {
   organization_id: number;
   branch_id?: number | null;
   delivery_type?: string | null;
@@ -56,7 +56,7 @@ interface PedidoTiempos {
 }
 
 /** Días de tránsito de la tarifa activa del destino (o de cualquiera con días), o null. */
-async function diasTransitoTarifa(db: SupabaseClient, pedido: PedidoTiempos): Promise<number | null> {
+export async function diasTransitoTarifa(db: SupabaseClient, pedido: PedidoTiempos): Promise<number | null> {
   const base = () =>
     db
       .from('shipping_rates')

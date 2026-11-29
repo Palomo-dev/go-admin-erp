@@ -19,7 +19,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Info, Search, UserPlus } from 'lucide-react';
-import { AvatarIniciales, StatusBadge, clasesBoton } from '@/components/kit';
+import { AvatarIniciales, CampoFecha, FormField, StatusBadge, clasesBoton } from '@/components/kit';
 import { HojaDetalle } from '@/components/kit/HojaDetalle';
 import { AvisoTonal } from '@/components/kit/AvisoTonal';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -61,6 +61,7 @@ import {
 } from '@/lib/logistica/domiciliarios';
 import { normalizarTexto } from '@/lib/logistica/presentacionEnvio';
 import { RUTAS_LOGISTICA } from '@/lib/logistica/rutas';
+import { fechaInicialHoja, previaFechasEstimadas } from '@/lib/logistica/fechaEstimadaApi';
 
 export interface ResultadoAsignacion {
   asignados: string[];
@@ -117,6 +118,12 @@ export function HojaAsignarDomiciliario({
   const [autorizadores, setAutorizadores] = useState<AutorizadorAsignacion[] | null>(null);
   const [imprimir, setImprimir] = useState(true);
   const [ocupado, setOcupado] = useState(false);
+  // «Fecha estimada de entrega» (opcional): la cuenta desde hoy con los tiempos de Configuración ›
+  // Ventas › Pedidos online, por envío. Si la persona la cambia, esa fecha va a todos los envíos de
+  // la ruta y queda marcada como puesta a mano.
+  const [fechasCalculadas, setFechasCalculadas] = useState<Record<string, string | null>>({});
+  const [fechaEntrega, setFechaEntrega] = useState('');
+  const [fechaEditada, setFechaEditada] = useState(false);
 
   const ruta = useMemo(() => ordenSugeridoRuta(resumenSeleccion(envios).asignables), [envios]);
   const resumen = useMemo(() => resumenSeleccion(ruta), [ruta]);
@@ -181,6 +188,24 @@ export function HojaAsignarDomiciliario({
   const opcionElegida = drivers?.find((o) => o.driver.id === elegido) ?? null;
   const idsRuta = useMemo(() => ruta.map((e) => e.id), [ruta]);
   const claveRuta = idsRuta.join(',');
+
+  useEffect(() => {
+    if (!abierto || idsRuta.length === 0) return;
+    let cancelado = false;
+    setFechaEditada(false);
+    setFechaEntrega('');
+    setFechasCalculadas({});
+    previaFechasEstimadas(idsRuta).then((f) => {
+      if (cancelado) return;
+      setFechasCalculadas(f);
+      setFechaEntrega(fechaInicialHoja(f, idsRuta));
+    });
+    return () => {
+      cancelado = true;
+    };
+    // Una vez por apertura y por ruta.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [abierto, claveRuta]);
 
   // vehicles.id → nombre de quien lo tiene por defecto («por defecto de Luisa»).
   const defectoDe = useMemo(() => {
@@ -256,7 +281,13 @@ export function HojaAsignarDomiciliario({
     let detenido: ResultadoAsignacionRpc | null = null;
     for (const e of ruta) {
       try {
-        const r = await deliveryIntegrationService.assignVehicleAndDriver(e.id, vehiculoId, opcionElegida.driver.id, undefined, { sinVehiculo, excepcion: excepcion ?? null });
+        // Sin tocar el campo: la cuenta de cada envío. Cambiada a mano: esa fecha para toda la ruta.
+        const fecha = fechaEditada ? fechaEntrega || undefined : fechasCalculadas[e.id] ?? undefined;
+        const r = await deliveryIntegrationService.assignVehicleAndDriver(e.id, vehiculoId, opcionElegida.driver.id, fecha, {
+          sinVehiculo,
+          excepcion: excepcion ?? null,
+          fechaManual: fechaEditada && !!fechaEntrega,
+        });
         asignados.push(e.id);
         if (r.asignacion?.estado === 'asignado_con_avisos') conAvisos += 1;
       } catch (err) {
@@ -484,6 +515,24 @@ export function HojaAsignarDomiciliario({
         )}
 
         <section className="flex flex-col gap-3">
+          <FormField etiqueta={t('fecha.etiqueta')} ayuda={fechaEditada ? t('fecha.ayudaManual') : t('fecha.ayuda')}>
+            {(campo) => (
+              <CampoFecha
+                id={campo.id}
+                aria-describedby={campo['aria-describedby']}
+                valor={fechaEntrega}
+                onValorChange={(v) => {
+                  setFechaEntrega(v);
+                  setFechaEditada(v !== fechaInicialHoja(fechasCalculadas, idsRuta));
+                }}
+                min={getToday()}
+                hoy={getToday()}
+                limpiable={false}
+                placeholder={t('fecha.placeholder')}
+                disabled={ocupado}
+              />
+            )}
+          </FormField>
           {onImprimirGuias && (
             <label className="flex items-center gap-3 text-sm text-fg">
               <Checkbox checked={imprimir} onCheckedChange={(v) => setImprimir(v === true)} />

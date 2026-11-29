@@ -9,7 +9,7 @@ import { crearBaseFalsa, type Fila } from './baseFalsa';
 import { construirCatalogo, SERVICIOS, conteoPorGrupo } from '../catalogoConexiones';
 import { RUTA_WEBHOOK_POR_CONECTOR, urlWebhookDeConector } from '../urlsWebhook';
 import { LLAVES, validarFormatoLlaves } from '../definicionesLlaves';
-import { enlazarUso, guardarLlaves, probarConexion } from '../conexiones.server';
+import { cambiarEstado, enlazarUso, guardarLlaves, metodoGuardadoDeConexion, probarConexion } from '../conexiones.server';
 import { enmascararSecreto } from '../secretosConexion';
 
 const ORG = 7;
@@ -216,5 +216,62 @@ describe('enlazarUso', () => {
     const r = await enlazarUso(base.db, ACTOR, CONEXION, { tienda: true, pos: false, sucursales: [] });
     expect(r).toEqual({ metodo: 'wompi', creado: true });
     expect(base.tablas.organization_payment_methods.find((m) => m.payment_method_code === 'card')).toEqual({ id: 9, organization_id: ORG, payment_method_code: 'card', settings: { a: 1 } });
+  });
+
+  it('fila nueva: queda activa (is_active true) con la tienda que se eligió', async () => {
+    const base = baseConMetodo(null);
+    await enlazarUso(base.db, ACTOR, CONEXION, { tienda: true, pos: false, sucursales: [] });
+    expect(base.tablas.organization_payment_methods.find((m) => m.payment_method_code === 'wompi')).toMatchObject({ integration_connection_id: CONEXION, is_active: true, show_on_website: true });
+  });
+
+  it('fila existente apagada en Finanzas (is_active false): sigue apagada tras guardar el uso (t582u)', async () => {
+    const base = baseConMetodo({ integration_connection_id: CONEXION, is_active: false, show_on_website: false, settings: { usar_en_pos: true } });
+    await enlazarUso(base.db, ACTOR, CONEXION, { tienda: false, pos: false, sucursales: [] });
+    expect(base.tablas.organization_payment_methods[0]).toMatchObject({ is_active: false, show_on_website: false, settings: { usar_en_pos: false } });
+    await enlazarUso(base.db, ACTOR, CONEXION, { tienda: true, pos: true, sucursales: [] });
+    expect(base.tablas.organization_payment_methods[0].is_active).toBe(false);
+  });
+
+  it('fila existente activa: sigue activa', async () => {
+    const base = baseConMetodo({ integration_connection_id: null, is_active: true, show_on_website: true, settings: {} });
+    await enlazarUso(base.db, ACTOR, CONEXION, { tienda: true, pos: false, sucursales: [] });
+    expect(base.tablas.organization_payment_methods[0]).toMatchObject({ is_active: true, show_on_website: true, integration_connection_id: CONEXION });
+  });
+});
+
+describe('metodoGuardadoDeConexion (estado inicial de «Dónde se usa»)', () => {
+  const base = (metodo: Fila | null) =>
+    baseWompi({ organization_payment_methods: metodo ? [{ id: 5, organization_id: ORG, payment_method_code: 'wompi', ...metodo }] : [] });
+
+  it('fila guardada con show_on_website false → tienda false, con su POS y sus sucursales', async () => {
+    const b = base({ integration_connection_id: CONEXION, is_active: true, show_on_website: false, settings: { usar_en_pos: true }, branch_ids: [2] });
+    await expect(metodoGuardadoDeConexion(b.db, ORG, CONEXION, 'wompi')).resolves.toEqual({ codigo: 'wompi', activo: true, tienda: false, pos: true, sucursales: [2] });
+  });
+
+  it('fila sin enlazar también cuenta (es la que enlazarUso actualizaría)', async () => {
+    const b = base({ integration_connection_id: null, is_active: false, show_on_website: true, settings: {} });
+    await expect(metodoGuardadoDeConexion(b.db, ORG, CONEXION, 'wompi')).resolves.toEqual({ codigo: 'wompi', activo: false, tienda: true, pos: null, sucursales: null });
+  });
+
+  it('sin fila o enlazada a otra conexión → null (valores por defecto)', async () => {
+    await expect(metodoGuardadoDeConexion(base(null).db, ORG, CONEXION, 'wompi')).resolves.toBeNull();
+    const otra = base({ integration_connection_id: 'dddddddd-dddd-4ddd-8ddd-000000000001', is_active: true, show_on_website: true });
+    await expect(metodoGuardadoDeConexion(otra.db, ORG, CONEXION, 'wompi')).resolves.toBeNull();
+  });
+});
+
+describe('cambiarEstado · desconectar', () => {
+  it('desenlaza el método y lo saca de la tienda (no puede cobrar), sin tocar sus demás ajustes', async () => {
+    const base = baseWompi({
+      integration_connections: [{ id: CONEXION, organization_id: ORG, connector_id: CONECTOR_WOMPI, environment: 'production', status: 'connected', settings: {} }],
+      integration_credentials: [{ connection_id: CONEXION, purpose: 'public_key', secret_ref: 'x', status: 'active' }],
+      organization_payment_methods: [
+        { id: 5, organization_id: ORG, payment_method_code: 'wompi', integration_connection_id: CONEXION, is_active: true, show_on_website: true, settings: { propio: 1 } },
+        { id: 6, organization_id: ORG, payment_method_code: 'cash', integration_connection_id: null, is_active: true, show_on_website: true },
+      ],
+    });
+    await expect(cambiarEstado(base.db, ACTOR, CONEXION, 'desconectar')).resolves.toEqual({ estado: 'revoked' });
+    expect(base.tablas.organization_payment_methods[0]).toMatchObject({ integration_connection_id: null, show_on_website: false, is_active: true, settings: { propio: 1 } });
+    expect(base.tablas.organization_payment_methods[1]).toMatchObject({ show_on_website: true });
   });
 });

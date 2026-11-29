@@ -361,6 +361,46 @@ export async function detalleConexion(db: SupabaseClient, organizationId: number
     webhookOrigen: webhook.origen,
     webhookSinDominio: webhook.sinDominioVerificado,
     asistenteLlaves: (Object.values(LLAVES).find((d) => d.conector === con?.code)?.proveedor ?? null) as ProveedorLlaves | null,
+    metodoGuardado: await metodoGuardadoDeConexion(db, organizationId, id, Object.values(LLAVES).find((d) => d.conector === con?.code)?.metodoPago ?? null),
+  };
+}
+
+/** Lo guardado en el método de pago que «Dónde se usa» actualizaría (para no partir de los valores por defecto). */
+export interface MetodoGuardado {
+  codigo: string;
+  activo: boolean;
+  tienda: boolean;
+  /** `settings.usar_en_pos`; null si nunca se guardó. */
+  pos: boolean | null;
+  sucursales: number[] | null;
+}
+
+/**
+ * El método de pago que `enlazarUso` actualizaría para esta conexión: el del código del proveedor,
+ * enlazado a ESTA conexión o sin enlazar. Si cobra con otra conexión (enlazarUso daría 409) o no
+ * existe, null.
+ */
+export async function metodoGuardadoDeConexion(db: SupabaseClient, organizationId: number, id: string, codigo: string | null): Promise<MetodoGuardado | null> {
+  if (!codigo) return null;
+  const { data, error } = await db
+    .from('organization_payment_methods')
+    .select('payment_method_code, integration_connection_id, is_active, show_on_website, settings, branch_ids')
+    .eq('organization_id', organizationId)
+    .eq('payment_method_code', codigo)
+    .limit(1);
+  if (error) throw new Error(`organization_payment_methods: ${error.message}`);
+  const m = ((data as Fila[] | null) ?? [])[0];
+  if (!m) return null;
+  const enlazada = texto(m.integration_connection_id);
+  if (enlazada && enlazada !== id) return null;
+  const pos = fila(m.settings).usar_en_pos;
+  const sucursales = Array.isArray(m.branch_ids) ? (m.branch_ids as unknown[]).map(Number).filter((n) => Number.isFinite(n)) : [];
+  return {
+    codigo: texto(m.payment_method_code),
+    activo: m.is_active === true,
+    tienda: m.show_on_website === true,
+    pos: typeof pos === 'boolean' ? pos : null,
+    sucursales: sucursales.length ? sucursales : null,
   };
 }
 
@@ -748,8 +788,9 @@ export async function enlazarUso(db: SupabaseClient, actor: Actor, id: string, u
     const { error: e2 } = await db
       .from('organization_payment_methods')
       .update({
+        // Fila EXISTENTE: se respeta su «Activo» (si se apagó en Finanzas › Métodos de pago, sigue
+        // apagada; volver a pasar por el asistente no la enciende sola).
         integration_connection_id: id,
-        is_active: true,
         show_on_website: uso.tienda,
         branch_ids: uso.sucursales.length ? uso.sucursales : null,
         settings: ajustes(actual.settings),
@@ -791,9 +832,10 @@ export async function cambiarEstado(db: SupabaseClient, actor: Actor, id: string
   if (error) throw new Error(`integration_connections: ${error.message}`);
   if (destino === 'revoked') {
     // Las credenciales quedan revocadas (no se borran: trazabilidad); los métodos de pago se
-    // desenlazan sin tocar el resto de sus ajustes.
+    // desenlazan y dejan de salir en la tienda, sin tocar el resto de sus ajustes.
     await db.from('integration_credentials').update({ status: 'revoked', updated_at: new Date().toISOString() }).eq('connection_id', id);
-    await db.from('organization_payment_methods').update({ integration_connection_id: null, updated_at: new Date().toISOString() }).eq('organization_id', actor.organizationId).eq('integration_connection_id', id);
+    // Sin conexión ya no puede cobrar: tampoco se ofrece en la tienda.
+    await db.from('organization_payment_methods').update({ integration_connection_id: null, show_on_website: false, updated_at: new Date().toISOString() }).eq('organization_id', actor.organizationId).eq('integration_connection_id', id);
   }
   return { estado: destino };
 }

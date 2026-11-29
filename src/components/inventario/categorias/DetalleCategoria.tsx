@@ -34,6 +34,7 @@ import categoryService, {
 import { accionesDeCategoria, mensajeErrorCategoria, segunPermisos } from './accionesCategoria';
 import { usePermisosCatalogo } from './usePermisosCatalogo';
 import CategoryRulesCard from './CategoryRulesCard';
+import { RedireccionCategoriaCard } from './RedireccionCategoriaCard';
 import { EliminarCategoriaDialog } from './EliminarCategoriaDialog';
 import { MoverCategoriaDialog } from './MoverCategoriaDialog';
 import { etiquetaEstacion, iconoCategoria, RUTAS_CATEGORIAS } from './iconoCategoria';
@@ -594,6 +595,15 @@ export function DetalleCategoria({ uuid }: { uuid: string }) {
               ) : null}
             </div>
           </FormSection>
+
+          {organizationId ? (
+            <RedireccionCategoriaCard
+              organizationId={organizationId}
+              categoria={categoria}
+              todas={todas}
+              puedeEditar={permisos.editar}
+            />
+          ) : null}
 
         </div>
       </div>

@@ -123,6 +123,10 @@ function stepLabel(toolName: string): string {
     explicar_configuracion: 'Revisando la configuración…',
     listar_reportes: 'Consultando tus reportes…',
     consultar_reporte: 'Ejecutando el reporte…',
+    consultar_metodos_pago: 'Consultando los métodos de pago…',
+    consultar_promociones: 'Consultando las promociones vigentes…',
+    consultar_pedido: 'Consultando el pedido…',
+    consultar_tiempos_despacho: 'Consultando los tiempos de despacho…',
   };
   return labels[toolName] ?? 'Preparando la acción…';
 }

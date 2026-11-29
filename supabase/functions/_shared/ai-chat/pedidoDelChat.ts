@@ -37,6 +37,15 @@ export interface MetodoPagoWeb {
   code: string;
   /** Nombre con el que se le ofreció al cliente. */
   name: string;
+  /** `gateway` | `native` (como en el checkout), si se conoce. */
+  type?: string;
+  /** «Usar en la tienda para» (`website_usage`): `solo_anticipo` NO es forma de pago del pedido. */
+  uso?: string;
+}
+
+/** Una pasarela «solo anticipo» solo cobra el anticipo de la contraentrega: nunca es el medio del pedido. */
+function esSoloAnticipo(m: MetodoPagoWeb): boolean {
+  return m.uso === 'solo_anticipo' && m.type !== 'native';
 }
 
 /** Minúsculas, sin tildes ni markdown, con un solo espacio entre palabras. */
@@ -289,7 +298,7 @@ export function metodoPagoDelChat(
   anteriores: MensajeAnterior[],
   metodos: MetodoPagoWeb[],
 ): string | null {
-  const validos = metodos.filter((m) => m && codigoMetodoValido(m.code));
+  const validos = metodos.filter((m) => m && codigoMetodoValido(m.code) && !esSoloAnticipo(m));
   if (validos.length === 0) return null;
 
   const enRespuesta = metodoEnLineasDePago(respuesta, validos) ?? unico(codigosNombrados(respuesta, validos));

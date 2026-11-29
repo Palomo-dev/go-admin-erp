@@ -29,7 +29,11 @@ export interface ConfigCheckout {
   shippingRate: number;
   shippingTitle: string;
   freeShippingThreshold: number;
-  paymentMethods: Array<{ code: string; name: string }>;
+  /**
+   * Formas de pago. `type`/`uso` llegan cuando vienen de `cargarMetodosPagoChat` (lo que lista el
+   * checkout); `metodoPagoDelChat` descarta igual una pasarela «solo anticipo».
+   */
+  paymentMethods: Array<{ code: string; name: string; type?: string; uso?: string }>;
   taxRate: number;
   taxName: string;
   taxIncluded: boolean;
@@ -60,6 +64,45 @@ export interface EntradaPromptEstable {
   tono?: string | null;
   /** `ai_settings.language`. Sin valor: no se agrega bloque de idioma. */
   idioma?: string | null;
+  /**
+   * Bloques ya armados con la configuración REAL de la tienda (`pagosYPromosChat.ts` y
+   * `tiemposDespachoChat.ts`). Van en el prompt ESTABLE: cambian solo cuando cambia la
+   * configuración, no con cada mensaje. Sin ellos el prompt queda exactamente como antes.
+   */
+  /** `textoMetodosPago(...)`: reemplaza la línea «- Métodos de pago: …». */
+  textoPagos?: string | null;
+  /** `textoPromociones(...)`, con la regla de combinación. */
+  textoPromociones?: string | null;
+  /** `textoTiempos(...)`. */
+  textoTiempos?: string | null;
+  /**
+   * Los pedidos del contexto vienen con `formatearPedidoChat` (ESTADO, PAGO, ENVÍO y ENTREGA
+   * ESTIMADA por separado): agrega las reglas para leerlos.
+   */
+  pedidosDetallados?: boolean;
+}
+
+/**
+ * Reglas para usar la configuración real (pagos, promociones, tiempos) y leer los pedidos con
+ * estado y pago por separado. Cada una sale SOLO si llega su bloque: sin datos nuevos, el
+ * prompt no cambia. No reemplaza ninguna regla existente ni las `system_rules` de la org.
+ */
+export function reglasConfiguracion(e: { esRetail: boolean; textoPagos?: string | null; textoPromociones?: string | null; textoTiempos?: string | null; pedidosDetallados?: boolean }): string {
+  let r = '';
+  if (e.esRetail && e.textoPagos) {
+    r += '- PAGOS: ofrece SOLO las formas de pago del bloque MÉTODOS DE PAGO. Una pasarela marcada «solo se usa para pagar el anticipo» NO es forma de pago del pedido: menciónala únicamente para el anticipo de la contraentrega. Explica la contraentrega con sus condiciones tal como están (anticipo, plazo, medios al recibir, transportadora); no inventes otras ni cambies montos.\n';
+  }
+  if (e.esRetail && e.textoPromociones) {
+    r += '- PROMOCIONES: menciona solo las del bloque PROMOCIONES VIGENTES EN LA WEB, con sus condiciones (cantidad o compra mínima, productos, método de pago, días, horario y fin). Si preguntan si se combinan, responde con la REGLA DE COMBINACIÓN y con lo que dice cada una (COMBINABLE / NO combinable). Una que requiere un método de pago que hoy no está disponible no se puede usar. No prometas el valor exacto del descuento: lo calcula el checkout.\n';
+  }
+  if (e.pedidosDetallados) {
+    r += '- ESTADO DEL PEDIDO: cada pedido trae ESTADO, PAGO, ENVÍO y ENTREGA ESTIMADA en líneas separadas. El estado es la línea ESTADO; el pago es otra cosa: no mezcles uno con otro (un pedido pagado y en camino NO está cancelado). Si la línea ESTADO dice «REVISAR CON ASESOR», no afirmes el estado: di que un asesor lo revisa y ofrécelo.\n';
+    r += '- GUÍAS: para seguir el envío, dale al cliente el enlace de «seguimiento» que trae el pedido. Nunca envíes PDF, rótulos, guías impresas ni números internos; si pide la guía, dale ese enlace. Si dice «Aún sin guía», dilo así y no inventes una.\n';
+  }
+  if (e.esRetail && e.textoTiempos) {
+    r += '- TIEMPOS: si el pedido trae ENTREGA ESTIMADA con fecha, usa esa fecha. Si no, usa los TIEMPOS DE DESPACHO CONFIGURADOS como aproximados («entre X y Y días»), nunca como promesa. Si la fecha estimada ya pasó, no la presentes como futura y ofrece un asesor.\n';
+  }
+  return r;
 }
 
 /** Tonos que ofrece Configuración › Chat › IA (`TONE_OPTIONS` en aiSettingsService). */
@@ -192,6 +235,7 @@ export async function cargarInfoOrganizacion(supabase: ClienteDatos, organizatio
  */
 export function construirPromptEstable(entrada: EntradaPromptEstable): string {
     const { systemRules, vertical, orgInfo, checkoutConfig, quickReplies, knowledgeFragments, tono, idioma } = entrada;
+    const { textoPagos, textoPromociones, textoTiempos, pedidosDetallados } = entrada;
     const esRetail = vertical === 'retail';
 
     let systemPrompt = '';
@@ -258,7 +302,10 @@ export function construirPromptEstable(entrada: EntradaPromptEstable): string {
     if (esRetail && checkoutConfig.taxRate > 0) {
       systemPrompt += `- Impuesto: ${checkoutConfig.taxName} ${checkoutConfig.taxRate}%${checkoutConfig.taxIncluded ? ' (incluido en precio)' : ' (se suma al subtotal)'}\n`;
     }
-    if (esRetail) systemPrompt += `- Métodos de pago: ${payMethodNames}\n\n`;
+    if (esRetail && textoPagos) systemPrompt += `\n${textoPagos}\n`;
+    else if (esRetail) systemPrompt += `- Métodos de pago: ${payMethodNames}\n\n`;
+    if (esRetail && textoPromociones) systemPrompt += `${textoPromociones}\n`;
+    if (esRetail && textoTiempos) systemPrompt += `${textoTiempos}\n`;
     // Build dynamic order flow
     let flowSteps = `FLUJO DE PEDIDO:\n1. El cliente pregunta por productos → Muestra las opciones (las tarjetas se muestran automáticamente)\n2. El cliente elige → Confirma el producto y pregunta: "¿Deseas agregar algo más?"\n`;
     if (onlyPickup) {
@@ -289,7 +336,7 @@ export function construirPromptEstable(entrada: EntradaPromptEstable): string {
     flowSteps += `REGLAS IMPORTANTES:\n- [PEDIDO_LISTO] es OBLIGATORIA cuando el cliente confirma. Sin ella no se crea el pedido.\n- NO uses formularios. TODO es por conversación natural.\n- SIEMPRE calcula los totales con NÚMEROS REALES, nunca con texto placeholder.\n- Una vez el cliente confirme sus productos, NO vuelvas a listar ni sugerir otros productos.\n- Enfócate ÚNICAMENTE en recopilar datos del pedido después de elegir productos.\n- MÉTODOS DE PAGO: Solo ofrece EXACTAMENTE estos: ${payMethodNames}. NO inventes ni menciones otros métodos de pago que no estén en esta lista.\n- STOCK: Si un producto aparece en la lista de PRODUCTOS abajo con stock > 0, ESTÁ DISPONIBLE para la venta. Solo di que NO está disponible si el stock es 0. NUNCA inventes que un producto no está disponible si tiene stock.\n- En la respuesta de confirmación (cuando incluyes [PEDIDO_LISTO]), REPITE el nombre completo y precio de cada producto del pedido.\n\n`;
     if (esRetail) systemPrompt += flowSteps;
     
-    systemPrompt += `PEDIDOS: SÍ puedes consultar el estado de los pedidos. Si el cliente pregunta por su pedido, pídele el número de pedido (formato WO-...) o el correo con el que compró. Si ya dio uno de los dos, el bloque CONTEXTO ACTUAL traerá sus pedidos: usa esos datos y responde con el estado tal como aparece (confirmado, en preparación, en camino, entregado, cancelado, expirado o pendiente de pago). Si un pedido aparece como EXPIRADO, explica que el pago no se completó y que puede volver a hacerlo. NUNCA digas que no puedes consultar pedidos: si el bloque no trae ninguno con ese correo o número, di que no encuentras pedidos con esos datos y pide que verifique el correo o el número.\n\n`;
+    systemPrompt += `PEDIDOS: SÍ puedes consultar el estado de los pedidos. Si el cliente pregunta por su pedido, pídele el número de pedido o número de guía, o el correo con el que compró. Si ya dio uno de los dos, el bloque CONTEXTO ACTUAL traerá sus pedidos: usa esos datos y responde con el estado tal como aparece (confirmado, en preparación, en camino, entregado, cancelado, expirado o pendiente de pago). Si un pedido aparece como EXPIRADO, explica que el pago no se completó y que puede volver a hacerlo. NUNCA digas que no puedes consultar pedidos: si el bloque no trae ninguno con ese correo o número, di que no encuentras pedidos con esos datos y pide que verifique el correo o el número.\n\n`;
 
     // Un solo juego de reglas, valido con y sin resultados. Antes eran dos
     // ramas que dependian de si la busqueda encontro algo: al vivir dentro de
@@ -303,7 +350,7 @@ export function construirPromptEstable(entrada: EntradaPromptEstable): string {
 - STOCK: si un producto viene con stock > 0, ESTÁ DISPONIBLE. Solo di que no lo está si el stock es 0.
 - NO INVENTAR: nunca inventes estados de pedidos, números de guía, tiempos de entrega ni información que no tengas.
 - Usa [IMG:url] para mostrar imágenes de productos del catálogo.
-
+${reglasConfiguracion({ esRetail, textoPagos, textoPromociones, textoTiempos, pedidosDetallados })}
 `;
 
 
@@ -351,7 +398,7 @@ export function construirContextoDinamico(entrada: EntradaContextoDinamico): str
     }
     if (ordersText) contextoDinamico += `PEDIDOS DEL CLIENTE:\n${ordersText}\n`;
     if (sondeoCorreo) {
-      contextoDinamico += `PEDIDOS DEL CLIENTE: el cliente ha dado varios correos distintos en esta conversación. Por seguridad no se busca más por correo: pídele el número de pedido (WO-...).\n\n`;
+      contextoDinamico += `PEDIDOS DEL CLIENTE: el cliente ha dado varios correos distintos en esta conversación. Por seguridad no se busca más por correo: pídele el número de pedido o número de guía.\n\n`;
     }
     return contextoDinamico;
 }

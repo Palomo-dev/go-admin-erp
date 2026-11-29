@@ -13,6 +13,9 @@
  *   imprime desde el detalle del envío (botón «Imprimir guía»), así que se devuelve ese enlace y
  *   los pasos.
  * - `consultar_tiempos_despacho`: tiempos configurados en Configuración › POS › Pedidos online.
+ * - `consultar_avisos_cliente`: avisos automáticos al cliente por correo y WhatsApp (momentos,
+ *   canal de WhatsApp conectado o no y lo que salió de verdad en los últimos 30 días).
+ * - `consultar_ubicacion_tienda`: ciudad de la organización y sede que despacha los pedidos web.
  */
 
 import { cargarInfoOrganizacion } from '../../../../../supabase/functions/_shared/ai-chat/promptAtencion';
@@ -31,6 +34,14 @@ import {
   buscarPedidoPorNumero,
   type PedidoWeb,
 } from '../../../../../supabase/functions/_shared/ai-chat/pedidosCliente';
+import { cargarUbicacionTienda, sedeDelPedido, textoUbicacion } from '../../../../../supabase/functions/_shared/ai-chat/ubicacionTiendaChat';
+import {
+  adjuntarAvisos,
+  cargarAvisosChat,
+  lineaAvisosPedido,
+  motivoAviso,
+  resumenAvisosInterno,
+} from '../../../../../supabase/functions/_shared/ai-chat/avisosClienteChat';
 import type { ToolContext, ToolDefinition, ToolPreview, ToolResult } from '../types';
 
 const READ_PREVIEW: ToolPreview = {
@@ -49,6 +60,13 @@ export const RUTA_PROMOCIONES = '/app/pos/promociones';
 export const RUTA_TIEMPOS_PEDIDOS = '/app/configuracion?modulo=pos&seccion=pedidos-online';
 export const rutaEnvio = (id: string) => `/app/logistica/envios/${id}`;
 export const rutaPedidoWeb = (id: string) => `/app/pos/pedidos-online/${id}`;
+/** = `rutaSeccion('pos.avisos-cliente')` (Configuración › POS › Avisos al cliente; lo comprueba una prueba). */
+export const RUTA_AVISOS_CLIENTE = '/app/configuracion?modulo=pos&seccion=avisos-cliente';
+/** Chat › Canales: donde se conecta el canal de WhatsApp (el mismo enlace que usa el CRM al no haber canal). */
+export const RUTA_CANALES_WHATSAPP = '/app/chat/canales';
+/** Organización › Sucursales (ciudad de cada sede) e Información (ciudad de la organización). */
+export const RUTA_SUCURSALES = '/app/organizacion/sucursales';
+export const RUTA_INFO_ORGANIZACION = '/app/organizacion/informacion';
 
 /** Pasos para imprimir la guía (detalle del envío: botón «Imprimir guía», 10×15 o A4). */
 export const PASOS_IMPRIMIR_GUIA = [
@@ -199,12 +217,13 @@ export const consultarPedido: ToolDefinition<ConsultarPedidoArgs> = {
     if (pedidos.length === 0) {
       return { ok: true, message: `No encuentro un pedido ni una guía con «${args.numero}».`, data: { encontrado: false } };
     }
-    const [pedido] = await adjuntarEnvios(ctx.supabase, ctx.organizationId, pedidos);
-    const [zona, info, pagos, tiempos] = await Promise.all([
+    const [pedido] = await adjuntarAvisos(ctx.supabase, ctx.organizationId, await adjuntarEnvios(ctx.supabase, ctx.organizationId, pedidos));
+    const [zona, info, pagos, tiempos, ubicacion] = await Promise.all([
       zonaDeLaOrganizacion(ctx),
       cargarInfoOrganizacion(ctx.supabase, ctx.organizationId),
       cargarMetodosPagoChat(ctx.supabase, ctx.organizationId),
       cargarTiemposChat(ctx.supabase, ctx.organizationId).catch(() => null),
+      cargarUbicacionTienda(ctx.supabase, ctx.organizationId).catch(() => null),
     ]);
     const r = resolverEstadoPedido(pedido, pedido.envio, {
       zona,
@@ -213,8 +232,10 @@ export const consultarPedido: ToolDefinition<ConsultarPedidoArgs> = {
       nombresMetodos: pagos?.nombresMetodos,
       tiempos: tiempos ? tiemposOrientativos(tiempos, pedido.branch_id ?? pagos?.sedeId ?? null) : null,
       audiencia: 'interno',
+      sedes: ubicacion?.sedes ?? null,
     });
     const envio = pedido.envio ?? null;
+    const avisos = lineaAvisosPedido(pedido).replace(/^\s*AVISOS DE ESTE PEDIDO:\s*/, '').replace(/\s+$/, '') || null;
     return {
       ok: true,
       message: `Pedido ${pedido.order_number}: ${r.estado}. Pago: ${r.pago}.`,
@@ -231,6 +252,9 @@ export const consultarPedido: ToolDefinition<ConsultarPedidoArgs> = {
         guia: envio?.shipment_number ?? null,
         enlaceEnvio: envio?.id ? rutaEnvio(envio.id) : null,
         imprimirGuia: envio?.id ? { enlace: rutaEnvio(envio.id), pasos: PASOS_IMPRIMIR_GUIA } : null,
+        saleDe: r.sede ?? sedeDelPedido(ubicacion, pedido.branch_id ?? envio?.branch_id ?? null),
+        ciudadTienda: ubicacion?.ciudadTienda ?? null,
+        avisos,
       },
     };
   },
@@ -272,4 +296,106 @@ export const consultarTiemposDespacho: ToolDefinition<Record<string, never>> = {
   },
 };
 
-export const ATENCION_PEDIDOS_TOOLS = [consultarMetodosPago, consultarPromociones, consultarPedido, consultarTiemposDespacho];
+// ─── consultar_avisos_cliente ─────────────────────────────────────────────────────────────────
+
+export const consultarAvisosCliente: ToolDefinition<Record<string, never>> = {
+  name: 'consultar_avisos_cliente',
+  description:
+    'Avisos automáticos al cliente de los pedidos web por correo y WhatsApp: en qué momentos se envían (recibido, confirmado, listo, en camino, entregado, rechazado), si hay un canal de WhatsApp conectado y lo que salió de verdad en los últimos 30 días (enviados, fallidos, sin datos y el motivo, p. ej. NO_CHANNEL). Úsala ante «¿le llegan avisos al cliente?», «¿por qué no llegó el WhatsApp?».',
+  parameters: { type: 'object', properties: {}, additionalProperties: false },
+  risk: 'low',
+  // GET /api/pos/avisos-cliente lo lee cualquier miembro de la org; cambiarlos exige administración.
+  permissions: [],
+  minLevel: 'read',
+  requiredModule: 'pos',
+  availableInVoice: true,
+
+  parseArgs(): Record<string, never> {
+    return {};
+  },
+
+  async preview(): Promise<ToolPreview> {
+    return READ_PREVIEW;
+  },
+
+  async execute(ctx: ToolContext): Promise<ToolResult> {
+    const avisos = await cargarAvisosChat(ctx.supabase, ctx.organizationId, { maxFilas: 10000 });
+    if (!avisos) return falla('No pude leer los avisos al cliente ahora. Revísalos en Configuración › POS › Avisos al cliente.');
+    const c = avisos.conteos;
+    const sinCanal = (c?.whatsapp.motivos.NO_CHANNEL ?? 0) > 0 || (!avisos.whatsappActivo && Object.values(avisos.momentos).some((m) => m.whatsapp !== 'no'));
+    const partes: string[] = [];
+    if (c) partes.push(`Últimos ${c.dias} días: ${c.email.enviados} correos enviados${c.email.fallidos ? ` (${c.email.fallidos} fallidos)` : ''}; WhatsApp ${c.whatsapp.enviados} enviados, ${c.whatsapp.fallidos} fallidos.`);
+    if (sinCanal) partes.push(`El WhatsApp no sale porque la organización no tiene un canal de WhatsApp conectado: conéctalo en Chat › Canales (${RUTA_CANALES_WHATSAPP}).`);
+    const motivos = (m: Record<string, number>) => Object.entries(m).map(([codigo, n]) => ({ codigo, n, motivo: motivoAviso(codigo) }));
+    return {
+      ok: true,
+      message: partes.join(' ') || 'Avisos al cliente leídos.',
+      data: {
+        configuracionGuardada: avisos.guardados,
+        whatsappConectado: avisos.whatsappActivo,
+        momentos: resumenAvisosInterno(avisos),
+        ultimos30Dias: c
+          ? {
+              correo: { enviados: c.email.enviados, fallidos: c.email.fallidos, sinDatos: c.email.sinDatos, motivos: motivos(c.email.motivos) },
+              whatsapp: { enviados: c.whatsapp.enviados, fallidos: c.whatsapp.fallidos, sinDatos: c.whatsapp.sinDatos, motivos: motivos(c.whatsapp.motivos) },
+              parcial: c.truncado,
+            }
+          : null,
+        condiciones: 'El correo solo sale si el pedido tiene correo; el WhatsApp, si tiene teléfono y la organización tiene un canal de WhatsApp activo.',
+        ruta: RUTA_AVISOS_CLIENTE,
+        rutaCanalWhatsapp: sinCanal ? RUTA_CANALES_WHATSAPP : null,
+      },
+    };
+  },
+};
+
+// ─── consultar_ubicacion_tienda ───────────────────────────────────────────────────────────────
+
+export const consultarUbicacionTienda: ToolDefinition<Record<string, never>> = {
+  name: 'consultar_ubicacion_tienda',
+  description:
+    'Ciudad y departamento de la organización y de la sede que despacha los pedidos web (y la lista de sedes activas con su ciudad). Úsala ante «¿desde dónde despachamos?», «¿qué ciudad ve el cliente?».',
+  parameters: { type: 'object', properties: {}, additionalProperties: false },
+  risk: 'low',
+  permissions: [],
+  minLevel: 'read',
+  requiredModule: null,
+  availableInVoice: true,
+
+  parseArgs(): Record<string, never> {
+    return {};
+  },
+
+  async preview(): Promise<ToolPreview> {
+    return READ_PREVIEW;
+  },
+
+  async execute(ctx: ToolContext): Promise<ToolResult> {
+    const u = await cargarUbicacionTienda(ctx.supabase, ctx.organizationId);
+    if (!u) return falla('No pude leer la ubicación de la organización ahora.');
+    const sinCiudad = !u.ciudadTienda || (u.despacho && !u.despacho.lugar);
+    return {
+      ok: true,
+      message:
+        textoUbicacion(u).trim() +
+        (sinCiudad ? `\nFalta la ciudad: cárgala en Organización › Información (${RUTA_INFO_ORGANIZACION}) o en Organización › Sucursales (${RUTA_SUCURSALES}).` : ''),
+      data: {
+        ciudadTienda: u.ciudadTienda,
+        pais: u.pais,
+        sedeDespacho: u.despacho,
+        sedes: u.sedes,
+        ruta: RUTA_SUCURSALES,
+        rutaOrganizacion: RUTA_INFO_ORGANIZACION,
+      },
+    };
+  },
+};
+
+export const ATENCION_PEDIDOS_TOOLS = [
+  consultarMetodosPago,
+  consultarPromociones,
+  consultarPedido,
+  consultarTiemposDespacho,
+  consultarAvisosCliente,
+  consultarUbicacionTienda,
+];

@@ -21,7 +21,9 @@
  * (`pagosYPromosChat.ts`), promociones vigentes en la web y tiempos de despacho
  * (`tiemposDespachoChat.ts`). Si la prueba trae un número de pedido o de guía, el
  * bloque «CONTEXTO ACTUAL» trae ese pedido con estado, pago, envío y fecha
- * estimada (`estadoPedidoChat.ts`), igual que en el chat. Todo es solo lectura.
+ * estimada (`estadoPedidoChat.ts`), igual que en el chat. También la ciudad de la tienda y la
+ * sede que despacha (`ubicacionTiendaChat.ts`) y los avisos al cliente por correo y WhatsApp
+ * (`avisosClienteChat.ts`). Todo es solo lectura.
  *
  * Lo que NO entra en la prueba (no hay conversación): catálogo de productos,
  * pedidos buscados por correo, historial e imágenes.
@@ -52,6 +54,14 @@ import {
 } from '../../../../supabase/functions/_shared/ai-chat/pagosYPromosChat';
 import { cargarTiemposChat, textoTiempos, tiemposOrientativos, type TiemposChat } from '../../../../supabase/functions/_shared/ai-chat/tiemposDespachoChat';
 import { formatearPedidoChat } from '../../../../supabase/functions/_shared/ai-chat/estadoPedidoChat';
+import { cargarUbicacionTienda, textoUbicacion, type UbicacionTienda } from '../../../../supabase/functions/_shared/ai-chat/ubicacionTiendaChat';
+import {
+  adjuntarAvisos,
+  cargarAvisosChat,
+  lineaAvisosPedido,
+  textoAvisosCliente,
+  type AvisosChat,
+} from '../../../../supabase/functions/_shared/ai-chat/avisosClienteChat';
 import {
   adjuntarEnvios,
   buscarPedidoPorGuia,
@@ -141,6 +151,10 @@ export interface ConfiguracionTiendaChat {
   pagos: PagosChat | null;
   promociones: PromocionChat[] | null;
   tiempos: TiemposChat | null;
+  /** Ciudad de la tienda y sede de despacho (null si no se pudo leer). */
+  ubicacion?: UbicacionTienda | null;
+  /** Avisos al cliente: momentos, canal de WhatsApp y conteos (null si no se pudo leer). */
+  avisos?: AvisosChat | null;
 }
 
 /** Lee pagos, promociones y tiempos. Cada bloque que falle queda en `null` (el prompt sale sin él). */
@@ -149,11 +163,20 @@ export async function cargarConfiguracionTiendaChat(
   organizationId: number,
   zona: string | null,
   metodosDeRespaldo: Array<{ code: string }>,
+  opciones: { deliveryTypes?: string[] | null } = {},
 ): Promise<ConfiguracionTiendaChat> {
-  const [pagos, tiempos] = await Promise.all([
+  const [pagos, tiempos, ubicacion, avisos] = await Promise.all([
     cargarMetodosPagoChat(supabase, organizationId),
     cargarTiemposChat(supabase, organizationId).catch((e: unknown) => {
       console.error('[laboratorioIa] no se pudieron leer los tiempos', e);
+      return null;
+    }),
+    cargarUbicacionTienda(supabase, organizationId, { deliveryTypes: opciones.deliveryTypes ?? null }).catch((e: unknown) => {
+      console.error('[laboratorioIa] no se pudo leer la ubicación', e);
+      return null;
+    }),
+    cargarAvisosChat(supabase, organizationId).catch((e: unknown) => {
+      console.error('[laboratorioIa] no se pudieron leer los avisos', e);
       return null;
     }),
   ]);
@@ -163,7 +186,7 @@ export async function cargarConfiguracionTiendaChat(
     codigosDisponibles: (pagos?.opcionesDePago ?? metodosDeRespaldo).map((m) => m.code),
     nombresMetodos: pagos?.nombresMetodos,
   });
-  return { pagos, promociones, tiempos };
+  return { pagos, promociones, tiempos, ubicacion, avisos };
 }
 
 /**
@@ -191,9 +214,9 @@ export async function pedidosDelTexto(
       titulo = `Pedido consultado por número de guía: ${guia}`;
     }
     if (pedidos.length === 0) return '';
-    const conEnvio = await adjuntarEnvios(supabase, organizationId, pedidos);
+    const conEnvio = await adjuntarAvisos(supabase, organizationId, await adjuntarEnvios(supabase, organizationId, pedidos));
     const ahora = ctx.ahora ?? new Date();
-    const { pagos, tiempos } = ctx.config;
+    const { pagos, tiempos, ubicacion } = ctx.config;
     return formatearPedidosWeb(conEnvio, titulo, (p) => formatearPedidoChat(p, {
       zona: ctx.zona,
       ahora,
@@ -201,7 +224,8 @@ export async function pedidosDelTexto(
       nombresMetodos: pagos?.nombresMetodos,
       tiempos: tiempos ? tiemposOrientativos(tiempos, p.branch_id ?? pagos?.sedeId ?? null) : null,
       audiencia: 'comprador',
-    }));
+      sedes: ubicacion?.sedes ?? null,
+    }) + lineaAvisosPedido(p));
   } catch (e) {
     console.error('[laboratorioIa] no se pudo consultar el pedido de la prueba', e);
     return '';
@@ -209,12 +233,14 @@ export async function pedidosDelTexto(
 }
 
 /** Prompt estable con la configuración de la tienda (misma composición que `ai-auto-response`). */
-export function entradaConfiguracion(config: ConfiguracionTiendaChat) {
+export function entradaConfiguracion(config: ConfiguracionTiendaChat, opciones: { dominio?: string | null } = {}) {
   return {
     textoPagos: config.pagos ? textoMetodosPago(config.pagos) : null,
     textoPromociones: config.promociones ? textoPromociones(config.promociones) : null,
     textoTiempos: config.tiempos ? textoTiempos(config.tiempos) : null,
     pedidosDetallados: true,
+    textoUbicacion: config.ubicacion ? textoUbicacion(config.ubicacion) : null,
+    textoAvisos: config.avisos ? textoAvisosCliente(config.avisos, { dominio: opciones.dominio ?? null }) : null,
   };
 }
 
@@ -272,7 +298,7 @@ export async function probarEnLaboratorio(
     servicio.from('organizations').select('timezone').eq('id', org).maybeSingle(),
   ]);
   const zona = ((filaOrg?.data as { timezone?: string | null } | null)?.timezone) ?? null;
-  const configTienda = await cargarConfiguracionTiendaChat(servicio, org, zona, checkoutConfig.paymentMethods);
+  const configTienda = await cargarConfiguracionTiendaChat(servicio, org, zona, checkoutConfig.paymentMethods, { deliveryTypes: checkoutConfig.deliveryTypes });
   if (configTienda.pagos && configTienda.pagos.opcionesDePago.length > 0) {
     checkoutConfig.paymentMethods = configTienda.pagos.opcionesDePago.map((m) => ({ code: m.code, name: m.name, type: m.type, uso: m.uso }));
   }
@@ -312,7 +338,7 @@ export async function probarEnLaboratorio(
     // Igual que las reglas: lo de la prueba manda, sin guardarlo.
     tono: prueba.tono ?? config.tone,
     idioma: prueba.idioma ?? config.language,
-    ...entradaConfiguracion(configTienda),
+    ...entradaConfiguracion(configTienda, { dominio: orgInfo.domain ?? null }),
   });
   const contextoDinamico = construirContextoDinamico({
     customerName: CLIENTE_DE_PRUEBA,

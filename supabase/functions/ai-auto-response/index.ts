@@ -14,6 +14,8 @@ import { COLUMNAS_PEDIDO_CHAT, MAXIMO_PEDIDOS_MOSTRADOS, adjuntarEnvios, buscarP
 import { cargarMetodosPagoChat, cargarPromocionesChat, textoMetodosPago, textoPromociones, type PagosChat, type PromocionChat } from "../_shared/ai-chat/pagosYPromosChat.ts";
 import { cargarTiemposChat, textoTiempos, tiemposOrientativos, type TiemposChat } from "../_shared/ai-chat/tiemposDespachoChat.ts";
 import { formatearPedidoChat } from "../_shared/ai-chat/estadoPedidoChat.ts";
+import { cargarUbicacionTienda, textoUbicacion, type UbicacionTienda } from "../_shared/ai-chat/ubicacionTiendaChat.ts";
+import { adjuntarAvisos, cargarAvisosChat, lineaAvisosPedido, textoAvisosCliente, type AvisosChat } from "../_shared/ai-chat/avisosClienteChat.ts";
 // Prompt y generacion: nucleo compartido con el Laboratorio de IA (/api/chat/ai/lab-test),
 // para que la prueba responda exactamente como esta funcion. Extraidos literal el 2026-11-13.
 import { cargarCheckoutConfig, cargarInfoOrganizacion, cargarVertical, construirContextoDinamico, construirPromptEstable, mensajesDeSistema, type ConfigCheckout, type InfoOrganizacion } from "../_shared/ai-chat/promptAtencion.ts";
@@ -381,7 +383,8 @@ async function getCustomerOrders(
     // (estadoPedidoChat.ts). El formateador espera la config de la tienda, que
     // se carga en paralelo.
     const formatear = async (pedidos: PedidoWeb[], titulo: string) => {
-      const conEnvio = await adjuntarEnvios(supabase, organizationId, pedidos);
+      // Envio y avisos registrados del pedido (sin destinatario), cada uno con su try/catch.
+      const conEnvio = await adjuntarAvisos(supabase, organizationId, await adjuntarEnvios(supabase, organizationId, pedidos));
       const linea = formateador ? await formateador : null;
       if (!linea) throw new Error('Sin formateador de pedidos');
       return formatearPedidosWeb(conEnvio, titulo, linea);
@@ -1063,7 +1066,19 @@ Deno.serve(async (req: Request) => {
         codigosDisponibles: (pagos?.opcionesDePago ?? cc.paymentMethods).map((m) => m.code),
         nombresMetodos: pagos?.nombresMetodos,
       }));
-    const formateadorP = Promise.all([orgInfoP, pagosP, tiemposP]).then(([info, pagos, tiempos]) => {
+    // Ubicacion (ciudad de la tienda y sede que despacha) y avisos al cliente: solo lectura. Si
+    // fallan, el prompt sale sin esos bloques (como antes) y queda console.error.
+    const ubicacionP: Promise<UbicacionTienda | null> = checkoutConfigP
+      .then((cc) => cargarUbicacionTienda(supabase, organizationId, { deliveryTypes: cc.deliveryTypes }))
+      .catch((e: unknown) => {
+        console.error('No se pudo leer la ubicación de la tienda:', e);
+        return null;
+      });
+    const avisosP: Promise<AvisosChat | null> = cargarAvisosChat(supabase, organizationId).catch((e: unknown) => {
+      console.error('No se pudieron leer los avisos al cliente:', e);
+      return null;
+    });
+    const formateadorP = Promise.all([orgInfoP, pagosP, tiemposP, ubicacionP]).then(([info, pagos, tiempos, ubicacion]) => {
       const ahora = new Date();
       return (p: PedidoWeb) => formatearPedidoChat(p, {
         zona: zonaHoraria,
@@ -1072,13 +1087,14 @@ Deno.serve(async (req: Request) => {
         nombresMetodos: pagos?.nombresMetodos,
         tiempos: tiempos ? tiemposOrientativos(tiempos, p.branch_id ?? pagos?.sedeId ?? null) : null,
         audiencia: 'comprador',
-      });
+        sedes: ubicacion?.sedes ?? null,
+      }) + lineaAvisosPedido(p);
     }).catch((e: unknown) => {
       console.error('No se pudo preparar el formato de pedidos:', e);
       return null;
     });
 
-    const [categoriesText, productosBuscados, ordersText, orgInfo, checkoutConfig, pagosChat, promosChat, tiemposChat] = await Promise.all([
+    const [categoriesText, productosBuscados, ordersText, orgInfo, checkoutConfig, pagosChat, promosChat, tiemposChat, ubicacionChat, avisosChat] = await Promise.all([
       getCategories(organizationId),
       (userSelectingProduct && productsFromPreviousCards) ? Promise.resolve(productsFromPreviousCards) : searchProducts(organizationId, keywords),
       getCustomerOrders(organizationId, customerEmail, customerId, emailFromChat, numeroDePedido, linkedCustomerId, zonaHoraria, numeroDeGuia, formateadorP),
@@ -1087,6 +1103,8 @@ Deno.serve(async (req: Request) => {
       pagosP,
       promosP,
       tiemposP,
+      ubicacionP,
+      avisosP,
     ]);
     // Las opciones de pago son las que lista el checkout: sin las pasarelas
     // «solo anticipo» (que no son forma de pago) y filtradas por sede. Las usa
@@ -1123,6 +1141,8 @@ Deno.serve(async (req: Request) => {
       textoPromociones: promosChat ? textoPromociones(promosChat) : null,
       textoTiempos: tiemposChat ? textoTiempos(tiemposChat) : null,
       pedidosDetallados: true,
+      textoUbicacion: ubicacionChat ? textoUbicacion(ubicacionChat) : null,
+      textoAvisos: avisosChat ? textoAvisosCliente(avisosChat, { dominio: orgInfo.domain }) : null,
     });
     const contextoDinamico = construirContextoDinamico({
       emailFromChat,

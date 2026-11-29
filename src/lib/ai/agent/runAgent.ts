@@ -127,6 +127,8 @@ function stepLabel(toolName: string): string {
     consultar_promociones: 'Consultando las promociones vigentes…',
     consultar_pedido: 'Consultando el pedido…',
     consultar_tiempos_despacho: 'Consultando los tiempos de despacho…',
+    consultar_avisos_cliente: 'Consultando los avisos al cliente…',
+    consultar_ubicacion_tienda: 'Consultando la ubicación de la tienda…',
   };
   return labels[toolName] ?? 'Preparando la acción…';
 }

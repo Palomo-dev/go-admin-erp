@@ -34,6 +34,7 @@ export type EnvioPedidoWeb = {
   delivered_at?: string | null;
   exception_reason?: string | null;
   failed_attempts?: number | string | null;
+  branch_id?: number | null;
 };
 
 export type PedidoWeb = {
@@ -59,6 +60,9 @@ export type PedidoWeb = {
   scheduled_at?: string | null;
   /** Envio del pedido (`shipments.source_id = web_orders.id`); null = aun sin guia. */
   envio?: EnvioPedidoWeb | null;
+  customer_email?: string | null;
+  /** Avisos registrados del pedido (`avisosClienteChat.adjuntarAvisos`), sin destinatario. */
+  avisos?: Array<{ moment: string; channel: string; status: string; detail?: string | null }>;
 };
 
 export type Factura = {
@@ -274,7 +278,7 @@ export const COLUMNAS_PEDIDO_CHAT =
 
 /** Columnas de `shipments` que lee el chat. */
 export const COLUMNAS_ENVIO_CHAT =
-  'id, source_id, shipment_number, status, tracking_number, external_tracking_url, carrier_id, driver_id, expected_delivery_date, dispatched_at, delivered_at, exception_reason, failed_attempts';
+  'id, source_id, shipment_number, status, tracking_number, external_tracking_url, carrier_id, driver_id, expected_delivery_date, dispatched_at, delivered_at, exception_reason, failed_attempts, branch_id';
 
 /** Pedido por numero exacto (sin comodines) en la organizacion. */
 export async function buscarPedidoPorNumero(supabase: ClienteDatos, organizationId: number, numero: string): Promise<PedidoWeb[]> {

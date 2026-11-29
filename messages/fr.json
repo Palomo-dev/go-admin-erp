@@ -7766,6 +7766,21 @@
         "quitar": "Retirer",
         "marcar": "Marquer",
         "avisoSlug": "Modifier le slug casse les liens de la boutique en ligne qui pointent vers /{slug}."
+      },
+      "redireccion": {
+        "titulo": "URL dans la boutique en ligne",
+        "descripcionActiva": "Utilisé uniquement si vous désactivez cette catégorie : choisissez où mène son URL.",
+        "descripcionInactiva": "Cette catégorie est inactive. Choisissez où mène son ancienne URL pour ne pas perdre de visiteurs.",
+        "urlVieja": "URL de la catégorie :",
+        "destino": "Rediriger vers…",
+        "sinDestino": "Aucune redirection (page « introuvable » de la boutique)",
+        "estadoConDestino": "Quiconque ouvre l'ancienne URL arrive sur « {destino} ».",
+        "estadoSinDestino": "Aucune redirection : la boutique affiche sa page « introuvable », avec son menu et son pied de page.",
+        "guardar": "Enregistrer la redirection",
+        "toastGuardada": "Redirection enregistrée",
+        "toastQuitada": "Redirection supprimée",
+        "toastError": "Impossible d'enregistrer la redirection",
+        "noDisponible": "Les redirections de la boutique ne sont pas encore activées. En attendant, l'ancienne URL affiche la page « introuvable » de la boutique."
       }
     },
     "formulario": {

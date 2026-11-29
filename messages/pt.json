@@ -7767,6 +7767,21 @@
         "quitar": "Remover",
         "marcar": "Marcar",
         "avisoSlug": "Alterar o slug quebra os links da loja virtual que apontam para /{slug}."
+      },
+      "redireccion": {
+        "titulo": "URL na loja virtual",
+        "descripcionActiva": "Só é usado se você desativar esta categoria: escolha para onde leva o URL.",
+        "descripcionInactiva": "Esta categoria está inativa. Escolha para onde leva o URL antigo para não perder visitas.",
+        "urlVieja": "URL da categoria:",
+        "destino": "Levar para…",
+        "sinDestino": "Sem redirecionamento (página «não encontrada» da loja)",
+        "estadoConDestino": "Quem abrir o URL antigo chega a «{destino}».",
+        "estadoSinDestino": "Sem redirecionamento: a loja mostra sua página «não encontrada», com seu menu e rodapé.",
+        "guardar": "Salvar redirecionamento",
+        "toastGuardada": "Redirecionamento salvo",
+        "toastQuitada": "Redirecionamento removido",
+        "toastError": "Não foi possível salvar o redirecionamento",
+        "noDisponible": "Os redirecionamentos da loja ainda não estão ativados. Enquanto isso, o URL antigo mostra a página «não encontrada» da loja."
       }
     },
     "formulario": {

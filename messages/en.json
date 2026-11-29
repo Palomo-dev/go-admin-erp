@@ -15103,6 +15103,21 @@
         "quitar": "Remove",
         "marcar": "Mark",
         "avisoSlug": "Changing the slug breaks online store links that point to /{slug}."
+      },
+      "redireccion": {
+        "titulo": "URL in the online store",
+        "descripcionActiva": "Only used if you deactivate this category: choose where its URL leads.",
+        "descripcionInactiva": "This category is inactive. Choose where its old URL leads so you don't lose visitors.",
+        "urlVieja": "Category URL:",
+        "destino": "Send to…",
+        "sinDestino": "No redirect (store's \"not found\" page)",
+        "estadoConDestino": "Anyone opening the old URL lands on \"{destino}\".",
+        "estadoSinDestino": "No redirect: the store shows its \"not found\" page, with its menu and footer.",
+        "guardar": "Save redirect",
+        "toastGuardada": "Redirect saved",
+        "toastQuitada": "Redirect removed",
+        "toastError": "Couldn't save the redirect",
+        "noDisponible": "Store redirects aren't enabled yet. Meanwhile, the old URL shows the store's \"not found\" page."
       }
     },
     "formulario": {

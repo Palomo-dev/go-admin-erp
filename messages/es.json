@@ -15104,6 +15104,21 @@
         "quitar": "Quitar",
         "marcar": "Marcar",
         "avisoSlug": "Cambiar el slug rompe los enlaces de la tienda web que apuntan a /{slug}."
+      },
+      "redireccion": {
+        "titulo": "URL en la tienda web",
+        "descripcionActiva": "Solo se usa si desactivas esta categoría: elige a qué categoría lleva su URL.",
+        "descripcionInactiva": "La categoría está inactiva. Elige a qué categoría lleva su URL vieja para no perder visitas.",
+        "urlVieja": "URL de la categoría:",
+        "destino": "Llevar a…",
+        "sinDestino": "Sin redirección (página «no encontrada» de la tienda)",
+        "estadoConDestino": "Quien abra la URL vieja llega a «{destino}».",
+        "estadoSinDestino": "Sin redirección: la tienda muestra su página «no encontrada», con su menú y su pie.",
+        "guardar": "Guardar redirección",
+        "toastGuardada": "Redirección guardada",
+        "toastQuitada": "Redirección quitada",
+        "toastError": "No se pudo guardar la redirección",
+        "noDisponible": "Las redirecciones de la tienda aún no están activadas. Mientras tanto, la URL vieja muestra la página «no encontrada» de la tienda."
       }
     },
     "formulario": {

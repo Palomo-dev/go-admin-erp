@@ -9,11 +9,14 @@
 import {
   correoParaBuscar,
   correosDelChat,
+  adjuntarEnvios,
+  buscarPedidoPorGuia,
+  buscarPedidoPorNumero,
   decidirCorreoDelChat,
-  describirEstadoPedido,
   esCorreoDelWidget,
   escaparLike,
   extraerCorreoDelChat,
+  extraerNumeroDeGuia,
   extraerNumeroDePedido,
   fechaEnZona,
   formatearFacturas,
@@ -45,6 +48,107 @@ describe('extraerNumeroDePedido', () => {
 
   it('no inventa numeros con textos parecidos', () => {
     expect(extraerNumeroDePedido([cliente('quiero saber de mi pedido'), cliente('WO-12')])).toBeNull();
+  });
+
+  it('reconoce cualquier prefijo real de la tienda, no solo WO-', () => {
+    expect(extraerNumeroDePedido([cliente('mi pedido es el HP-0001')])).toBe('HP-0001');
+    expect(extraerNumeroDePedido([cliente('pedido ego-0100 por favor')])).toBe('EGO-0100');
+    expect(extraerNumeroDePedido([cliente('el EG-HP-0012 no ha llegado')])).toBe('EG-HP-0012');
+    expect(extraerNumeroDePedido([cliente('CB-0003')])).toBe('CB-0003');
+    expect(extraerNumeroDePedido([cliente('es WO-358-MWYUZ6P4-GWJ3, gracias')])).toBe('WO-358-MWYUZ6P4-GWJ3');
+    expect(extraerNumeroDePedido([cliente('mi pedido WO-358-XXXX-YYYY')])).toBe('WO-358-XXXX-YYYY');
+  });
+
+  it('no toma telefonos, precios ni cantidades como numero de pedido', () => {
+    expect(extraerNumeroDePedido([cliente('mi celular es 300-123-4567')])).toBeNull();
+    expect(extraerNumeroDePedido([cliente('llamame al 3001234567')])).toBeNull();
+    expect(extraerNumeroDePedido([cliente('pague $55.000 y luego $100.000')])).toBeNull();
+    expect(extraerNumeroDePedido([cliente('quiero 3 x 2 en camisetas')])).toBeNull();
+  });
+
+  it('una guia DEL-... no es el numero de pedido', () => {
+    expect(extraerNumeroDePedido([cliente('mi guia es DEL-HP-0001')])).toBeNull();
+    expect(extraerNumeroDePedido([cliente('DEL-EGO-0009')])).toBeNull();
+  });
+});
+
+describe('extraerNumeroDeGuia', () => {
+  it('reconoce la guia propia DEL-<pedido>', () => {
+    expect(extraerNumeroDeGuia([cliente('mi guia es del-hp-0001')])).toBe('DEL-HP-0001');
+    expect(extraerNumeroDeGuia([cliente('DEL-EGO-0009.')])).toBe('DEL-EGO-0009');
+  });
+
+  it('toma el numero de la transportadora solo junto a «guia», «rastreo» o «tracking»', () => {
+    expect(extraerNumeroDeGuia([cliente('el numero de guia es 240012345678')])).toBe('240012345678');
+    expect(extraerNumeroDeGuia([cliente('rastreo: SV-998877')])).toBe('SV-998877');
+    expect(extraerNumeroDeGuia([cliente('mi celular es 3001234567')])).toBeNull();
+    expect(extraerNumeroDeGuia([cliente('quiero ver la guia de tallas')])).toBeNull();
+  });
+
+  it('el bot no cuenta, y gana la mas reciente del cliente', () => {
+    expect(extraerNumeroDeGuia([cliente('DEL-HP-0001'), bot('Tu guia DEL-HP-0002'), cliente('y la DEL-HP-0003?')])).toBe('DEL-HP-0003');
+  });
+});
+
+/** Cliente falso de Supabase: registra cada consulta y responde por tabla. */
+function falso(respuestas: Record<string, unknown[]>) {
+  const llamadas: Array<{ tabla: string; ops: Array<[string, unknown[]]> }> = [];
+  return {
+    llamadas,
+    from(tabla: string) {
+      const registro = { tabla, ops: [] as Array<[string, unknown[]]> };
+      llamadas.push(registro);
+      const q: Record<string, unknown> = {};
+      for (const op of ['select', 'eq', 'ilike', 'in', 'or', 'order', 'limit']) {
+        q[op] = (...args: unknown[]) => {
+          registro.ops.push([op, args]);
+          return q;
+        };
+      }
+      q.then = (ok: (v: unknown) => unknown) => Promise.resolve({ data: respuestas[tabla] ?? [], error: null }).then(ok);
+      return q;
+    },
+  };
+}
+
+describe('busqueda por numero o guia (siempre en la organizacion)', () => {
+  it('por numero: ilike exacto con comodines escapados y filtro de organizacion', async () => {
+    const sb = falso({ web_orders: [{ id: 'p1', order_number: 'HP-0001' }] });
+    const r = await buscarPedidoPorNumero(sb, 358, 'HP_0001');
+    expect(r).toHaveLength(1);
+    const ops = sb.llamadas[0].ops;
+    expect(ops).toContainEqual(['eq', ['organization_id', 358]]);
+    expect(ops).toContainEqual(['ilike', ['order_number', 'HP\\_0001']]);
+  });
+
+  it('por guia: busca el envio web de la organizacion y luego el pedido', async () => {
+    const sb = falso({ shipments: [{ source_id: 'p9' }], web_orders: [{ id: 'p9', order_number: 'EGO-0009' }] });
+    const r = await buscarPedidoPorGuia(sb, 358, 'DEL-EGO-0009');
+    expect(r[0].order_number).toBe('EGO-0009');
+    expect(sb.llamadas[0].tabla).toBe('shipments');
+    expect(sb.llamadas[0].ops).toContainEqual(['eq', ['organization_id', 358]]);
+    expect(sb.llamadas[0].ops).toContainEqual(['eq', ['source_type', 'web_order']]);
+    expect(sb.llamadas[1].ops).toContainEqual(['eq', ['id', 'p9']]);
+    expect(sb.llamadas[1].ops).toContainEqual(['eq', ['organization_id', 358]]);
+  });
+
+  it('adjuntarEnvios: una consulta de envios y pega transportadora y domiciliario', async () => {
+    const sb = falso({
+      shipments: [{ source_id: 'p1', shipment_number: 'DEL-HP-0001', status: 'out_for_delivery', driver_id: 'd1', carrier_id: null }],
+      driver_credentials: [{ id: 'd1', full_name: 'Carlos Pérez' }],
+    });
+    const [p] = await adjuntarEnvios(sb, 358, [{ id: 'p1', order_number: 'HP-0001', status: 'in_delivery', payment_status: 'paid', total: 1, created_at: '2026-11-01T00:00:00Z' }]);
+    expect(p.envio?.shipment_number).toBe('DEL-HP-0001');
+    expect(p.envio?.driver_name).toBe('Carlos Pérez');
+    expect(sb.llamadas.filter((l) => l.tabla === 'shipments')).toHaveLength(1);
+  });
+
+  it('adjuntarEnvios: si falla la lectura, los pedidos salen igual (sin envio)', async () => {
+    const roto = { from: () => { throw new Error('caido'); } };
+    const espia = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const pedidos = [{ id: 'p1', order_number: 'HP-0001', status: 'confirmed', payment_status: 'paid', total: 1, created_at: '2026-11-01T00:00:00Z' }];
+    await expect(adjuntarEnvios(roto, 358, pedidos)).resolves.toEqual(pedidos);
+    espia.mockRestore();
   });
 });
 
@@ -108,34 +212,6 @@ describe('correoParaBuscar', () => {
   });
 });
 
-describe('describirEstadoPedido', () => {
-  const base = { order_number: 'WO-1-X', status: 'pending', payment_status: 'pending', total: 0, created_at: '2026-09-04T21:50:38Z' };
-
-  it('explica un pedido expirado como pago no completado', () => {
-    expect(describirEstadoPedido({ ...base, status: 'expired', payment_status: 'failed' })).toMatch(/EXPIRADO/);
-  });
-
-  it('un pedido confirmado y pagado esta en preparacion', () => {
-    expect(describirEstadoPedido({ ...base, status: 'confirmed', payment_status: 'paid', confirmed_at: '2026-09-04T22:00:00Z' }))
-      .toBe('CONFIRMADO, EN PREPARACIÓN');
-  });
-
-  it('la cancelacion gana a cualquier otra marca', () => {
-    expect(describirEstadoPedido({ ...base, status: 'confirmed', cancelled_at: '2026-09-05T00:00:00Z' })).toBe('CANCELADO');
-  });
-
-  it('pendiente de pago, y pagado sin confirmar', () => {
-    expect(describirEstadoPedido(base)).toBe('PENDIENTE DE PAGO');
-    expect(describirEstadoPedido({ ...base, payment_status: 'paid' })).toBe('PAGADO, PENDIENTE DE CONFIRMACIÓN');
-  });
-
-  it('estados de envio y entrega', () => {
-    expect(describirEstadoPedido({ ...base, status: 'shipped' })).toBe('EN CAMINO');
-    expect(describirEstadoPedido({ ...base, status: 'confirmed', ready_at: '2026-09-05T00:00:00Z' })).toBe('LISTO PARA ENTREGA/RECOGIDA');
-    expect(describirEstadoPedido({ ...base, status: 'confirmed', delivered_at: '2026-09-06T00:00:00Z' })).toBe('ENTREGADO');
-  });
-});
-
 describe('fechaEnZona', () => {
   it('un pedido de las 23:30 en Bogota es del mismo dia, no del siguiente (UTC)', () => {
     // 2026-09-04 23:30 Bogota == 2026-09-05 04:30 UTC
@@ -151,36 +227,21 @@ describe('fechaEnZona', () => {
 });
 
 describe('formatearPedidosWeb / formatearFacturas', () => {
-  it('redacta el pedido con estado, pago, entrega y fecha', () => {
-    const texto = formatearPedidosWeb([{
-      order_number: 'WO-135-MTNHMTQP-YNIA', status: 'confirmed', payment_status: 'paid', total: 51000,
-      delivery_type: 'delivery_own', delivery_partner: null, created_at: '2026-09-04T21:50:38Z', confirmed_at: '2026-09-04T21:51:00Z',
-    }], 'Pedidos web asociados al correo ana@gmail.com', 'America/Bogota');
-    expect(texto).toContain('Pedidos web asociados al correo ana@gmail.com:');
-    expect(texto).toContain('Pedido WO-135-MTNHMTQP-YNIA | $51.000 | CONFIRMADO, EN PREPARACIÓN | pagado | domicilio | Fecha: 4 de septiembre de 2026');
+  const linea = (p: { order_number: string }) => `- Pedido ${p.order_number}`;
+
+  it('pone el titulo y cada pedido con el formateador que recibe', () => {
+    const texto = formatearPedidosWeb([{ order_number: 'WO-1-A', status: 'confirmed', payment_status: 'paid', total: 1000, created_at: '2026-09-01T12:00:00Z' }], 'Pedidos web asociados al correo ana@gmail.com', linea);
+    expect(texto).toBe('Pedidos web asociados al correo ana@gmail.com:\n- Pedido WO-1-A\n\n');
   });
 
-  it('incluye transportadora y entrega estimada cuando existen', () => {
-    const texto = formatearPedidosWeb([{
-      order_number: 'WO-1-A', status: 'shipped', payment_status: 'paid', total: '10000',
-      delivery_type: 'delivery_third_party', delivery_partner: 'Servientrega', created_at: '2026-09-01T12:00:00Z',
-      estimated_delivery_at: '2026-09-03T12:00:00Z',
-    }], 'T', 'America/Bogota');
-    expect(texto).toContain('EN CAMINO | pagado | transportadora vía Servientrega | Fecha: 1 de septiembre de 2026 | Entrega estimada: 3 de septiembre de 2026');
-  });
-
-  it('avisa cuando hay mas pedidos de los que muestra', () => {
+  it('avisa cuando hay mas pedidos de los que muestra, y pide numero de pedido o de guia', () => {
     const pedido = (n: number) => ({ order_number: `WO-1-${n}`, status: 'confirmed', payment_status: 'paid', total: 1000, created_at: '2026-09-01T12:00:00Z' });
-    const texto = formatearPedidosWeb([1, 2, 3, 4].map(pedido), 'T', 'America/Bogota');
+    const texto = formatearPedidosWeb([1, 2, 3, 4].map(pedido), 'T', linea);
     expect(texto).toContain('WO-1-3');
     expect(texto).not.toContain('WO-1-4');
     expect(texto).toContain('Hay más pedidos con este correo');
-    expect(formatearPedidosWeb([1, 2, 3].map(pedido), 'T', 'America/Bogota')).not.toContain('Hay más pedidos');
-  });
-
-  it('un tipo de entrega desconocido se muestra tal cual, sin reventar', () => {
-    const texto = formatearPedidosWeb([{ order_number: 'WO-1-A', status: 'confirmed', payment_status: 'paid', total: 1000, delivery_type: 'dron', created_at: '2026-09-01T12:00:00Z' }], 'T', null);
-    expect(texto).toContain('| dron |');
+    expect(texto).toContain('número de pedido o el número de guía');
+    expect(formatearPedidosWeb([1, 2, 3].map(pedido), 'T', linea)).not.toContain('Hay más pedidos');
   });
 
   it('las facturas conservan su formato', () => {

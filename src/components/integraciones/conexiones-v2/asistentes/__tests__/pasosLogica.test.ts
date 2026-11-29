@@ -17,6 +17,7 @@ import {
   puedeActivarDomicilios,
   relacionesParaGuardar,
   urlIcalValida,
+  usoInicialLlaves,
   verificacionesDePrueba,
 } from '../pasosLogica';
 
@@ -105,5 +106,21 @@ describe('domicilios y OAuth', () => {
     expect(interpretarOauth(503, {})).toEqual({ tipo: 'sin_app' });
     expect(interpretarOauth(500, {})).toEqual({ tipo: 'sin_app' });
     expect(interpretarOauth(403, {})).toEqual({ tipo: 'error' });
+  });
+});
+
+describe('usoInicialLlaves («Dónde se usa» parte de lo guardado, t582u)', () => {
+  it('sin método guardado → valores por defecto del proveedor', () => {
+    expect(usoInicialLlaves(LLAVES.wompi, null)).toEqual({ tienda: LLAVES.wompi.usos.includes('tienda'), pos: LLAVES.wompi.usos.includes('pos'), sucursales: null });
+  });
+  it('fila guardada con show_on_website false → la tienda empieza apagada', () => {
+    expect(usoInicialLlaves({ usos: ['tienda', 'pos'] }, { tienda: false, pos: true, sucursales: null })).toEqual({ tienda: false, pos: true, sucursales: null });
+  });
+  it('usa settings.usar_en_pos y las sucursales guardadas', () => {
+    expect(usoInicialLlaves({ usos: ['tienda', 'pos'] }, { tienda: true, pos: false, sucursales: [3] })).toEqual({ tienda: true, pos: false, sucursales: [3] });
+  });
+  it('sin usar_en_pos guardado → POS por defecto; un uso que el proveedor no tiene queda en false', () => {
+    expect(usoInicialLlaves({ usos: ['tienda', 'pos'] }, { tienda: true, pos: null, sucursales: [] })).toEqual({ tienda: true, pos: true, sucursales: null });
+    expect(usoInicialLlaves({ usos: ['tienda'] }, { tienda: true, pos: true, sucursales: null })).toEqual({ tienda: true, pos: false, sucursales: null });
   });
 });

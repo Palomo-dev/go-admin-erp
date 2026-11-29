@@ -42,6 +42,8 @@ export interface DetalleConexion {
   /** Wompi sin dominio principal verificado: se muestra la del ERP y la UI explica por qué. */
   webhookSinDominio: boolean;
   asistenteLlaves: ProveedorLlaves | null;
+  /** Método de pago que «Dónde se usa» actualizaría, con lo que ya tiene guardado (null si no hay). */
+  metodoGuardado?: { codigo: string; activo: boolean; tienda: boolean; pos: boolean | null; sucursales: number[] | null } | null;
 }
 
 /** Error de la API con su `codigo` (p. ej. FORMATO, METODO_EN_USO, CUENTA_SOCIO, PENDIENTE_ACTIVAR). */

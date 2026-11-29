@@ -8,7 +8,7 @@
  * localStorage ni a los registros. Se prueban y guardan en el SERVIDOR
  * (`POST /api/integrations/conexiones/llaves`); si el proveedor no las acepta, no se guarda nada.
  */
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CredencialRevelable } from '../CredencialRevelable';
 import { useTranslations } from 'next-intl';
 import { ExternalLink } from 'lucide-react';
@@ -18,7 +18,7 @@ import { getOrganizationId } from '@/lib/hooks/useOrganization';
 import { apiConexiones, ErrorApiConexiones, type ItemCatalogo, type Prueba } from '@/lib/services/integrations/conexiones/clienteConexiones';
 import { LLAVES, prefijoEsperado, validarFormatoLlaves, type Ambiente, type ErrorFormato } from '@/lib/services/integrations/conexiones/definicionesLlaves';
 import { CampoCopiar, ListaNumerada, MarcoAsistente, type BotonMarco } from './MarcoAsistente';
-import { claveFalloPrueba, estadoTrasPrueba, pasoAnterior, pasosLlaves, pasoSiguiente, verificacionesDePrueba, type EstadoPruebaUI, type PasoLlaves } from './pasosLogica';
+import { claveFalloPrueba, estadoTrasPrueba, pasoAnterior, pasosLlaves, pasoSiguiente, usoInicialLlaves, verificacionesDePrueba, type EstadoPruebaUI, type PasoLlaves, type UsoLlaves } from './pasosLogica';
 import { useNombreServicio } from './useNombreServicio';
 import { ConectadoComo } from '../ConectadoComo';
 
@@ -65,7 +65,9 @@ export function AsistenteLlaves({ item, abierto, onCerrar, onConectado, conexion
   const [webhookOrigen, setWebhookOrigen] = useState<'tienda' | 'erp' | null>(null);
   const [webhookSinDominio, setWebhookSinDominio] = useState(false);
   const [eventoRecibido, setEventoRecibido] = useState(false);
-  const [uso, setUso] = useState<{ tienda: boolean; pos: boolean; sucursales: number[] | null }>({ tienda: def.usos.includes('tienda'), pos: def.usos.includes('pos'), sucursales: null });
+  // Valores por defecto del proveedor hasta saber si el método ya existe (ver efecto «Dónde se usa»).
+  const [uso, setUso] = useState<UsoLlaves>(() => usoInicialLlaves(def, null));
+  const usoCargadoDe = useRef<string | null>(null);
   const [guardandoUso, setGuardandoUso] = useState(false);
   const [errorUso, setErrorUso] = useState<{ codigo: string; mensaje: string } | null>(null);
   const [listo, setListo] = useState(false);
@@ -88,7 +90,9 @@ export function AsistenteLlaves({ item, abierto, onCerrar, onConectado, conexion
     setErrorUso(null);
     setListo(false);
     setActuales([]);
-  }, [pasos, conexionReemplazo]);
+    setUso(usoInicialLlaves(def, null));
+    usoCargadoDe.current = null;
+  }, [pasos, conexionReemplazo, def]);
 
   useEffect(() => {
     if (!abierto) reiniciar();
@@ -110,6 +114,28 @@ export function AsistenteLlaves({ item, abierto, onCerrar, onConectado, conexion
       vivo = false;
     };
   }, [abierto, conexionReemplazo]);
+
+  // Paso «Dónde se usa»: si el método de pago ya existe, se parte de lo guardado (tienda, POS y
+  // sucursales), no de los valores por defecto del proveedor. Una sola vez por conexión.
+  useEffect(() => {
+    if (!abierto || paso !== 'uso' || !conexionId || usoCargadoDe.current === conexionId) return;
+    let vivo = true;
+    let resuelto = false;
+    usoCargadoDe.current = conexionId;
+    apiConexiones
+      .detalle(conexionId)
+      .then((d) => {
+        resuelto = true;
+        if (vivo && d.metodoGuardado) setUso(usoInicialLlaves(def, d.metodoGuardado));
+      })
+      .catch(() => {
+        resuelto = true;
+      });
+    return () => {
+      vivo = false;
+      if (!resuelto) usoCargadoDe.current = null; // se vuelve a pedir si el efecto se repite
+    };
+  }, [abierto, paso, conexionId, def]);
 
   // Paso «Webhook»: se espera el primer evento ENTRANTE del proveedor.
   useEffect(() => {

@@ -90,6 +90,19 @@ describe('armarCarritoDelResumen', () => {
 });
 
 describe('metodoPagoDelChat', () => {
+  it('una pasarela «solo anticipo» nunca es el medio del pedido', () => {
+    const metodos: MetodoPagoWeb[] = [
+      { code: 'cash', name: 'Pago contra entrega', type: 'native', uso: 'ambos' },
+      { code: 'mp', name: 'Mercado Pago', type: 'gateway', uso: 'solo_pago_completo' },
+      { code: 'bold_link', name: 'Bold', type: 'gateway', uso: 'solo_anticipo' },
+    ];
+    expect(metodoPagoDelChat('Pago: Bold', [], metodos)).toBeNull();
+    expect(metodoPagoDelChat('ok', [{ autor: 'cliente', texto: 'con bold' }], metodos)).toBeNull();
+    expect(metodoPagoDelChat('Pago: Mercado Pago', [], metodos)).toBe('mp');
+    // «Pago contra entrega con anticipo por Bold»: el medio es la contraentrega.
+    expect(metodoPagoDelChat('- Pago: Pago contra entrega (anticipo con Bold)', [], metodos)).toBe('cash');
+  });
+
   it('caso real: «Pago: Pago contra entrega» → cash', () => {
     expect(metodoPagoDelChat(CONFIRMACION, [], METODOS_TIENDA)).toBe('cash');
   });

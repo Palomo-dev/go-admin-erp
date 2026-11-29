@@ -16,9 +16,15 @@
  * `chargeAiCredits` — 1 crédito, igual que una respuesta a un cliente
  * (`ai-auto-response` cobra `p_cost: 1`). Si el proveedor falla no se cobra.
  *
+ * El prompt estable lleva la configuración REAL de la tienda, con los mismos
+ * cargadores que `ai-auto-response`: métodos de pago y contraentrega
+ * (`pagosYPromosChat.ts`), promociones vigentes en la web y tiempos de despacho
+ * (`tiemposDespachoChat.ts`). Si la prueba trae un número de pedido o de guía, el
+ * bloque «CONTEXTO ACTUAL» trae ese pedido con estado, pago, envío y fecha
+ * estimada (`estadoPedidoChat.ts`), igual que en el chat. Todo es solo lectura.
+ *
  * Lo que NO entra en la prueba (no hay conversación): catálogo de productos,
- * pedidos del cliente, historial e imágenes. El prompt es el mismo; el bloque
- * «CONTEXTO ACTUAL» solo lleva el cliente de prueba y el canal.
+ * pedidos buscados por correo, historial e imágenes.
  */
 import OpenAI from 'openai';
 import { z } from 'zod';
@@ -36,6 +42,25 @@ import {
   type EntradaReferencia,
 } from '../../../../supabase/functions/_shared/ai-chat/promptAtencion';
 import { generarSegunProveedor, MODELO_POR_DEFECTO_ATENCION } from '../../../../supabase/functions/_shared/ai-chat/generacionLlm';
+import {
+  cargarMetodosPagoChat,
+  cargarPromocionesChat,
+  textoMetodosPago,
+  textoPromociones,
+  type PagosChat,
+  type PromocionChat,
+} from '../../../../supabase/functions/_shared/ai-chat/pagosYPromosChat';
+import { cargarTiemposChat, textoTiempos, tiemposOrientativos, type TiemposChat } from '../../../../supabase/functions/_shared/ai-chat/tiemposDespachoChat';
+import { formatearPedidoChat } from '../../../../supabase/functions/_shared/ai-chat/estadoPedidoChat';
+import {
+  adjuntarEnvios,
+  buscarPedidoPorGuia,
+  buscarPedidoPorNumero,
+  extraerNumeroDeGuia,
+  extraerNumeroDePedido,
+  formatearPedidosWeb,
+  type PedidoWeb,
+} from '../../../../supabase/functions/_shared/ai-chat/pedidosCliente';
 
 /** Mismo permiso que configurar la IA del chat: la prueba gasta créditos de la organización. */
 export { PERMISO_CONFIGURAR_IA_CHAT as PERMISO_LABORATORIO_IA } from './aiSettingsServidor';
@@ -111,6 +136,88 @@ export interface ResultadoLaboratorio {
 
 type Generar = typeof generarSegunProveedor;
 
+/** Configuración de la tienda que entra al prompt estable (mismos cargadores que `ai-auto-response`). */
+export interface ConfiguracionTiendaChat {
+  pagos: PagosChat | null;
+  promociones: PromocionChat[] | null;
+  tiempos: TiemposChat | null;
+}
+
+/** Lee pagos, promociones y tiempos. Cada bloque que falle queda en `null` (el prompt sale sin él). */
+export async function cargarConfiguracionTiendaChat(
+  supabase: Parameters<typeof cargarMetodosPagoChat>[0],
+  organizationId: number,
+  zona: string | null,
+  metodosDeRespaldo: Array<{ code: string }>,
+): Promise<ConfiguracionTiendaChat> {
+  const [pagos, tiempos] = await Promise.all([
+    cargarMetodosPagoChat(supabase, organizationId),
+    cargarTiemposChat(supabase, organizationId).catch((e: unknown) => {
+      console.error('[laboratorioIa] no se pudieron leer los tiempos', e);
+      return null;
+    }),
+  ]);
+  const promociones = await cargarPromocionesChat(supabase, organizationId, {
+    zona,
+    sedeId: pagos?.sedeId ?? null,
+    codigosDisponibles: (pagos?.opcionesDePago ?? metodosDeRespaldo).map((m) => m.code),
+    nombresMetodos: pagos?.nombresMetodos,
+  });
+  return { pagos, promociones, tiempos };
+}
+
+/**
+ * Pedido nombrado en el texto de la prueba (número de pedido o de guía), con su envío, en el
+ * formato del chat. '' si no nombra ninguno o no existe en la organización.
+ */
+export async function pedidosDelTexto(
+  supabase: Parameters<typeof buscarPedidoPorNumero>[0],
+  organizationId: number,
+  texto: string,
+  ctx: { zona: string | null; dominio: string | null; config: ConfiguracionTiendaChat; ahora?: Date },
+): Promise<string> {
+  const mensajes = [{ role: 'customer', content: texto }];
+  const numero = extraerNumeroDePedido(mensajes);
+  const guia = extraerNumeroDeGuia(mensajes);
+  let pedidos: PedidoWeb[] = [];
+  let titulo = '';
+  try {
+    if (numero) {
+      pedidos = await buscarPedidoPorNumero(supabase, organizationId, numero);
+      titulo = `Pedido consultado por número: ${numero}`;
+    }
+    if (pedidos.length === 0 && guia) {
+      pedidos = await buscarPedidoPorGuia(supabase, organizationId, guia);
+      titulo = `Pedido consultado por número de guía: ${guia}`;
+    }
+    if (pedidos.length === 0) return '';
+    const conEnvio = await adjuntarEnvios(supabase, organizationId, pedidos);
+    const ahora = ctx.ahora ?? new Date();
+    const { pagos, tiempos } = ctx.config;
+    return formatearPedidosWeb(conEnvio, titulo, (p) => formatearPedidoChat(p, {
+      zona: ctx.zona,
+      ahora,
+      dominio: ctx.dominio,
+      nombresMetodos: pagos?.nombresMetodos,
+      tiempos: tiempos ? tiemposOrientativos(tiempos, p.branch_id ?? pagos?.sedeId ?? null) : null,
+      audiencia: 'comprador',
+    }));
+  } catch (e) {
+    console.error('[laboratorioIa] no se pudo consultar el pedido de la prueba', e);
+    return '';
+  }
+}
+
+/** Prompt estable con la configuración de la tienda (misma composición que `ai-auto-response`). */
+export function entradaConfiguracion(config: ConfiguracionTiendaChat) {
+  return {
+    textoPagos: config.pagos ? textoMetodosPago(config.pagos) : null,
+    textoPromociones: config.promociones ? textoPromociones(config.promociones) : null,
+    textoTiempos: config.tiempos ? textoTiempos(config.tiempos) : null,
+    pedidosDetallados: true,
+  };
+}
+
 /** Dependencias inyectables (pruebas). En runtime: OpenAI con la clave del entorno. */
 export interface DependenciasLaboratorio {
   generar?: Generar;
@@ -152,7 +259,7 @@ export async function probarEnLaboratorio(
   //    con service_role (vertical, credencial del proveedor, medios de pago); los
   //    fragmentos se leen con la sesión del usuario (RLS).
   const servicio = getServiceClient();
-  const [ajustes, vertical, orgInfo, checkoutConfig, respuestasRapidas, fragmentos, canal] = await Promise.all([
+  const [ajustes, vertical, orgInfo, checkoutConfig, respuestasRapidas, fragmentos, canal, filaOrg] = await Promise.all([
     servicio.from('ai_settings').select('provider, model, system_rules, tone, language').eq('organization_id', org).maybeSingle(),
     cargarVertical(servicio, org),
     cargarInfoOrganizacion(servicio, org),
@@ -162,7 +269,14 @@ export async function probarEnLaboratorio(
       ? ctx.supabase.from('knowledge_fragments').select('title, content').eq('organization_id', org).eq('is_active', true).in('id', prueba.fragmentIds)
       : Promise.resolve({ data: [] as EntradaReferencia[], error: null }),
     tipoDeCanal(ctx, prueba.canal),
+    servicio.from('organizations').select('timezone').eq('id', org).maybeSingle(),
   ]);
+  const zona = ((filaOrg?.data as { timezone?: string | null } | null)?.timezone) ?? null;
+  const configTienda = await cargarConfiguracionTiendaChat(servicio, org, zona, checkoutConfig.paymentMethods);
+  if (configTienda.pagos && configTienda.pagos.opcionesDePago.length > 0) {
+    checkoutConfig.paymentMethods = configTienda.pagos.opcionesDePago.map((m) => ({ code: m.code, name: m.name, type: m.type, uso: m.uso }));
+  }
+  const ordersText = await pedidosDelTexto(servicio, org, prueba.query, { zona, dominio: orgInfo.domain ?? null, config: configTienda });
   const config = (ajustes.data ?? {}) as {
     provider?: string | null;
     model?: string | null;
@@ -198,11 +312,13 @@ export async function probarEnLaboratorio(
     // Igual que las reglas: lo de la prueba manda, sin guardarlo.
     tono: prueba.tono ?? config.tone,
     idioma: prueba.idioma ?? config.language,
+    ...entradaConfiguracion(configTienda),
   });
   const contextoDinamico = construirContextoDinamico({
     customerName: CLIENTE_DE_PRUEBA,
     canal,
     productsResult: { text: '' },
+    ordersText,
   });
   const chatMessages = [...mensajesDeSistema(systemPrompt, contextoDinamico), { role: 'user', content: prueba.query }];
 

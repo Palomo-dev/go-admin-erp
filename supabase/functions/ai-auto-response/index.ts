@@ -8,7 +8,12 @@ import OpenAI from "https://esm.sh/openai@4";
 import { decidirSilencio, secretosCoinciden } from "../_shared/ai-chat/politicaRespuesta.ts";
 import { decidirBusquedaCatalogo, pareceSeguimientoDeVariante } from "../_shared/ai-chat/intencionConsulta.ts";
 import { GUIA_TALLAS, ResumenVariantes, extraerMedidas, resumirVariantes } from "../_shared/ai-chat/variantesCatalogo.ts";
-import { MAXIMO_PEDIDOS_MOSTRADOS, correoParaBuscar, decidirCorreoDelChat, escaparLike, esCorreoDelWidget, extraerNumeroDePedido, formatearFacturas, formatearPedidosWeb } from "../_shared/ai-chat/pedidosCliente.ts";
+import { COLUMNAS_PEDIDO_CHAT, MAXIMO_PEDIDOS_MOSTRADOS, adjuntarEnvios, buscarPedidoPorGuia, buscarPedidoPorNumero, correoParaBuscar, decidirCorreoDelChat, escaparLike, esCorreoDelWidget, extraerNumeroDeGuia, extraerNumeroDePedido, formatearFacturas, formatearPedidosWeb, type PedidoWeb } from "../_shared/ai-chat/pedidosCliente.ts";
+// Configuracion REAL de la tienda (pagos, promociones, tiempos) y estado del pedido con el pago
+// aparte: el mismo codigo que usa el Laboratorio de IA. Solo lectura.
+import { cargarMetodosPagoChat, cargarPromocionesChat, textoMetodosPago, textoPromociones, type PagosChat, type PromocionChat } from "../_shared/ai-chat/pagosYPromosChat.ts";
+import { cargarTiemposChat, textoTiempos, tiemposOrientativos, type TiemposChat } from "../_shared/ai-chat/tiemposDespachoChat.ts";
+import { formatearPedidoChat } from "../_shared/ai-chat/estadoPedidoChat.ts";
 // Prompt y generacion: nucleo compartido con el Laboratorio de IA (/api/chat/ai/lab-test),
 // para que la prueba responda exactamente como esta funcion. Extraidos literal el 2026-11-13.
 import { cargarCheckoutConfig, cargarInfoOrganizacion, cargarVertical, construirContextoDinamico, construirPromptEstable, mensajesDeSistema, type ConfigCheckout, type InfoOrganizacion } from "../_shared/ai-chat/promptAtencion.ts";
@@ -353,7 +358,8 @@ async function getCategories(organizationId: number): Promise<string> {
  * cliente escribe preocupado— era invisible.
  *
  * Orden de busqueda:
- *   1. Numero de pedido escrito en el chat (WO-<org>-XXXX): el mas preciso.
+ *   1. Numero de pedido escrito en el chat (cualquier prefijo real: WO-, HP-, EGO-...) o, si no
+ *      hay, numero de guia (DEL-... o el de la transportadora): lo mas preciso.
  *   2. Correo escrito en el chat: lo que el cliente dijo manda sobre el
  *      registro anonimo de la conversacion.
  *   3. Cliente real enlazado a la conversacion (`metadata.linked_customer_id`).
@@ -366,20 +372,32 @@ async function getCustomerOrders(
   emailFromChat: string | null,
   numeroDePedido: string | null = null,
   linkedCustomerId: string | null = null,
-  zonaHoraria: string | null = null
+  zonaHoraria: string | null = null,
+  numeroDeGuia: string | null = null,
+  formateador: Promise<((p: PedidoWeb) => string) | null> | null = null
 ): Promise<string> {
   try {
+    // Cada pedido sale con ESTADO, PAGO, ENVIO y ENTREGA ESTIMADA por separado
+    // (estadoPedidoChat.ts). El formateador espera la config de la tienda, que
+    // se carga en paralelo.
+    const formatear = async (pedidos: PedidoWeb[], titulo: string) => {
+      const conEnvio = await adjuntarEnvios(supabase, organizationId, pedidos);
+      const linea = formateador ? await formateador : null;
+      if (!linea) throw new Error('Sin formateador de pedidos');
+      return formatearPedidosWeb(conEnvio, titulo, linea);
+    };
 
-    // --- 1) Por numero de pedido ------------------------------------------
+    // --- 1) Por numero de pedido, o por numero de guia ---------------------
     if (numeroDePedido) {
-      const { data: porNumero } = await supabase
-        .from('web_orders')
-        .select('order_number, status, payment_status, total, delivery_type, delivery_partner, created_at, confirmed_at, ready_at, delivered_at, cancelled_at, estimated_delivery_at, customer_email')
-        .eq('organization_id', organizationId)
-        .ilike('order_number', numeroDePedido)
-        .limit(1);
-      if (porNumero && porNumero.length > 0) {
-        return formatearPedidosWeb(porNumero, `Pedido consultado por número: ${numeroDePedido}`, zonaHoraria);
+      const porNumero = await buscarPedidoPorNumero(supabase, organizationId, numeroDePedido);
+      if (porNumero.length > 0) {
+        return await formatear(porNumero, `Pedido consultado por número: ${numeroDePedido}`);
+      }
+    }
+    if (numeroDeGuia) {
+      const porGuia = await buscarPedidoPorGuia(supabase, organizationId, numeroDeGuia);
+      if (porGuia.length > 0) {
+        return await formatear(porGuia, `Pedido consultado por número de guía: ${numeroDeGuia}`);
       }
     }
 
@@ -391,14 +409,14 @@ async function getCustomerOrders(
     if (correoReal) {
       const { data: pedidosWeb } = await supabase
         .from('web_orders')
-        .select('order_number, status, payment_status, total, delivery_type, delivery_partner, created_at, confirmed_at, ready_at, delivered_at, cancelled_at, estimated_delivery_at, customer_email')
+        .select(COLUMNAS_PEDIDO_CHAT)
         .eq('organization_id', organizationId)
         .ilike('customer_email', escaparLike(correoReal))
         .order('created_at', { ascending: false })
         // Uno mas del maximo, para poder avisar de que hay otros.
         .limit(MAXIMO_PEDIDOS_MOSTRADOS + 1);
       if (pedidosWeb && pedidosWeb.length > 0) {
-        texto += formatearPedidosWeb(pedidosWeb, `Pedidos web asociados al correo ${correoReal}`, zonaHoraria);
+        texto += await formatear(pedidosWeb as PedidoWeb[], `Pedidos web asociados al correo ${correoReal}`);
       }
     }
 
@@ -852,6 +870,8 @@ Deno.serve(async (req: Request) => {
     const decisionCorreo = decidirCorreoDelChat(recentMessages);
     const emailFromChat = decisionCorreo.correo;
     const numeroDePedido = extraerNumeroDePedido(recentMessages);
+    // Si el numero de pedido no existe, se prueba como guia (DEL-... o de la transportadora).
+    const numeroDeGuia = extraerNumeroDeGuia(recentMessages);
     // Cliente real al que el widget enlazo esta conversacion (cuando el
     // visitante dio un correo que ya existia en la base).
     const linkedCustomerId: string | null = conv.customer?.metadata?.linked_customer_id ?? null;
@@ -1027,13 +1047,53 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    const [categoriesText, productosBuscados, ordersText, orgInfo, checkoutConfig] = await Promise.all([
+    // Configuracion real de la tienda (solo lectura). Si una lectura falla, ese
+    // bloque no entra y el prompt queda como antes; nunca con datos inventados.
+    const orgInfoP = getOrganizationInfo(organizationId);
+    const checkoutConfigP = getCheckoutConfig(organizationId);
+    const pagosP: Promise<PagosChat | null> = cargarMetodosPagoChat(supabase, organizationId);
+    const tiemposP: Promise<TiemposChat | null> = cargarTiemposChat(supabase, organizationId).catch((e: unknown) => {
+      console.error('No se pudieron leer los tiempos de despacho:', e);
+      return null;
+    });
+    const promosP: Promise<PromocionChat[] | null> = Promise.all([pagosP, checkoutConfigP]).then(([pagos, cc]) =>
+      cargarPromocionesChat(supabase, organizationId, {
+        zona: zonaHoraria,
+        sedeId: pagos?.sedeId ?? null,
+        codigosDisponibles: (pagos?.opcionesDePago ?? cc.paymentMethods).map((m) => m.code),
+        nombresMetodos: pagos?.nombresMetodos,
+      }));
+    const formateadorP = Promise.all([orgInfoP, pagosP, tiemposP]).then(([info, pagos, tiempos]) => {
+      const ahora = new Date();
+      return (p: PedidoWeb) => formatearPedidoChat(p, {
+        zona: zonaHoraria,
+        ahora,
+        dominio: info.domain,
+        nombresMetodos: pagos?.nombresMetodos,
+        tiempos: tiempos ? tiemposOrientativos(tiempos, p.branch_id ?? pagos?.sedeId ?? null) : null,
+        audiencia: 'comprador',
+      });
+    }).catch((e: unknown) => {
+      console.error('No se pudo preparar el formato de pedidos:', e);
+      return null;
+    });
+
+    const [categoriesText, productosBuscados, ordersText, orgInfo, checkoutConfig, pagosChat, promosChat, tiemposChat] = await Promise.all([
       getCategories(organizationId),
       (userSelectingProduct && productsFromPreviousCards) ? Promise.resolve(productsFromPreviousCards) : searchProducts(organizationId, keywords),
-      getCustomerOrders(organizationId, customerEmail, customerId, emailFromChat, numeroDePedido, linkedCustomerId, zonaHoraria),
-      getOrganizationInfo(organizationId),
-      getCheckoutConfig(organizationId),
+      getCustomerOrders(organizationId, customerEmail, customerId, emailFromChat, numeroDePedido, linkedCustomerId, zonaHoraria, numeroDeGuia, formateadorP),
+      orgInfoP,
+      checkoutConfigP,
+      pagosP,
+      promosP,
+      tiemposP,
     ]);
+    // Las opciones de pago son las que lista el checkout: sin las pasarelas
+    // «solo anticipo» (que no son forma de pago) y filtradas por sede. Las usa
+    // el prompt y `metodoPagoDelChat`.
+    if (pagosChat && pagosChat.opcionesDePago.length > 0) {
+      checkoutConfig.paymentMethods = pagosChat.opcionesDePago.map((m) => ({ code: m.code, name: m.name, type: m.type, uso: m.uso }));
+    }
 
     // Seguimiento sin resultados propios: se hereda lo ultimo mostrado, con
     // sus variantes, y no se repiten las tarjetas.
@@ -1059,6 +1119,10 @@ Deno.serve(async (req: Request) => {
       knowledgeFragments,
       tono: settings.tone,
       idioma: settings.language,
+      textoPagos: pagosChat ? textoMetodosPago(pagosChat) : null,
+      textoPromociones: promosChat ? textoPromociones(promosChat) : null,
+      textoTiempos: tiemposChat ? textoTiempos(tiemposChat) : null,
+      pedidosDetallados: true,
     });
     const contextoDinamico = construirContextoDinamico({
       emailFromChat,

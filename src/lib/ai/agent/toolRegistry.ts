@@ -24,6 +24,7 @@ import { DOCUMENTOS_TOOLS } from './tools/documentos';
 import { NAVEGACION_TOOLS } from './tools/navegacion';
 import { REPORTES_TOOLS } from './tools/reportes';
 import { GUIAS_TOOLS } from './tools/guias';
+import { ATENCION_PEDIDOS_TOOLS } from './tools/atencionPedidos';
 import type { ToolDefinition } from './types';
 
 /** Formato de herramienta de la API de chat completions de OpenAI. */
@@ -55,6 +56,7 @@ function buildRegistry(): Map<string, ToolDefinition<never>> {
     ...(NAVEGACION_TOOLS as unknown as Array<ToolDefinition<never>>),
     ...(REPORTES_TOOLS as unknown as Array<ToolDefinition<never>>),
     ...(GUIAS_TOOLS as unknown as Array<ToolDefinition<never>>),
+    ...(ATENCION_PEDIDOS_TOOLS as unknown as Array<ToolDefinition<never>>),
     ...(catalogTools() as unknown as Array<ToolDefinition<never>>),
   ];
 

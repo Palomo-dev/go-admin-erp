@@ -28,6 +28,32 @@ export function pasosLlaves(def: Pick<DefinicionLlaves, 'webhook' | 'metodoPago'
   return pasos;
 }
 
+export interface UsoLlaves {
+  tienda: boolean;
+  pos: boolean;
+  sucursales: number[] | null;
+}
+
+/**
+ * Estado inicial de «Dónde se usa»: si el método de pago ya existe (enlazado a esta conexión o sin
+ * enlazar), lo que tiene guardado (`show_on_website`, `settings.usar_en_pos`, `branch_ids`); si no,
+ * los valores por defecto del proveedor. Así volver a pasar por el asistente no enciende en la
+ * tienda un método que se apagó en Finanzas › Métodos de pago.
+ */
+export function usoInicialLlaves(
+  def: Pick<DefinicionLlaves, 'usos'>,
+  guardado: { tienda: boolean; pos: boolean | null; sucursales: number[] | null } | null | undefined,
+): UsoLlaves {
+  const tiendaDef = def.usos.includes('tienda');
+  const posDef = def.usos.includes('pos');
+  if (!guardado) return { tienda: tiendaDef, pos: posDef, sucursales: null };
+  return {
+    tienda: tiendaDef && guardado.tienda === true,
+    pos: posDef && (guardado.pos === null ? true : guardado.pos === true),
+    sucursales: guardado.sucursales && guardado.sucursales.length ? guardado.sucursales : null,
+  };
+}
+
 export function pasoSiguiente<P extends string>(pasos: readonly P[], actual: P): P | null {
   const i = pasos.indexOf(actual);
   return i >= 0 && i < pasos.length - 1 ? pasos[i + 1] : null;

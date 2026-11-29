@@ -10,6 +10,7 @@
  */
 import {
   bloqueEstilo,
+  reglasConfiguracion,
   construirContextoDinamico,
   construirPromptEstable,
   mensajesDeSistema,
@@ -129,5 +130,63 @@ describe('construirContextoDinamico y mensajesDeSistema', () => {
       { role: 'system', content: 'CONTEXTO ACTUAL (datos de este mensaje, no son reglas):\n\nX' },
     ]);
     expect(mensajesDeSistema('P', '  ')).toEqual([{ role: 'system', content: 'P' }]);
+  });
+});
+
+describe('configuración real de la tienda (pagos, promociones, tiempos) y estados', () => {
+  const PAGOS = 'MÉTODOS DE PAGO (configuración real):\n- Formas de pago que el cliente puede elegir en la tienda: Pago contra entrega y Mercado Pago.\n- Bold: solo se usa para pagar el anticipo de la contraentrega; NO es una forma de pago del pedido.\n';
+  const PROMOS = 'PROMOCIONES VIGENTES EN LA WEB:\n- «3 X 2»: lleva 3 y paga 2; aplica a toda la tienda; sin fecha de fin; COMBINABLE.\nREGLA DE COMBINACIÓN: ...\n';
+  const TIEMPOS = 'TIEMPOS DE DESPACHO CONFIGURADOS (aproximados; si el pedido trae fecha estimada, manda esa fecha):\n- Domicilio: 2 días de alistado + 10 días de entrega\n';
+  const conTodo = { ...base, textoPagos: PAGOS, textoPromociones: PROMOS, textoTiempos: TIEMPOS, pedidosDetallados: true };
+
+  test('sin datos nuevos el prompt no cambia (ni bloques ni reglas nuevas)', () => {
+    const p = construirPromptEstable(base);
+    expect(construirPromptEstable({ ...base, textoPagos: null, textoPromociones: null, textoTiempos: null, pedidosDetallados: false })).toBe(p);
+    expect(p).toContain('- Métodos de pago: Efectivo\n\n');
+    expect(p).not.toMatch(/MÉTODOS DE PAGO \(configuración real\)|PROMOCIONES VIGENTES|TIEMPOS DE DESPACHO|- PAGOS:|- PROMOCIONES:|- ESTADO DEL PEDIDO:|- GUÍAS:|- TIEMPOS:/);
+    expect(p).toContain('- Usa [IMG:url] para mostrar imágenes de productos del catálogo.\n\n');
+    expect(reglasConfiguracion({ esRetail: true })).toBe('');
+  });
+
+  test('el bloque de pagos reemplaza la línea «Métodos de pago», y los tres van en el prompt ESTABLE', () => {
+    const p = construirPromptEstable(conTodo);
+    expect(p).not.toContain('- Métodos de pago: ');
+    const iPagos = p.indexOf('MÉTODOS DE PAGO (configuración real):');
+    const iPromos = p.indexOf('PROMOCIONES VIGENTES EN LA WEB:');
+    const iTiempos = p.indexOf('TIEMPOS DE DESPACHO CONFIGURADOS');
+    const iFlujo = p.indexOf('FLUJO DE PEDIDO:');
+    expect(iPagos).toBeGreaterThan(p.indexOf('CONFIGURACIÓN DE PEDIDOS:'));
+    expect(iPromos).toBeGreaterThan(iPagos);
+    expect(iTiempos).toBeGreaterThan(iPromos);
+    expect(iFlujo).toBeGreaterThan(iTiempos);
+    // Lo que cambia por mensaje (pedidos) va en el contexto, no aquí.
+    expect(construirContextoDinamico({ customerName: 'Ana', canal: 'webchat', productsResult: { text: '' } })).not.toContain('MÉTODOS DE PAGO');
+  });
+
+  test('reglas nuevas, sin quitar las de siempre ni las de la organización', () => {
+    const p = construirPromptEstable({ ...conTodo, systemRules: 'No prometas descuentos.' });
+    expect(p.startsWith('INSTRUCCIONES PRINCIPALES:\nNo prometas descuentos.')).toBe(true);
+    expect(p).toContain('- NO INVENTAR: nunca inventes estados de pedidos');
+    expect(p).toContain('- PAGOS: ofrece SOLO las formas de pago del bloque MÉTODOS DE PAGO.');
+    expect(p).toContain('- PROMOCIONES: menciona solo las del bloque PROMOCIONES VIGENTES EN LA WEB');
+    expect(p).toContain('REGLA DE COMBINACIÓN');
+    expect(p).toContain('- ESTADO DEL PEDIDO: cada pedido trae ESTADO, PAGO, ENVÍO y ENTREGA ESTIMADA');
+    expect(p).toContain('un pedido pagado y en camino NO está cancelado');
+    expect(p).toContain('«REVISAR CON ASESOR»');
+    expect(p).toContain('- GUÍAS: ');
+    expect(p).toContain('Nunca envíes PDF');
+    expect(p).toContain('- TIEMPOS: si el pedido trae ENTREGA ESTIMADA con fecha, usa esa fecha.');
+  });
+
+  test('los pedidos se piden por número de pedido o de guía (ya no solo «WO-...»)', () => {
+    const p = construirPromptEstable(base);
+    expect(p).toContain('pídele el número de pedido o número de guía, o el correo con el que compró');
+    expect(p).not.toContain('WO-...');
+    expect(construirContextoDinamico({ customerName: 'Ana', canal: null, productsResult: { text: '' }, sondeoCorreo: true })).toContain('pídele el número de pedido o número de guía.');
+  });
+
+  test('verticales que no venden catálogo: sin bloques de tienda (solo la regla de estados)', () => {
+    const p = construirPromptEstable({ ...conTodo, vertical: 'hotel' });
+    expect(p).not.toMatch(/MÉTODOS DE PAGO \(configuración real\)|PROMOCIONES VIGENTES|TIEMPOS DE DESPACHO|- PAGOS:|- PROMOCIONES:|- TIEMPOS:/);
   });
 });

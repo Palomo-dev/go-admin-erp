@@ -190,3 +190,56 @@ describe('configuración real de la tienda (pagos, promociones, tiempos) y estad
     expect(p).not.toMatch(/MÉTODOS DE PAGO \(configuración real\)|PROMOCIONES VIGENTES|TIEMPOS DE DESPACHO|- PAGOS:|- PROMOCIONES:|- TIEMPOS:/);
   });
 });
+
+describe('ubicación de la tienda (TIENDA) y avisos al cliente (AVISOS) — ampliación 29-nov', () => {
+  const UBICACION = '- Ciudad de la tienda: Medellín, Antioquia (Colombia)\n- Despachamos desde: Medellín, Antioquia (sede Sucursal 538)\n';
+  const AVISOS = 'AVISOS AL CLIENTE (configuración real; GoAdmin los envía solo al correo y al WhatsApp que el cliente dejó en el pedido):\n- Por correo: cuando lo confirmamos y cuando está listo (alistado).\n- WhatsApp: configurado pero sin canal conectado (la tienda no tiene un canal de WhatsApp activo en GoAdmin). Hoy NO sale ningún aviso automático por WhatsApp: no lo prometas.\n';
+  const conNuevos = { ...base, textoUbicacion: UBICACION, textoAvisos: AVISOS };
+
+  test('sin datos nuevos el texto actual no cambia', () => {
+    const p = construirPromptEstable(base);
+    expect(construirPromptEstable({ ...base, textoUbicacion: null, textoAvisos: null })).toBe(p);
+    expect(p).not.toMatch(/Ciudad de la tienda|Despachamos desde|AVISOS AL CLIENTE|- UBICACIÓN:|- AVISOS:/);
+    expect(construirPromptEstable({ ...base, vertical: 'hotel' })).toBe(construirPromptEstable({ ...base, vertical: 'hotel', textoUbicacion: null, textoAvisos: null }));
+  });
+
+  test('retail: la ciudad va DENTRO del bloque TIENDA y AVISOS en el prompt ESTABLE', () => {
+    const p = construirPromptEstable(conNuevos);
+    const iTienda = p.indexOf('TIENDA:\n- Nombre: Tienda\n');
+    const iCiudad = p.indexOf('- Ciudad de la tienda: Medellín, Antioquia (Colombia)');
+    const iUrl = p.indexOf('Usa solo la URL de la sección TIENDA');
+    expect(iTienda).toBeGreaterThanOrEqual(0);
+    expect(iCiudad).toBeGreaterThan(iTienda);
+    expect(iUrl).toBeGreaterThan(iCiudad);
+    expect(p).toContain('- Despachamos desde: Medellín, Antioquia (sede Sucursal 538)');
+    expect(p.indexOf('AVISOS AL CLIENTE (configuración real')).toBeGreaterThan(p.indexOf('CONFIGURACIÓN DE PEDIDOS:'));
+    expect(p.indexOf('AVISOS AL CLIENTE (configuración real')).toBeLessThan(p.indexOf('FLUJO DE PEDIDO:'));
+    // Nada de esto en el contexto por mensaje.
+    expect(construirContextoDinamico({ customerName: 'Ana', canal: 'webchat', productsResult: { text: '' } })).not.toMatch(/AVISOS AL CLIENTE|Ciudad de la tienda/);
+  });
+
+  test('no retail: también salen TIENDA con ciudad y AVISOS', () => {
+    const p = construirPromptEstable({ ...conNuevos, vertical: 'restaurante' });
+    expect(p.indexOf('- Ciudad de la tienda: Medellín')).toBeGreaterThan(p.indexOf('TIENDA:\n- Nombre:'));
+    expect(p).toContain('AVISOS AL CLIENTE (configuración real');
+    expect(p).toContain('- UBICACIÓN: ');
+    expect(p).toContain('- AVISOS: ');
+  });
+
+  test('reglas nuevas presentes, sin quitar las actuales', () => {
+    const p = construirPromptEstable({ ...conNuevos, systemRules: 'Regla del dueño.', textoPagos: 'MÉTODOS DE PAGO (configuración real):\n- x\n', pedidosDetallados: true });
+    expect(p.startsWith('INSTRUCCIONES PRINCIPALES:\nRegla del dueño.')).toBe(true);
+    expect(p).toContain('- NO INVENTAR: nunca inventes estados de pedidos');
+    expect(p).toContain('- PAGOS: ');
+    expect(p).toContain('- ESTADO DEL PEDIDO: ');
+    expect(p).toContain('- UBICACIÓN: si preguntan desde dónde envían o dónde está la tienda');
+    expect(p).toContain('Si dice «no configurada», di que no tienes ese dato a la mano y ofrece un asesor.');
+    expect(p).toContain('Nunca inventes ciudades ni direcciones');
+    expect(p).toContain('«Punto de retiro»');
+    expect(p).toContain('- AVISOS: si preguntan si les avisan o notifican');
+    expect(p).toContain('«configurado pero sin canal conectado»');
+    expect(p).toContain('NO prometas ese aviso');
+    expect(p).toContain('Nunca digas «no tengo confirmación» si el bloque trae la configuración.');
+    expect(reglasConfiguracion({ esRetail: true, textoUbicacion: null, textoAvisos: null })).toBe('');
+  });
+});

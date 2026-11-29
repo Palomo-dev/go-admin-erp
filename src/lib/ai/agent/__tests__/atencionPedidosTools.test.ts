@@ -1,7 +1,9 @@
 /**
- * GO Assistant — consultar_metodos_pago, consultar_promociones, consultar_pedido y
- * consultar_tiempos_despacho (tools/atencionPedidos.ts). Cliente de Supabase falso: sin red ni base.
+ * GO Assistant — consultar_metodos_pago, consultar_promociones, consultar_pedido,
+ * consultar_tiempos_despacho, consultar_avisos_cliente y consultar_ubicacion_tienda
+ * (tools/atencionPedidos.ts). Cliente de Supabase falso: sin red ni base.
  */
+/* eslint-disable @typescript-eslint/no-explicit-any */
 
 import fs from 'fs';
 import path from 'path';
@@ -14,6 +16,12 @@ import {
   RUTA_METODOS_PAGO,
   RUTA_PROMOCIONES,
   RUTA_TIEMPOS_PEDIDOS,
+  RUTA_AVISOS_CLIENTE,
+  RUTA_CANALES_WHATSAPP,
+  RUTA_INFO_ORGANIZACION,
+  RUTA_SUCURSALES,
+  consultarAvisosCliente,
+  consultarUbicacionTienda,
   consultarMetodosPago,
   consultarPedido,
   consultarPromociones,
@@ -52,7 +60,7 @@ function sesion(datos: Datos) {
       const reg = { tabla, ops: [] as Array<[string, unknown[]]> };
       llamadas.push(reg);
       const q: Record<string, unknown> = {};
-      for (const op of ['select', 'eq', 'ilike', 'in', 'or', 'order', 'limit', 'lte']) {
+      for (const op of ['select', 'eq', 'ilike', 'in', 'or', 'order', 'limit', 'lte', 'gte', 'range']) {
         q[op] = (...a: unknown[]) => {
           reg.ops.push([op, a]);
           return q;
@@ -64,6 +72,12 @@ function sesion(datos: Datos) {
           if (op === 'eq' && a[0] === 'id') f = f.filter((x) => x.id === a[1]);
           if (op === 'ilike' && a[0] === 'order_number') f = f.filter((x) => String(x.order_number).toLowerCase() === String(a[1]).replace(/\\/g, '').toLowerCase());
           if (op === 'or') f = f.filter((x) => String(a[0]).toLowerCase().includes(`.ilike.${String(x.shipment_number).toLowerCase()}`));
+          // Tablas de la ampliación 29-nov: filtros reales por columna (organización, tipo, estado, pedido).
+          if (['channels', 'web_order_notices', 'web_order_notice_settings'].includes(tabla)) {
+            if (op === 'eq') f = f.filter((x) => x[String(a[0])] === a[1]);
+            if (op === 'in') f = f.filter((x) => (a[1] as unknown[]).includes(x[String(a[0])]));
+            if (op === 'range') f = f.slice(a[0] as number, (a[1] as number) + 1);
+          }
         }
         return f;
       };
@@ -81,7 +95,7 @@ function ctx(sb: unknown, c: AssistantCapabilities = caps()): ToolContext {
 }
 
 const DATOS: Datos = {
-  organizations: [{ id: 358, name: 'Tienda', subdomain: 't', timezone: 'America/Bogota', type_id: 1 }],
+  organizations: [{ id: 358, name: 'Tienda', subdomain: 't', timezone: 'America/Bogota', type_id: 1, city: 'Medellín', state: 'Antioquia', country: 'Colombia' }],
   organization_payment_methods: [
     { payment_method_code: 'cash', is_active: true, show_on_website: true, website_display_order: 1, website_display_name: 'Pago contra entrega', settings: {} },
     { payment_method_code: 'mp', is_active: true, show_on_website: true, website_display_order: 2, website_display_name: 'Mercado Pago', integration_connection_id: 'c-mp', website_usage: 'solo_pago_completo' },
@@ -91,19 +105,27 @@ const DATOS: Datos = {
     { id: 'c-mp', status: 'connected', integration_connectors: { code: 'mp_checkout', name: 'Mercado Pago' } },
     { id: 'c-bold', status: 'connected', integration_connectors: { code: 'bold_link', name: 'Bold' } },
   ],
-  branches: [{ id: 562, name: 'Sucursal 562', is_main: true, is_active: true }],
+  branches: [{ id: 562, name: 'Sucursal 562', is_main: true, is_active: true, city: 'Medellín', state: 'Antioquia', country: 'Colombia', address: 'Cra 1 # 2-3' }],
   promotions: [
     { id: 'a', name: '3 X 2', promotion_type: 'buy_x_get_y', buy_quantity: 3, get_quantity: 2, applies_to: 'all', is_active: true, applies_to_web: true, start_date: '2026-01-01T00:00:00Z', is_combinable: true },
     { id: 'c', name: '30%', promotion_type: 'percentage', discount_value: 30, min_purchase_amount: 100000, payment_method_codes: ['mp'], applies_to: 'all', is_active: true, applies_to_web: true, start_date: '2026-01-01T00:00:00Z', is_combinable: true },
   ],
   organization_settings: [{ settings: { por_tipo: { domicilio: { alistar: { valor: 2, unidad: 'dias' }, entrega: { valor: 10, unidad: 'dias' } } } } }],
   web_orders: [
-    { id: 'wo-1', order_number: 'WO-358-MWYUZ6P4-GWJ3', status: 'in_delivery', payment_status: 'paid', payment_method: 'mp', total: 55000, discount_total: 30000, delivery_type: 'delivery_own', created_at: '2026-11-25T15:00:00Z', estimated_delivery_at: '2099-12-09T03:40:00Z' },
+    { id: 'wo-1', order_number: 'WO-358-MWYUZ6P4-GWJ3', status: 'in_delivery', payment_status: 'paid', payment_method: 'mp', total: 55000, discount_total: 30000, delivery_type: 'delivery_own', branch_id: 562, customer_email: 'cliente@example.com', created_at: '2026-11-25T15:00:00Z', estimated_delivery_at: '2099-12-09T03:40:00Z' },
   ],
   shipments: [
     { id: 'sh-1', source_id: 'wo-1', shipment_number: 'DEL-WO-358-MWYUZ6P4-GWJ3', status: 'out_for_delivery', driver_id: 'd1', tracking_number: 'TRKABCDEF123' },
   ],
   driver_credentials: [{ id: 'd1', full_name: 'Carlos Andrés Pérez' }],
+  channels: [{ organization_id: 358, type: 'website', status: 'active' }],
+  web_order_notice_settings: [],
+  web_order_notices: [
+    { organization_id: 358, web_order_id: 'wo-1', moment: 'confirmado', channel: 'email', status: 'sent', recipient: 'cliente@example.com' },
+    { organization_id: 358, web_order_id: 'wo-1', moment: 'confirmado', channel: 'whatsapp', status: 'failed', detail: 'NO_CHANNEL', recipient: '+573001112233' },
+    { organization_id: 358, web_order_id: 'wo-1', moment: 'en_camino', channel: 'whatsapp', status: 'failed', detail: 'NO_CHANNEL', recipient: '+573001112233' },
+    { organization_id: 999, web_order_id: 'otra', moment: 'listo', channel: 'whatsapp', status: 'sent' },
+  ],
 };
 
 describe('registro y permisos', () => {
@@ -122,6 +144,10 @@ describe('registro y permisos', () => {
     expect(consultarPromociones).toMatchObject({ requiredModule: 'pos', permissions: [] });
     expect(consultarPedido).toMatchObject({ requiredModule: 'pos', permissions: ['pos.view', 'logistica.view'] });
     expect(consultarTiemposDespacho).toMatchObject({ requiredModule: 'pos', permissions: [] });
+    // Lectura: GET /api/pos/avisos-cliente lo permite a cualquier miembro (editar exige administración).
+    expect(consultarAvisosCliente).toMatchObject({ requiredModule: 'pos', permissions: [] });
+    // Como listar_sucursales.
+    expect(consultarUbicacionTienda).toMatchObject({ requiredModule: null, permissions: [] });
   });
 
   it('sin el permiso o sin el módulo no se le ofrecen al modelo', () => {
@@ -135,6 +161,8 @@ describe('registro y permisos', () => {
   it('rutas reales del ERP', () => {
     for (const r of [RUTA_METODOS_PAGO, RUTA_PROMOCIONES, '/app/logistica/envios/[id]', '/app/pos/pedidos-online/[id]']) expect(existePagina(r)).toBe(true);
     expect(RUTA_TIEMPOS_PEDIDOS).toBe(rutaSeccion('pos.pedidos-online'));
+    expect(RUTA_AVISOS_CLIENTE).toBe(rutaSeccion('pos.avisos-cliente'));
+    for (const r of [RUTA_CANALES_WHATSAPP, RUTA_SUCURSALES, RUTA_INFO_ORGANIZACION]) expect(existePagina(r)).toBe(true);
   });
 });
 
@@ -194,5 +222,63 @@ describe('ejecución (siempre la organización de la sesión)', () => {
     const r = await consultarTiemposDespacho.execute(ctx(sesion(DATOS)), {});
     expect(r.message).toContain('Domicilio: 2 días de alistado + 10 días de entrega');
     expect((r.data as { ruta: string }).ruta).toBe(RUTA_TIEMPOS_PEDIDOS);
+  });
+});
+
+describe('ampliación 29-nov: avisos al cliente y ubicación (siempre la organización de la sesión)', () => {
+  it('consultar_avisos_cliente: fábrica, sin canal de WhatsApp → NO_CHANNEL explicado con la ruta real', async () => {
+    const sb = sesion(DATOS);
+    const r = await consultarAvisosCliente.execute(ctx(sb), {});
+    expect(r.ok).toBe(true);
+    const d = r.data as Record<string, any>;
+    expect(d.configuracionGuardada).toBe(false);
+    expect(d.whatsappConectado).toBe(false);
+    expect(d.momentos.find((m: any) => m.momento === 'en_camino')).toEqual({ momento: 'en_camino', correo: 'no', whatsapp: 'configurado pero sin canal conectado' });
+    expect(d.ultimos30Dias.whatsapp).toMatchObject({ enviados: 0, fallidos: 2 });
+    expect(d.ultimos30Dias.whatsapp.motivos).toContainEqual({ codigo: 'NO_CHANNEL', n: 2, motivo: 'la tienda no tiene un canal de WhatsApp conectado' });
+    expect(d.ultimos30Dias.correo.enviados).toBe(1);
+    expect(d.ruta).toBe(RUTA_AVISOS_CLIENTE);
+    expect(d.rutaCanalWhatsapp).toBe(RUTA_CANALES_WHATSAPP);
+    expect(r.message).toContain('no tiene un canal de WhatsApp conectado');
+    expect(JSON.stringify(d)).not.toMatch(/cliente@example|3001112233/);
+    for (const t of ['web_order_notice_settings', 'channels', 'web_order_notices']) {
+      expect(sb.llamadas.find((l) => l.tabla === t)?.ops).toContainEqual(['eq', ['organization_id', 358]]);
+    }
+  });
+
+  it('consultar_avisos_cliente: con canal activo → sin aviso de NO_CHANNEL', async () => {
+    const r = await consultarAvisosCliente.execute(ctx(sesion({ ...DATOS, channels: [{ organization_id: 358, type: 'whatsapp', status: 'active' }], web_order_notices: [] })), {});
+    const d = r.data as Record<string, any>;
+    expect(d.whatsappConectado).toBe(true);
+    expect(d.rutaCanalWhatsapp).toBeNull();
+    expect(d.momentos.find((m: any) => m.momento === 'en_camino').whatsapp).toBe('sí');
+  });
+
+  it('consultar_ubicacion_tienda: ciudad de la org y sede de despacho', async () => {
+    const sb = sesion(DATOS);
+    const r = await consultarUbicacionTienda.execute(ctx(sb), {});
+    expect(r.message).toContain('- Ciudad de la tienda: Medellín, Antioquia (Colombia)');
+    expect(r.message).toContain('- Despachamos desde: Medellín, Antioquia (sede Sucursal 562)');
+    expect(r.message).not.toContain('Cra 1');
+    expect(sb.llamadas.find((l) => l.tabla === 'branches')?.ops).toContainEqual(['eq', ['organization_id', 358]]);
+    expect(sb.llamadas.find((l) => l.tabla === 'organizations')?.ops).toContainEqual(['eq', ['id', 358]]);
+  });
+
+  it('consultar_ubicacion_tienda: sin ciudad → «no configurada» y dónde cargarla', async () => {
+    const r = await consultarUbicacionTienda.execute(
+      ctx(sesion({ ...DATOS, organizations: [{ id: 358, city: null, state: null, country: 'Colombia' }], branches: [{ id: 543, name: 'Sucursal 543', is_main: true, is_active: true }] })),
+      {},
+    );
+    expect(r.message).toContain('- Ciudad de la tienda: no configurada');
+    expect(r.message).toContain(RUTA_SUCURSALES);
+  });
+
+  it('consultar_pedido: sede y ciudad de despacho y avisos de ese pedido (sin correo ni teléfono)', async () => {
+    const r = await consultarPedido.execute(ctx(sesion(DATOS)), { numero: 'WO-358-MWYUZ6P4-GWJ3' });
+    const d = r.data as Record<string, unknown>;
+    expect(d.saleDe).toBe('sede Sucursal 562 (Medellín, Antioquia)');
+    expect(d.ciudadTienda).toBe('Medellín, Antioquia');
+    expect(d.avisos).toBe('correo «confirmado» enviado; WhatsApp «confirmado» no salió (la tienda no tiene un canal de WhatsApp conectado); WhatsApp «en camino» no salió (la tienda no tiene un canal de WhatsApp conectado)');
+    expect(JSON.stringify(d)).not.toMatch(/cliente@example|3001112233/);
   });
 });

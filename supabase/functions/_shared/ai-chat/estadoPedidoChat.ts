@@ -40,6 +40,8 @@ export interface PedidoEstadoChat {
   estimated_ready_at?: string | null;
   estimated_delivery_at?: string | null;
   scheduled_at?: string | null;
+  /** Sede del pedido (`web_orders.branch_id`): de ahí sale («SALE DE»). */
+  branch_id?: number | null;
 }
 
 export interface EnvioEstadoChat {
@@ -59,6 +61,8 @@ export interface EnvioEstadoChat {
   delivered_at?: string | null;
   exception_reason?: string | null;
   failed_attempts?: number | string | null;
+  /** Sede del envío (`shipments.branch_id`), si el pedido no trae la suya. */
+  branch_id?: number | null;
 }
 
 /** Tiempos configurados, ya en palabras («2 días»), por tipo de entrega. */
@@ -78,6 +82,11 @@ export interface ContextoEstadoChat {
    * nombre completo y número de la transportadora.
    */
   audiencia?: 'comprador' | 'interno';
+  /**
+   * Sedes activas de la organización con su ciudad (`ubicacionTiendaChat.ts`). Con ellas el pedido
+   * dice de qué sede sale («SALE DE: sede X (Medellín, Antioquia)»). Sin ellas, no sale la línea.
+   */
+  sedes?: Array<{ id: number; nombre: string; lugar: string | null }> | null;
 }
 
 export interface EstadoPedidoResuelto {
@@ -93,6 +102,8 @@ export interface EstadoPedidoResuelto {
   revisar: boolean;
   /** Enlace público de seguimiento para el comprador, si hay guía y dominio. */
   enlaceSeguimiento: string | null;
+  /** «sede X (ciudad)» de la que sale el pedido; null si no se conoce. */
+  sede: string | null;
 }
 
 const ZONA_RESPALDO = 'America/Bogota';
@@ -462,6 +473,15 @@ export function estadoContradictorio(p: PedidoEstadoChat, envio?: EnvioEstadoCha
 }
 
 /** Todo lo que el chat y el GO Assistant dicen del pedido, ya resuelto. */
+/** Sede de la que sale el pedido: la del pedido, si no la del envío; solo si es una sede de la org. */
+export function sedeDeSalida(p: PedidoEstadoChat, envio: EnvioEstadoChat | null | undefined, ctx: ContextoEstadoChat): string | null {
+  const id = p.branch_id ?? envio?.branch_id ?? null;
+  if (id === null || id === undefined || !Array.isArray(ctx.sedes)) return null;
+  const s = ctx.sedes.find((x) => Number(x.id) === Number(id));
+  if (!s) return null;
+  return `sede ${s.nombre} (${s.lugar ?? 'ciudad no configurada'})`;
+}
+
 export function resolverEstadoPedido(p: PedidoEstadoChat, envio: EnvioEstadoChat | null | undefined, ctx: ContextoEstadoChat): EstadoPedidoResuelto {
   return {
     estado: etiquetaEstadoPedido(p.status, p.payment_status),
@@ -470,6 +490,7 @@ export function resolverEstadoPedido(p: PedidoEstadoChat, envio: EnvioEstadoChat
     fechaEstimada: lineaFechaEstimada(p, envio, ctx),
     revisar: estadoContradictorio(p, envio),
     enlaceSeguimiento: envio ? enlaceConsultaGuia(ctx.dominio, envio.shipment_number) : null,
+    sede: sedeDeSalida(p, envio, ctx),
   };
 }
 
@@ -493,5 +514,6 @@ export function formatearPedidoChat(p: PedidoEstadoChat & { envio?: EnvioEstadoC
   t += `  PAGO: ${r.pago}\n`;
   t += `  ENVÍO: ${r.envio}\n`;
   if (r.fechaEstimada) t += `  ENTREGA ESTIMADA: ${r.fechaEstimada}\n`;
+  if (r.sede) t += `  SALE DE: ${r.sede}\n`;
   return t;
 }

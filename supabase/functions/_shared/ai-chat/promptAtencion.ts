@@ -80,6 +80,13 @@ export interface EntradaPromptEstable {
    * ESTIMADA por separado): agrega las reglas para leerlos.
    */
   pedidosDetallados?: boolean;
+  /**
+   * `textoUbicacion(...)` (`ubicacionTiendaChat.ts`): ciudad de la tienda y sede que despacha.
+   * Va dentro del bloque TIENDA (retail y no retail). Sin él, TIENDA queda como antes.
+   */
+  textoUbicacion?: string | null;
+  /** `textoAvisosCliente(...)` (`avisosClienteChat.ts`): bloque AVISOS AL CLIENTE. */
+  textoAvisos?: string | null;
 }
 
 /**
@@ -87,7 +94,7 @@ export interface EntradaPromptEstable {
  * estado y pago por separado. Cada una sale SOLO si llega su bloque: sin datos nuevos, el
  * prompt no cambia. No reemplaza ninguna regla existente ni las `system_rules` de la org.
  */
-export function reglasConfiguracion(e: { esRetail: boolean; textoPagos?: string | null; textoPromociones?: string | null; textoTiempos?: string | null; pedidosDetallados?: boolean }): string {
+export function reglasConfiguracion(e: { esRetail: boolean; textoPagos?: string | null; textoPromociones?: string | null; textoTiempos?: string | null; pedidosDetallados?: boolean; textoUbicacion?: string | null; textoAvisos?: string | null }): string {
   let r = '';
   if (e.esRetail && e.textoPagos) {
     r += '- PAGOS: ofrece SOLO las formas de pago del bloque MÉTODOS DE PAGO. Una pasarela marcada «solo se usa para pagar el anticipo» NO es forma de pago del pedido: menciónala únicamente para el anticipo de la contraentrega. Explica la contraentrega con sus condiciones tal como están (anticipo, plazo, medios al recibir, transportadora); no inventes otras ni cambies montos.\n';
@@ -101,6 +108,12 @@ export function reglasConfiguracion(e: { esRetail: boolean; textoPagos?: string 
   }
   if (e.esRetail && e.textoTiempos) {
     r += '- TIEMPOS: si el pedido trae ENTREGA ESTIMADA con fecha, usa esa fecha. Si no, usa los TIEMPOS DE DESPACHO CONFIGURADOS como aproximados («entre X y Y días»), nunca como promesa. Si la fecha estimada ya pasó, no la presentes como futura y ofrece un asesor.\n';
+  }
+  if (e.textoUbicacion) {
+    r += '- UBICACIÓN: si preguntan desde dónde envían o dónde está la tienda, responde con «Despachamos desde» y «Ciudad de la tienda» del bloque TIENDA. Si el pedido ya existe y trae SALE DE, usa la sede de ese pedido. Si dice «no configurada», di que no tienes ese dato a la mano y ofrece un asesor. Nunca inventes ciudades ni direcciones, y no des una dirección exacta salvo que el bloque TIENDA la traiga como «Punto de retiro».\n';
+  }
+  if (e.textoAvisos) {
+    r += '- AVISOS: si preguntan si les avisan o notifican (por correo o WhatsApp), responde según el bloque AVISOS AL CLIENTE: qué avisos sí llegan, en qué momento y por qué canal. Si un canal dice «configurado pero sin canal conectado» o «no lo prometas», NO prometas ese aviso. Di siempre que puede consultar el estado con su número de pedido o de guía. Nunca digas «no tengo confirmación» si el bloque trae la configuración. Si el pedido trae AVISOS DE ESTE PEDIDO, di qué salió y por qué canal, sin dar el correo ni el teléfono.\n';
   }
   return r;
 }
@@ -235,7 +248,7 @@ export async function cargarInfoOrganizacion(supabase: ClienteDatos, organizatio
  */
 export function construirPromptEstable(entrada: EntradaPromptEstable): string {
     const { systemRules, vertical, orgInfo, checkoutConfig, quickReplies, knowledgeFragments, tono, idioma } = entrada;
-    const { textoPagos, textoPromociones, textoTiempos, pedidosDetallados } = entrada;
+    const { textoPagos, textoPromociones, textoTiempos, pedidosDetallados, textoUbicacion, textoAvisos } = entrada;
     const esRetail = vertical === 'retail';
 
     let systemPrompt = '';
@@ -273,8 +286,10 @@ export function construirPromptEstable(entrada: EntradaPromptEstable): string {
 `;
       if (orgInfo.domain) systemPrompt += `- Web: https://${orgInfo.domain}
 `;
+      if (textoUbicacion) systemPrompt += textoUbicacion;
       systemPrompt += `Usa solo la URL de la sección TIENDA; nunca inventes otra.
 `;
+      if (textoAvisos) systemPrompt += `\n${textoAvisos}`;
       systemPrompt += `
 `;
     }
@@ -285,6 +300,7 @@ export function construirPromptEstable(entrada: EntradaPromptEstable): string {
     if (esRetail && orgInfo.domain) {
       systemPrompt += `- Web: https://${orgInfo.domain}\n- Productos: https://${orgInfo.domain}/productos\n- Ofertas: https://${orgInfo.domain}/ofertas\n- Checkout: https://${orgInfo.domain}/checkout\n`;
     }
+    if (esRetail && textoUbicacion) systemPrompt += textoUbicacion;
     if (esRetail) systemPrompt += `Usa solo la URL de la sección TIENDA; nunca inventes otra.\n`;
     if (esRetail) systemPrompt += `\nTU ROL: Eres un asistente de ventas. Toma el pedido del cliente de forma conversacional. Cuando el cliente quiera un producto, muéstralo. Cuando confirme qué quiere, recopila sus datos y confirma el pedido.\n\nPRECIOS: SIEMPRE usa el "PRECIO DE VENTA" indicado en el catálogo. NUNCA uses el "precio anterior tachado" como precio real. Si el cliente pregunta por el precio, responde SOLO con el precio de venta. No te contradigas ni corrijas el precio a menos que haya cambiado en el catálogo.\n\n`;
     // Add checkout config context
@@ -306,6 +322,7 @@ export function construirPromptEstable(entrada: EntradaPromptEstable): string {
     else if (esRetail) systemPrompt += `- Métodos de pago: ${payMethodNames}\n\n`;
     if (esRetail && textoPromociones) systemPrompt += `${textoPromociones}\n`;
     if (esRetail && textoTiempos) systemPrompt += `${textoTiempos}\n`;
+    if (esRetail && textoAvisos) systemPrompt += `${textoAvisos}\n`;
     // Build dynamic order flow
     let flowSteps = `FLUJO DE PEDIDO:\n1. El cliente pregunta por productos → Muestra las opciones (las tarjetas se muestran automáticamente)\n2. El cliente elige → Confirma el producto y pregunta: "¿Deseas agregar algo más?"\n`;
     if (onlyPickup) {
@@ -350,7 +367,7 @@ export function construirPromptEstable(entrada: EntradaPromptEstable): string {
 - STOCK: si un producto viene con stock > 0, ESTÁ DISPONIBLE. Solo di que no lo está si el stock es 0.
 - NO INVENTAR: nunca inventes estados de pedidos, números de guía, tiempos de entrega ni información que no tengas.
 - Usa [IMG:url] para mostrar imágenes de productos del catálogo.
-${reglasConfiguracion({ esRetail, textoPagos, textoPromociones, textoTiempos, pedidosDetallados })}
+${reglasConfiguracion({ esRetail, textoPagos, textoPromociones, textoTiempos, pedidosDetallados, textoUbicacion, textoAvisos })}
 `;
 
 

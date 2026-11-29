@@ -69369,6 +69369,12 @@
           "DOMICILIARIO_NO_COBRA": "That courier doesn't collect cash on delivery and this shipment has a payment to collect.",
           "ENVIO_AJENO": "That shipment belongs to another courier.",
           "SIN_PERMISO": "Only dispatchers can assign: cashiers and administrators."
+        },
+        "fecha": {
+          "etiqueta": "Estimated delivery date",
+          "ayuda": "Calculated from today with the times in Settings › Sales › Online orders. Change it if this shipment arrives another day.",
+          "ayudaManual": "This date goes to the shipments on the route, the order and the customer notice.",
+          "placeholder": "No date"
         }
       },
       "impresion": {
@@ -70372,6 +70378,7 @@
       "pieDespachado": "Dispatched {fecha}",
       "pieTransportadora": "Handed to the carrier {fecha}",
       "pieImpreso": "Printed {fecha}",
+      "pieEntregaEstimada": "Estimated delivery {fecha}",
       "pedidoWeb": "Web order {numero}",
       "vehiculoMoto": "Motorbike {placa}",
       "vehiculoCarro": "Car {placa}",
@@ -72105,7 +72112,7 @@
       "dias": "{n, plural, one {# day} other {# days}}"
     },
     "fabrica": {
-      "nota": "Factory values: retail, pack in 1 day and deliver in 5 days; restaurant, 30 min and 30 min. They are the same as today, so nothing changes until you edit them.",
+      "nota": "Default values: retail, prepare 1 day and deliver 15 days; restaurant, 30 min and 30 min. The delivery time is also counted at dispatch (assigning a courier or «Out for delivery»), so the customer gets an up-to-date date.",
       "restablecer": "Reset"
     },
     "automatica": {

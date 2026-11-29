@@ -19,13 +19,15 @@
  *
  * Resolución de cada tiempo: sede → tipo (general) → fábrica.
  *
- * VALORES DE FÁBRICA = LOS DE HOY, exactos (nada cambia hasta que el negocio los edite):
+ * VALORES DE FÁBRICA (mientras el negocio no los edite):
  * - el diálogo de confirmar de Pedidos online (lista y detalle) arranca con
- *   `isRetail ? 1 día : 30 min` de preparación y `isRetail ? 5 días : 30 min` de traslado, con
+ *   `isRetail ? 1 día : 30 min` de preparación y `isRetail ? 15 días : 30 min` de traslado
+ *   (`FABRICA_ENTREGA_COMERCIO`; eran 5 días hasta el 2026-11-28: la promesa general pasó a
+ *   «máximo 15 días», igual para todas las organizaciones, sin valores por organización), con
  *   `isRetail = (organizations.type_id ?? 3) === 3`. Es la vertical `comercio` / `restaurante`
  *   de aquí (`restaurante` = cualquier tipo distinto de comercio, igual que el diálogo).
  * - la confirmación automática del servidor tiene sus propios números (restaurante 30/60 min,
- *   el resto 1 día y 5 días o los días de tránsito de la tarifa): esos NO salen de aquí. El
+ *   el resto 1 día y `FABRICA_ENTREGA_COMERCIO` o los días de tránsito de la tarifa). El
  *   servidor solo usa este módulo cuando el negocio enciende «Usar estos tiempos al confirmarse
  *   solo»; si no, sigue con su lógica de siempre.
  */
@@ -78,15 +80,19 @@ export function verticalDeTipo(typeId: number | null | undefined): VerticalTiemp
 }
 
 const DIA: Tiempo = { valor: 1, unidad: 'dias' };
-const CINCO_DIAS: Tiempo = { valor: 5, unidad: 'dias' };
+/**
+ * Entrega de fábrica de comercio (domicilio y transportadora): 15 días. Única fuente: la usan el
+ * panel, los diálogos de confirmar, la confirmación automática y el despacho.
+ */
+export const FABRICA_ENTREGA_COMERCIO: Readonly<Tiempo> = Object.freeze({ valor: 15, unidad: 'dias' as const });
 const MEDIA_HORA: Tiempo = { valor: 30, unidad: 'minutos' };
 
 /** Valores de fábrica por vertical (los de hoy del diálogo de confirmar). */
 export function tiemposDeFabrica(vertical: VerticalTiempos): Record<TipoTiempo, TiemposResueltos> {
   if (vertical === 'comercio') {
     return {
-      domicilio: { alistar: { ...DIA }, entrega: { ...CINCO_DIAS } },
-      transportadora: { alistar: { ...DIA }, entrega: { ...CINCO_DIAS } },
+      domicilio: { alistar: { ...DIA }, entrega: { ...FABRICA_ENTREGA_COMERCIO } },
+      transportadora: { alistar: { ...DIA }, entrega: { ...FABRICA_ENTREGA_COMERCIO } },
       recoger: { alistar: { ...DIA }, entrega: null },
     };
   }
@@ -369,4 +375,71 @@ export function tiemposConfirmacionAutomatica(e: EntradaConfirmacionAutomatica):
     entrega = new Date(listo.getTime() + minutosEntrega * 60_000);
   }
   return { prepMin, inicio, estimatedReadyAt: listo, estimatedDeliveryAt: entrega, entregaDeTarifa: tarifa !== null };
+}
+
+// ── Despacho: la fecha estimada se vuelve a contar al salir ─────────────────
+
+export interface EntradaFechaDespacho {
+  /** Ajustes guardados (null = sin fila: valores de fábrica). */
+  ajustes: AjustesTiemposPedidos | null;
+  sedeId: number | string | null | undefined;
+  deliveryType: string | null | undefined;
+  vertical: VerticalTiempos;
+  /** Instante del despacho (asignar domiciliario o pasar a «En reparto»). */
+  despacho: Date;
+  /** `shipping_rates.estimated_transit_days` (solo si el negocio no guardó un tiempo de entrega). */
+  diasTransitoTarifa?: number | null;
+  /** `web_orders.scheduled_at`: pedido programado. */
+  programadoPara?: string | Date | null;
+}
+
+export interface FechaDespacho {
+  estimadoAt: Date;
+  /**
+   * De dónde salió: `configuracion` (sede o general del panel), `tarifa` (días de tránsito de la
+   * tarifa, solo si no hay tiempo guardado), `fabrica`, o `programado` (la fecha del cliente era
+   * posterior y manda).
+   */
+  origen: 'configuracion' | 'tarifa' | 'fabrica' | 'programado';
+}
+
+/**
+ * Fecha estimada de entrega contada DESDE EL DESPACHO: despacho + tiempo de entrega del tipo de
+ * pedido (Configuración › Ventas › Pedidos online › Tiempos por defecto). El alistamiento ya pasó,
+ * así que no se suma. Recoger en la tienda: null (no hay entrega que prometer).
+ *
+ * Qué tiempo de entrega manda: el de la sede → el general del tipo → (si el negocio no guardó
+ * ninguno) los días de tránsito de la tarifa → el de fábrica. Así un valor guardado en el panel
+ * siempre manda y, sin configuración, una tarifa con días reales sigue contando como hoy.
+ *
+ * Pedido programado: si `scheduled_at` es POSTERIOR a la cuenta, manda `scheduled_at` (la mayor):
+ * el cliente pidió esa fecha y despachar antes no la adelanta ni la pisa hacia atrás. Si es
+ * anterior (el despacho ya va tarde), manda la cuenta: prometer una fecha pasada no sirve.
+ */
+export function fechaEntregaAlDespachar(e: EntradaFechaDespacho): FechaDespacho | null {
+  const tipo = tipoDeEntrega(e.deliveryType);
+  if (tipo === 'recoger') return null;
+  const sede = e.sedeId !== null && e.sedeId !== undefined ? e.ajustes?.por_sede[String(e.sedeId)]?.[tipo]?.entrega : undefined;
+  const general = e.ajustes?.por_tipo[tipo]?.entrega;
+  const guardado = sede ?? general ?? null;
+  const tarifa = typeof e.diasTransitoTarifa === 'number' && e.diasTransitoTarifa > 0 ? e.diasTransitoTarifa : null;
+  let minutos: number;
+  let origen: FechaDespacho['origen'];
+  if (guardado) {
+    minutos = aMinutos(guardado);
+    origen = 'configuracion';
+  } else if (tarifa !== null) {
+    minutos = tarifa * 24 * 60;
+    origen = 'tarifa';
+  } else {
+    const fabrica = tiemposDeFabrica(e.vertical)[tipo].entrega;
+    minutos = fabrica ? aMinutos(fabrica) : 0;
+    origen = 'fabrica';
+  }
+  const cuenta = new Date(e.despacho.getTime() + minutos * 60_000);
+  const programado = e.programadoPara ? new Date(e.programadoPara) : null;
+  if (programado && !Number.isNaN(programado.getTime()) && programado.getTime() > cuenta.getTime()) {
+    return { estimadoAt: programado, origen: 'programado' };
+  }
+  return { estimadoAt: cuenta, origen };
 }

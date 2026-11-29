@@ -35,6 +35,7 @@ import { formatMoneda } from '@/lib/utils/moneda';
 import { limpiarIndicaciones } from '@/lib/logistica/indicacionesEntrega';
 import {
   datosRotuloDeEnvio,
+  formatearDiaCorto,
   payloadAgenteDeRotulo,
   rotulosParaImprimir,
   textosRotulo,
@@ -84,6 +85,7 @@ export function useImpresionLogistica() {
           formatearMonto: (monto, codigo) => formatMoneda(monto, moneda.paraDocumento(codigo)),
           formatearFecha: (iso) =>
             formatDateTimeInTz(iso, timezone, { locale, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }),
+          formatearDia: (dia) => formatearDiaCorto(dia, locale),
           ahora,
           servidor,
         }),

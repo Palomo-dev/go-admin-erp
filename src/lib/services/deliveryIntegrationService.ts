@@ -277,6 +277,26 @@ export interface ExcepcionAsignacion {
 export interface OpcionesAsignacion {
   sinVehiculo?: SinVehiculo | null;
   excepcion?: ExcepcionAsignacion | null;
+  /**
+   * La fecha estimada la cambió la persona en la hoja «Asignar» (no es la de la cuenta): se copia
+   * al pedido web y no se recalcula al pasar a «En reparto».
+   */
+  fechaManual?: boolean;
+}
+
+/**
+ * Recalcula la fecha estimada de entrega desde el despacho (`/api/logistica/envios/fecha-estimada`)
+ * y la deja igual en el envío y en el pedido web. Solo en el navegador; nunca lanza (la ruta
+ * tampoco detiene el despacho si falla).
+ */
+async function sincronizarFechaDespacho(cuerpo: { envios: string[]; momento: 'asignar' | 'despacho'; manual?: boolean }): Promise<void> {
+  if (typeof window === 'undefined') return;
+  try {
+    const { sincronizarFechaEstimada } = await import('@/lib/logistica/fechaEstimadaApi');
+    await sincronizarFechaEstimada(cuerpo);
+  } catch (err) {
+    console.warn('[deliveryIntegration] fecha estimada sin recalcular', err);
+  }
 }
 
 function errorDeRpc(error: { message?: string; code?: string }): EnvioError {
@@ -448,6 +468,37 @@ class DeliveryIntegrationService {
   }
 
   /**
+   * Si el envío del pedido web quedó sin `expected_delivery_date` (se creó antes de que el pedido
+   * tuviera sus tiempos guardados), le copia el día de `web_orders.estimated_delivery_at` en la
+   * zona de la organización. Solo llena un null: nunca pisa una fecha. No lanza.
+   */
+  async completarFechaEstimadaEnvio(client: SupabaseClient, webOrderId: string, organizationId: number): Promise<void> {
+    try {
+      const { data: pedido } = await client
+        .from('web_orders')
+        .select('estimated_delivery_at')
+        .eq('id', webOrderId)
+        .eq('organization_id', organizationId)
+        .maybeSingle();
+      const estimado = (pedido as { estimated_delivery_at?: string | null } | null)?.estimated_delivery_at;
+      if (!estimado) return;
+      const tz = await getOrganizationTimezone(organizationId, client);
+      const dia = toPlainDate(new Date(estimado), tz);
+      if (!dia) return;
+      const { error } = await client
+        .from('shipments')
+        .update({ expected_delivery_date: dia })
+        .eq('organization_id', organizationId)
+        .eq('source_type', 'web_order')
+        .eq('source_id', webOrderId)
+        .is('expected_delivery_date', null);
+      if (error) console.warn('[deliveryIntegration] fecha estimada del envío sin copiar', { webOrderId, message: error.message });
+    } catch (err) {
+      console.warn('[deliveryIntegration] fecha estimada del envío sin copiar', { webOrderId, err });
+    }
+  }
+
+  /**
    * Copia las líneas del pedido web al envío. No lanza: un fallo aquí deja el envío sin
    * detalle, que es recuperable, mientras que abortar la confirmación no lo sería.
    */
@@ -583,6 +634,8 @@ class DeliveryIntegrationService {
     });
     const asignacion = leerResultadoAsignacion(r);
     if (!asignacion.ok) throw new AsignacionNoPasoError(asignacion);
+    // Fecha estimada desde el despacho: el pedido web queda con el mismo día que el envío.
+    await sincronizarFechaDespacho({ envios: [shipmentId], momento: 'asignar', manual: opciones.fechaManual === true && !!fecha });
     return { ...(await this.releer(shipmentId)), asignacion };
   }
 
@@ -627,6 +680,9 @@ class DeliveryIntegrationService {
       p_lat: opts.latitude ?? null,
       p_lng: opts.longitude ?? null,
     });
+    // «En reparto»: la fecha estimada se cuenta desde ahora ANTES de que quien llama mande el aviso
+    // «en camino» (el aviso, el seguimiento y el envío quedan con la misma fecha).
+    if (estado === 'out_for_delivery') await sincronizarFechaDespacho({ envios: [shipmentId], momento: 'despacho' });
     return { status: r.status, aviso: r.aviso ?? null };
   }
 

@@ -69367,6 +69367,12 @@
           "DOMICILIARIO_NO_COBRA": "Ese domiciliario no cobra contraentrega y el envío tiene cobro.",
           "ENVIO_AJENO": "Ese envío es de otro domiciliario.",
           "SIN_PERMISO": "Asignar lo hacen quienes despachan: cajeros y administradores."
+        },
+        "fecha": {
+          "etiqueta": "Fecha estimada de entrega",
+          "ayuda": "Calculada desde hoy con los tiempos de Configuración › Ventas › Pedidos online. Cámbiala si este envío llega otro día.",
+          "ayudaManual": "Esta fecha queda en los envíos de la ruta, en el pedido y en el aviso al cliente.",
+          "placeholder": "Sin fecha"
         }
       },
       "impresion": {
@@ -70370,6 +70376,7 @@
       "pieDespachado": "Despachado {fecha}",
       "pieTransportadora": "Entregado a la transportadora {fecha}",
       "pieImpreso": "Impreso {fecha}",
+      "pieEntregaEstimada": "Entrega estimada {fecha}",
       "pedidoWeb": "Pedido web {numero}",
       "vehiculoMoto": "Moto {placa}",
       "vehiculoCarro": "Carro {placa}",
@@ -72103,7 +72110,7 @@
       "dias": "{n, plural, one {# día} other {# días}}"
     },
     "fabrica": {
-      "nota": "Valores de fábrica: comercio, alistar 1 día y entregar 5 días; restaurante, 30 min y 30 min. Son los mismos que hoy, así que nada cambia hasta que los edites.",
+      "nota": "Valores de fábrica: comercio, alistar 1 día y entregar 15 días; restaurante, 30 min y 30 min. El tiempo de entrega también se cuenta al despachar (asignar domiciliario o «En reparto»), así el cliente recibe una fecha al día.",
       "restablecer": "Restablecer"
     },
     "automatica": {

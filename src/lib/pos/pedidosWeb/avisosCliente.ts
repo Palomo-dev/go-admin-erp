@@ -155,11 +155,32 @@ export function rubroDeTipoOrg(nombreTipo: string | null | undefined): DatosAvis
 }
 
 /**
- * Promesa redactada para una frase: "hoy alrededor de las 14:26",
- * "mañana alrededor de las 14:26" o "alrededor del mié 11 nov a las 14:26".
+ * Promesa redactada para una frase: "hoy alrededor de las 14:26", "mañana alrededor de las 14:26"
+ * o, para otro día, el día y el mes completos SIN hora: "el miércoles 11 de noviembre".
+ *
+ * 2026-11-28: una promesa a varios días se cuenta en días (despacho + 15 días); la hora que salía
+ * («a las 20:51») era solo la hora en que se despachó y confundía. Sin `fechaLarga` (estimaciones
+ * armadas a mano) se usa el día corto.
  */
 export function fraseEstimacion(e: EstimacionEnZona): string {
-  return e.relativo ? `${e.relativo} alrededor de las ${e.hora}` : `alrededor del ${e.fecha} a las ${e.hora}`;
+  // Solo día (sin hora): "hoy", "mañana" o "el miércoles 11 de noviembre".
+  if (!e.hora) return e.relativo ?? `el ${e.fechaLarga || e.fecha}`;
+  return e.relativo ? `${e.relativo} alrededor de las ${e.hora}` : `el ${e.fechaLarga || e.fecha}`;
+}
+
+/**
+ * La misma promesa para el renglón «Entrega aprox.» del correo: "hoy, 14:26", "mañana, 14:26" o el
+ * día completo "miércoles 11 de noviembre" (igual que el WhatsApp).
+ */
+export function textoEstimacionCorto(e: EstimacionEnZona | null | undefined): string | null {
+  if (!e) return null;
+  if (e.relativo) return e.hora ? `${e.relativo}, ${e.hora}` : e.relativo;
+  return e.fechaLarga || e.fecha || null;
+}
+
+/** La zona horaria solo acompaña a una hora (hoy o mañana); un día entero no la necesita. */
+function zonaDe(e: EstimacionEnZona | null | undefined, zona: string | null | undefined): string {
+  return e?.relativo && e.hora && zona ? ` (${zona})` : '';
 }
 
 /** Texto del aviso por WhatsApp (y versión de texto del correo), por momento. */
@@ -177,7 +198,7 @@ export function textoAviso(momento: MomentoAviso, d: DatosAviso): string {
         d.listoAprox ? `Estará listo ${fraseEstimacion(d.listoAprox)}` : null,
         d.entregaAprox ? `llegará a tu dirección ${fraseEstimacion(d.entregaAprox)}` : null,
       ].filter(Boolean).join(' y ');
-      if (horas) partes.push(`${horas}${d.zonaHoraria ? ` (${d.zonaHoraria})` : ''}.`);
+      if (horas) partes.push(`${horas}${zonaDe(d.listoAprox?.relativo ? d.listoAprox : d.entregaAprox, d.zonaHoraria)}.`);
       break;
     }
     case 'listo':
@@ -185,7 +206,7 @@ export function textoAviso(momento: MomentoAviso, d: DatosAviso): string {
       break;
     case 'en_camino':
       partes.push(d.conductor ? `${d.conductor} lleva tu pedido ${d.numero}.` : `Tu pedido ${d.numero} va en camino.`);
-      if (d.entregaAprox) partes.push(`Llega ${fraseEstimacion(d.entregaAprox)}${d.zonaHoraria ? ` (${d.zonaHoraria})` : ''}.`);
+      if (d.entregaAprox) partes.push(`Llega ${fraseEstimacion(d.entregaAprox)}${zonaDe(d.entregaAprox, d.zonaHoraria)}.`);
       // Contraentrega (Figma 2805:5220): el código y el valor a pagar en la puerta.
       if (d.codigoEntrega) partes.push(`Tu código de entrega es ${d.codigoEntrega}. Dáselo a quien te entregue.`);
       if (d.pagaAlRecibir) partes.push(`Pagas al recibir: ${d.pagaAlRecibir}.`);

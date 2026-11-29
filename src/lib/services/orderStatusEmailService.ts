@@ -33,7 +33,7 @@ import { resolveSender } from '@/lib/services/crm/email/domainsService';
 import { getOrganizationTimezone } from '@/lib/services/organizationTimezoneService';
 import { formatEstimateInTz } from '@/lib/utils/dateDisplay';
 import { avisarClientePedido, avisarNovedadPedido, nombreTipoOrg, type PedidoParaAviso } from '@/lib/services/avisosClienteService';
-import { motivoNovedadCliente, rubroDeTipoOrg, type CanalAviso, type DatosAviso } from '@/lib/pos/pedidosWeb/avisosCliente';
+import { motivoNovedadCliente, rubroDeTipoOrg, textoEstimacionCorto, type CanalAviso, type DatosAviso } from '@/lib/pos/pedidosWeb/avisosCliente';
 import { datosEnvioParaAviso, envioDelPedidoWeb } from '@/lib/services/logistica/avisosEnvioService';
 import { formatPlainDate } from '@/lib/utils/dateDisplay';
 import { hostPublicoOrg } from '@/lib/website/urlPublicaOrg.server';
@@ -381,7 +381,8 @@ export async function enviarCorreoEstadoPedido(
           nombreNegocio: negocio,
           urlSeguimiento: url,
           listoAprox: conListo ? formatEstimateInTz(pedido.estimated_ready_at, zona) || null : null,
-          entregaAprox: conEntrega ? formatEstimateInTz(pedido.estimated_delivery_at, zona) || null : null,
+          // La de los datos del aviso (en camino: la del envío recalculada al despachar); si no hay, la del pedido.
+          entregaAprox: conEntrega ? textoEstimacionCorto(extra.datos?.entregaAprox) || formatEstimateInTz(pedido.estimated_delivery_at, zona) || null : null,
           rubro: rubroDeTipoOrg(nombreTipoOrg(org)),
           conEnvio: !!pedido.delivery_type && pedido.delivery_type !== 'pickup',
           motivo: ['cancelled', 'rejected'].includes(pedido.status) ? pedido.cancellation_reason : null,

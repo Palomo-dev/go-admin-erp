@@ -206,6 +206,11 @@ export interface EstimacionEnZona {
   relativo: 'hoy' | 'mañana' | null;
   /** Día corto en la zona de la org, p. ej. "mié 11 nov". */
   fecha: string;
+  /**
+   * Día y mes completos, p. ej. "miércoles 11 de noviembre" (avisos al cliente: una promesa a otro
+   * día dice el día entero, 2026-11-28). Opcional para quien arma la estimación a mano.
+   */
+  fechaLarga?: string;
   /** Hora HH:mm en la zona de la org. */
   hora: string;
 }
@@ -232,8 +237,49 @@ export function estimacionEnZona(
   return {
     relativo,
     fecha: `${parte('weekday')} ${parte('day')} ${parte('month')}`,
+    fechaLarga: fechaLargaEnZona(date, timezone),
     hora: formatTimeInTz(date, timezone),
   };
+}
+
+/**
+ * Estimación de un DÍA sin hora (`shipments.expected_delivery_date`, columna `date`): hoy / mañana
+ * o el día; `hora` vacía para que el aviso no invente una hora.
+ */
+export function estimacionDeDia(dia: string | null | undefined, timezone: string = DEFAULT_TIMEZONE, ahora: Date = new Date()): EstimacionEnZona | null {
+  if (!dia || !/^\d{4}-\d{2}-\d{2}/.test(dia)) return null;
+  const plano = dia.slice(0, 10);
+  const hoy = toPlainDateCore(ahora, timezone);
+  const relativo = plano === hoy ? 'hoy' : plano === addPlainDaysCore(hoy, 1) ? 'mañana' : null;
+  const [a, m, d] = plano.split('-').map(Number);
+  const mediodia = new Date(Date.UTC(a, m - 1, d, 12));
+  const corta = new Intl.DateTimeFormat('es-CO', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).formatToParts(mediodia);
+  const parte = (tipo: string) => (corta.find((p) => p.type === tipo)?.value ?? '').replace(/\./g, '');
+  return { relativo, fecha: `${parte('weekday')} ${parte('day')} ${parte('month')}`, fechaLarga: fechaLargaEnZona(mediodia, 'UTC'), hora: '' };
+}
+
+/** "miércoles 11 de noviembre" en la zona dada (sin año: las promesas son de las próximas semanas). */
+export function fechaLargaEnZona(value: string | Date, timezone: string = DEFAULT_TIMEZONE): string {
+  const date = typeof value === 'string' ? new Date(value) : value;
+  if (isNaN(date.getTime())) return '';
+  const partes = new Intl.DateTimeFormat('es-CO', { timeZone: timezone, weekday: 'long', day: 'numeric', month: 'long' }).formatToParts(date);
+  const parte = (tipo: string) => partes.find((p) => p.type === tipo)?.value ?? '';
+  return `${parte('weekday')} ${parte('day')} de ${parte('month')}`;
+}
+
+/**
+ * Promesa para una línea con fecha: hoy → solo "HH:mm"; otro día → "jue 10 dic, HH:mm" (día y mes
+ * siempre que no sea hoy). Para el historial del pedido («Entregado · aprox …»), 2026-11-28: decía
+ * solo la hora de una entrega a 15 días y parecía que llegaba hoy.
+ */
+export function formatAproxEnZona(
+  value: string | Date | null | undefined,
+  timezone: string = DEFAULT_TIMEZONE,
+  ahora: Date = new Date(),
+): string {
+  const e = estimacionEnZona(value, timezone, ahora);
+  if (!e) return '';
+  return e.relativo === 'hoy' ? e.hora : `${e.fecha}, ${e.hora}`;
 }
 
 /**

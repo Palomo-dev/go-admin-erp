@@ -103,7 +103,7 @@ import { anticipoPagadoVencido } from '@/lib/pos/pedidosWeb/anticipoVencido';
 import { listarAnticiposVencidos, type PedidoAnticipoVencidoFila } from '@/lib/services/anticipoVencidoCliente';
 import { AvisoAnticiposVencidos } from '@/components/pos/pedidos-online/anticipoVencido/AnticipoVencidoListado';
 import { useTiemposPedidos } from '@/components/pos/pedidos-online/tiempos/useTiemposPedidos';
-import { aMs, aTiempoDialogo, resolverTiempos, verticalDeTipo } from '@/lib/pos/pedidosWeb/tiemposPedidos';
+import { aMs, aTiempoDialogo, FABRICA_ENTREGA_COMERCIO, resolverTiempos, verticalDeTipo } from '@/lib/pos/pedidosWeb/tiemposPedidos';
 
 interface FiltrosListado {
   status?: WebOrderStatus;
@@ -208,7 +208,7 @@ export default function PedidosOnlinePage() {
   const [confirmDialog, setConfirmDialog] = useState<{ open: boolean; orderIds: string[] }>({ open: false, orderIds: [] });
   const [markAsPaid, setMarkAsPaid] = useState(false);
   const [prepTime, setPrepTime] = useState<EstimatedTime>(isRetail ? { value: 1, unit: 'days' } : { value: 30, unit: 'minutes' });
-  const [transitTime, setTransitTime] = useState<EstimatedTime>(isRetail ? { value: 5, unit: 'days' } : { value: 30, unit: 'minutes' });
+  const [transitTime, setTransitTime] = useState<EstimatedTime>(isRetail ? aTiempoDialogo(FABRICA_ENTREGA_COMERCIO) : { value: 30, unit: 'minutes' });
   const [actionLoading, setActionLoading] = useState(false);
   // Tiempos de Configuración › Punto de venta › Pedidos online (`tiemposPedidos.ts`). Sin fila
   // guardada (`ajustes = null`) el diálogo hace exactamente lo de siempre.
@@ -223,7 +223,7 @@ export default function PedidosOnlinePage() {
   // defecto se ajustan cuando se conoce (antes quedaban siempre los de comercio).
   useEffect(() => {
     setPrepTime(isRetail ? { value: 1, unit: 'days' } : { value: 30, unit: 'minutes' });
-    setTransitTime(isRetail ? { value: 5, unit: 'days' } : { value: 30, unit: 'minutes' });
+    setTransitTime(isRetail ? aTiempoDialogo(FABRICA_ENTREGA_COMERCIO) : { value: 30, unit: 'minutes' });
   }, [isRetail]);
 
   const tiemposDelPedido = useCallback(

@@ -626,7 +626,7 @@ export async function enviosParaGuias(db: SupabaseClient, organizationId: number
     const { data, error } = await db
       .from('shipments')
       .select(
-        'id, shipment_number, tracking_number, external_tracking_url, source_type, source_id, created_at, dispatched_at, fulfillment_mode, ' +
+        'id, shipment_number, tracking_number, external_tracking_url, source_type, source_id, created_at, dispatched_at, expected_delivery_date, fulfillment_mode, ' +
           'delivery_address, delivery_city, delivery_department, delivery_contact_name, delivery_contact_phone, delivery_instructions, ' +
           'package_count, weight_kg, cod_amount, cod_status, currency, delivery_code_required, is_fragile, metadata, customer:customers(full_name, phone), ' +
           'branch:branches(name, city, phone, website_logo_url), organization:organizations(name, logo_url, phone), carrier:transport_carriers(name)',

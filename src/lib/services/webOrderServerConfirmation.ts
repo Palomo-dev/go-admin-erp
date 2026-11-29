@@ -20,6 +20,7 @@ import { clienteFacturaPedidoWebId } from '@/lib/pos/pedidosWeb/adquirientePedid
 import { getOrganizationTimezone } from './organizationTimezoneService';
 import { formatDateTimeInTz } from '@/lib/utils/dateDisplay';
 import { tiemposAutoConfirmacion } from './webOrders/tiemposPedidosServer';
+import { aMinutos, FABRICA_ENTREGA_COMERCIO } from '@/lib/pos/pedidosWeb/tiemposPedidos';
 import { resolveLineTaxWith } from './taxResolverCore';
 import { resolveOrgCurrency } from './monedaOrganizacion';
 import { redimirCuponPedidoWeb } from './cuponPedidoWeb';
@@ -478,6 +479,9 @@ export const webOrderServerConfirmation = {
             customerId,
           });
           shipmentId = shipment.id;
+          // La función de la base ya guardó los tiempos del pedido; el envío se creó con el pedido
+          // leído antes: si quedó sin fecha estimada, se copia ahora (nunca null por el orden).
+          await deliveryIntegrationService.completarFechaEstimadaEnvio(supabase, order.id, order.organization_id);
         } catch (shipError) {
           // Como el botón: el envío nunca tumba la confirmación (queda recuperable).
           console.error('[webOrderServerConfirmation] Envío del pedido contraentrega sin crear:', shipError);
@@ -632,7 +636,8 @@ export const webOrderServerConfirmation = {
 
       if (esDomicilio(order.delivery_type)) {
         // Buscar tarifa de envío con estimated_transit_days
-        let transitDays = 5; // default Colombia nacional
+        // Sin tarifa con días: la entrega de fábrica de comercio (15 días desde el 2026-11-28).
+        let transitDays = aMinutos(FABRICA_ENTREGA_COMERCIO) / (24 * 60);
         try {
           const addr = (order.delivery_address || {}) as Record<string, unknown>;
           const destCity = (addr.city || '') as string;
@@ -1191,6 +1196,17 @@ export const webOrderServerConfirmation = {
 
       if (updateError) {
         console.error('Error actualizando web_order:', updateError);
+      }
+    }
+
+    // El envío se creó ANTES de guardar los tiempos (paso 8): si quedó sin fecha estimada, se copia
+    // ahora la del pedido. Solo llena un null; nunca pisa una fecha que ya tenga el envío.
+    if (shipmentId) {
+      try {
+        const { deliveryIntegrationService } = await import('./deliveryIntegrationService');
+        await deliveryIntegrationService.completarFechaEstimadaEnvio(supabase, order.id, order.organization_id);
+      } catch (err) {
+        console.warn('[webOrderServerConfirmation] fecha estimada del envío sin copiar', { orderId: order.id, err });
       }
     }
 

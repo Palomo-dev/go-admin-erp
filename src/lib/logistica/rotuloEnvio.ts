@@ -92,7 +92,16 @@ export interface DatosRotulo {
   };
   pie: {
     momento: MomentoRotulo;
+    /**
+     * Fecha del momento (despachado o entregado a la transportadora). Desde el 2026-11-28 la hora de
+     * IMPRESIÓN ya no sale: «Impreso 28 nov» se leía como el día de llegada («parece que llega hoy»).
+     */
     fecha: string | null;
+    /**
+     * Entrega estimada (`shipments.expected_delivery_date`, el día ya recalculado al despachar), con
+     * su etiqueta propia «Entrega estimada …». null = el envío no tiene fecha.
+     */
+    entregaEstimada: string | null;
     /** Número del pedido web (`metadata.web_order_number`). */
     pedido: string | null;
     vehiculo: { tipo: string | null; placa: string } | null;
@@ -125,6 +134,8 @@ export interface EnvioParaRotulo {
   source_id?: string | null;
   created_at?: string | null;
   dispatched_at?: string | null;
+  /** Día `YYYY-MM-DD` (columna `date`): la entrega estimada del envío. */
+  expected_delivery_date?: string | null;
   fulfillment_mode?: string | null;
   delivery_address?: string | null;
   delivery_city?: string | null;
@@ -159,10 +170,21 @@ export interface ContextoRotulo {
   formatearMonto: (monto: number, moneda: string | null) => string;
   /** Fecha y hora de un `timestamptz` en la zona de la organización («25 nov 2026, 10:40»). */
   formatearFecha: (iso: string) => string;
-  /** Instante de impresión (para el pie cuando el envío aún no sale). */
+  /** Día `YYYY-MM-DD` legible en el idioma de la pantalla («jue 10 dic»). Sin él, formato corto es-CO. */
+  formatearDia?: (dia: string) => string;
+  /** Instante de impresión. Ya no se imprime (se confundía con la llegada); se conserva por compatibilidad. */
   ahora?: string;
   /** Por id de envío; si falta, el QR lleva la guía y no se sabe del anticipo. */
   servidor?: Readonly<Record<string, DatosServidorRotulo>>;
+}
+
+/** «jue 10 dic»: día calendario puro (sin zona: es una columna `date`), en el idioma dado. */
+export function formatearDiaCorto(dia: string, locale = 'es-CO'): string {
+  const [a, m, d] = dia.slice(0, 10).split('-').map(Number);
+  if (!a || !m || !d) return dia;
+  const partes = new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).formatToParts(new Date(Date.UTC(a, m - 1, d, 12)));
+  const de = (tipo: Intl.DateTimeFormatPartTypes) => (partes.find((p) => p.type === tipo)?.value ?? '').replace(/[.,]/g, '').trim();
+  return [de('weekday'), de('day'), de('month')].filter(Boolean).join(' ');
 }
 
 const uno = <T,>(v: Uno<T>): T | null => (Array.isArray(v) ? v[0] ?? null : v ?? null);
@@ -241,6 +263,7 @@ export function datosRotuloDeEnvio(e: EnvioParaRotulo, ctx: ContextoRotulo): Dat
   const cod = contraentregaPendiente(e);
   const tienda = texto(org?.name);
   const despacho = texto(e.dispatched_at);
+  const diaEntrega = /^\d{4}-\d{2}-\d{2}/.test(texto(e.expected_delivery_date) ?? '') ? (texto(e.expected_delivery_date) as string).slice(0, 10) : null;
   const viaje = e.viaje ?? null;
   const terminal = viaje?.terminal ?? null;
   const conTerminal = !!terminal && !!(texto(terminal.nombre) || texto(terminal.ciudad));
@@ -299,7 +322,8 @@ export function datosRotuloDeEnvio(e: EnvioParaRotulo, ctx: ContextoRotulo): Dat
     },
     pie: {
       momento: despacho ? (tipo === 'transportadora' ? 'transportadora' : 'despachado') : 'impreso',
-      fecha: despacho ? ctx.formatearFecha(despacho) : ctx.ahora ? ctx.formatearFecha(ctx.ahora) : null,
+      fecha: despacho ? ctx.formatearFecha(despacho) : null,
+      entregaEstimada: diaEntrega ? (ctx.formatearDia ?? formatearDiaCorto)(diaEntrega) : null,
       pedido: texto(meta.web_order_number),
       // En la encomienda el vehículo es el bus del viaje (`encomienda.placa`), no el del domiciliario.
       vehiculo: tipo === 'propio' ? vehiculoDe(meta) : null,
@@ -357,9 +381,11 @@ export function textosRotulo(d: DatosRotulo, t: TraducirRotulo, formatearPeso: (
           ? t('entregaTransportadora', { nombre: d.entrega.transportadora })
           : t('entregaTransportadoraSinNombre')
         : t('entregaPropio');
-  const fecha = d.pie.fecha
-    ? t(d.pie.momento === 'transportadora' ? 'pieTransportadora' : d.pie.momento === 'despachado' ? 'pieDespachado' : 'pieImpreso', { fecha: d.pie.fecha })
+  // Solo despachado / entregado a la transportadora, con su etiqueta; la hora de impresión no sale.
+  const fecha = d.pie.fecha && d.pie.momento !== 'impreso'
+    ? t(d.pie.momento === 'transportadora' ? 'pieTransportadora' : 'pieDespachado', { fecha: d.pie.fecha })
     : null;
+  const entregaEstimada = d.pie.entregaEstimada ? t('pieEntregaEstimada', { fecha: d.pie.entregaEstimada }) : null;
   const vehiculo = encomienda
     ? encomienda.placa
       ? t('vehiculoBus', { placa: encomienda.placa })
@@ -411,7 +437,7 @@ export function textosRotulo(d: DatosRotulo, t: TraducirRotulo, formatearPeso: (
     qrData: d.qr,
     qrCaption: d.qrEsSeguimiento ? t('qrCorto') : null,
     qrCaptionLong: d.qrEsSeguimiento ? t('qrLargo') : null,
-    footer: [fecha, viaje, d.pie.pedido ? t('pedidoWeb', { numero: d.pie.pedido }) : null, vehiculo].filter(Boolean).join(' · ') || null,
+    footer: [entregaEstimada, fecha, viaje, d.pie.pedido ? t('pedidoWeb', { numero: d.pie.pedido }) : null, vehiculo].filter(Boolean).join(' · ') || null,
     cutLabel: t('corte'),
   };
 }

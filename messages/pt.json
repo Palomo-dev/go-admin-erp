@@ -69379,6 +69379,12 @@
           "DOMICILIARIO_NO_COBRA": "Esse entregador não cobra na entrega e o envio tem valor a cobrar.",
           "ENVIO_AJENO": "Esse envio é de outro entregador.",
           "SIN_PERMISO": "Só quem despacha pode atribuir: caixas e administradores."
+        },
+        "fecha": {
+          "etiqueta": "Data estimada de entrega",
+          "ayuda": "Calculada a partir de hoje com os tempos de Configurações › Vendas › Pedidos online. Altere se este envio chegar outro dia.",
+          "ayudaManual": "Esta data vai para os envios da rota, para o pedido e para o aviso ao cliente.",
+          "placeholder": "Sem data"
         }
       },
       "impresion": {
@@ -70382,6 +70388,7 @@
       "pieDespachado": "Despachado {fecha}",
       "pieTransportadora": "Entregue à transportadora {fecha}",
       "pieImpreso": "Impresso {fecha}",
+      "pieEntregaEstimada": "Entrega estimada {fecha}",
       "pedidoWeb": "Pedido web {numero}",
       "vehiculoMoto": "Moto {placa}",
       "vehiculoCarro": "Carro {placa}",
@@ -72115,7 +72122,7 @@
       "dias": "{n, plural, one {# dia} other {# dias}}"
     },
     "fabrica": {
-      "nota": "Valores de fábrica: comércio, separar em 1 dia e entregar em 5 dias; restaurante, 30 min e 30 min. São os mesmos de hoje, então nada muda até você editá-los.",
+      "nota": "Valores de fábrica: comércio, separar 1 dia e entregar 15 dias; restaurante, 30 min e 30 min. O tempo de entrega também é contado ao despachar (atribuir entregador ou «Em entrega»), assim o cliente recebe uma data atualizada.",
       "restablecer": "Restaurar"
     },
     "automatica": {

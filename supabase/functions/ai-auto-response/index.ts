@@ -20,6 +20,9 @@ import { adjuntarAvisos, cargarAvisosChat, lineaAvisosPedido, textoAvisosCliente
 // para que la prueba responda exactamente como esta funcion. Extraidos literal el 2026-11-13.
 import { cargarCheckoutConfig, cargarInfoOrganizacion, cargarVertical, construirContextoDinamico, construirPromptEstable, mensajesDeSistema, type ConfigCheckout, type InfoOrganizacion } from "../_shared/ai-chat/promptAtencion.ts";
 import { generarSegunProveedor, usaResponsesApi, type RespuestaLlm } from "../_shared/ai-chat/generacionLlm.ts";
+// Estado del pedido solo para el contacto de la conversacion y guia del envio por el chat (2026-11-26).
+import { DIAS_ENLACE_GUIA, armarIdentidad, cargarTelefonoWhatsApp, coincidenciaPedido, elegirPedidoParaGuia, firmarEnlaceGuia, leerMarcaGuia, lineaGuiaPdf, nombreArchivoGuia, numeroEscritoPrimeroPorCliente, puedeEnviarGuia, rutaGuiaPublica, telefonosDelChat, textoGuiaEnviada, type Coincidencia, type IdentidadChat } from "../_shared/ai-chat/guiaEnvioChat.ts";
+import { textoCuponesDelChat } from "../_shared/ai-chat/cuponesChat.ts";
 import { armarCarritoDelResumen, metodoPagoDelChat, subtotalDelCarrito, subtotalDelResumen } from "../_shared/ai-chat/pedidoDelChat.ts";
 
 const corsHeaders = {
@@ -359,56 +362,81 @@ async function getCategories(organizationId: number): Promise<string> {
  * 272 facturas. Un pedido pendiente, cancelado o expirado —justo por el que un
  * cliente escribe preocupado— era invisible.
  *
+ * 2026-11-26 (guiaEnvioChat.ts): un pedido solo se describe si es del CONTACTO
+ * de la conversacion (WhatsApp verificado, correo o telefono del chat, correo
+ * real de la conversacion o cliente enlazado). Un numero de pedido o de guia
+ * escrito que no coincide no da nada, ni siquiera si existe.
+ *
  * Orden de busqueda:
  *   1. Numero de pedido escrito en el chat (cualquier prefijo real: WO-, HP-, EGO-...) o, si no
- *      hay, numero de guia (DEL-... o el de la transportadora): lo mas preciso.
- *   2. Correo escrito en el chat: lo que el cliente dijo manda sobre el
- *      registro anonimo de la conversacion.
- *   3. Cliente real enlazado a la conversacion (`metadata.linked_customer_id`).
- *   4. Correo real del cliente de la conversacion, si no es el ficticio del widget.
+ *      hay, numero de guia (DEL-... o el de la transportadora), si es del contacto.
+ *   2. Correo: el que escribio el cliente manda sobre el registro anonimo de la conversacion.
+ *   3. Telefono: el WhatsApp verificado del contacto o el que escribio en el chat.
+ *   4. Facturas del cliente enlazado o del correo real.
  */
+interface PedidoDelContacto extends PedidoWeb {
+  /** Coincidencia con el contacto (`guiaEnvioChat.coincidenciaPedido`). */
+  coincidencia?: Coincidencia;
+  /** El cliente escribio su numero (de pedido o de guia) antes de que el chat lo dijera. */
+  numeroDelCliente?: boolean;
+}
+
 async function getCustomerOrders(
   organizationId: number,
-  email: string | null,
-  customerId: string | null,
-  emailFromChat: string | null,
-  numeroDePedido: string | null = null,
-  linkedCustomerId: string | null = null,
-  zonaHoraria: string | null = null,
-  numeroDeGuia: string | null = null,
-  formateador: Promise<((p: PedidoWeb) => string) | null> | null = null
-): Promise<string> {
+  e: {
+    identidad: IdentidadChat;
+    mensajes: Array<{ content: string; role: string }>;
+    numeroDePedido: string | null;
+    numeroDeGuia: string | null;
+    linkedCustomerId: string | null;
+    zonaHoraria: string | null;
+    formateador: Promise<((p: PedidoWeb) => string) | null>;
+    /** Se llama solo si hay pedidos que mostrar (sondea el ERP una vez cada pocos minutos). */
+    guiaHabilitada: () => Promise<boolean>;
+  },
+): Promise<{ texto: string; pedidos: PedidoDelContacto[] }> {
+  const vistos: PedidoDelContacto[] = [];
   try {
+    const marcar = (pedidos: PedidoWeb[], numero: string | null): PedidoDelContacto[] =>
+      pedidos.map((p) => ({
+        ...p,
+        coincidencia: coincidenciaPedido(p, e.identidad),
+        numeroDelCliente: !!numero && numeroEscritoPrimeroPorCliente(e.mensajes, numero),
+      }));
     // Cada pedido sale con ESTADO, PAGO, ENVIO y ENTREGA ESTIMADA por separado
-    // (estadoPedidoChat.ts). El formateador espera la config de la tienda, que
-    // se carga en paralelo.
-    const formatear = async (pedidos: PedidoWeb[], titulo: string) => {
+    // (estadoPedidoChat.ts) y, si tiene guia, la linea GUIA PDF (que puede hacer la IA).
+    const formatear = async (pedidos: PedidoDelContacto[], titulo: string) => {
       // Envio y avisos registrados del pedido (sin destinatario), cada uno con su try/catch.
-      const conEnvio = await adjuntarAvisos(supabase, organizationId, await adjuntarEnvios(supabase, organizationId, pedidos));
-      const linea = formateador ? await formateador : null;
+      const conEnvio = (await adjuntarAvisos(supabase, organizationId, await adjuntarEnvios(supabase, organizationId, pedidos))) as PedidoDelContacto[];
+      const [linea, habilitada] = await Promise.all([e.formateador, e.guiaHabilitada()]);
       if (!linea) throw new Error('Sin formateador de pedidos');
-      return formatearPedidosWeb(conEnvio, titulo, linea);
+      for (const p of conEnvio.slice(0, MAXIMO_PEDIDOS_MOSTRADOS)) vistos.push(p);
+      return formatearPedidosWeb(conEnvio, titulo, (p) => {
+        const c = p as PedidoDelContacto;
+        return linea(p) + lineaGuiaPdf(c, { habilitada, permitida: puedeEnviarGuia(c.coincidencia ?? null, !!c.numeroDelCliente) });
+      });
     };
-
-    // --- 1) Por numero de pedido, o por numero de guia ---------------------
-    if (numeroDePedido) {
-      const porNumero = await buscarPedidoPorNumero(supabase, organizationId, numeroDePedido);
-      if (porNumero.length > 0) {
-        return await formatear(porNumero, `Pedido consultado por número: ${numeroDePedido}`);
-      }
-    }
-    if (numeroDeGuia) {
-      const porGuia = await buscarPedidoPorGuia(supabase, organizationId, numeroDeGuia);
-      if (porGuia.length > 0) {
-        return await formatear(porGuia, `Pedido consultado por número de guía: ${numeroDeGuia}`);
-      }
-    }
-
-    // --- 2) Por correo: primero el que escribio el cliente -------------------
-    const correoReal = correoParaBuscar(emailFromChat, email);
+    const ajeno = (n: string) =>
+      `El número ${n} no coincide con el correo, el teléfono ni el WhatsApp de esta conversación. No confirmes si existe ni des ningún dato de ese pedido: pide el correo o el teléfono con el que se hizo la compra.\n\n`;
 
     let texto = '';
 
+    // --- 1) Por numero de pedido, o por numero de guia, SOLO si es del contacto -----
+    if (e.numeroDePedido) {
+      const porNumero = marcar(await buscarPedidoPorNumero(supabase, organizationId, e.numeroDePedido), e.numeroDePedido);
+      const propios = porNumero.filter((p) => p.coincidencia);
+      if (propios.length > 0) return { texto: await formatear(propios, `Pedido consultado por número: ${e.numeroDePedido}`), pedidos: vistos };
+      if (porNumero.length > 0) texto += ajeno(e.numeroDePedido);
+    }
+    if (e.numeroDeGuia && !texto) {
+      const porGuia = marcar(await buscarPedidoPorGuia(supabase, organizationId, e.numeroDeGuia), e.numeroDeGuia);
+      const propios = porGuia.filter((p) => p.coincidencia);
+      if (propios.length > 0) return { texto: await formatear(propios, `Pedido consultado por número de guía: ${e.numeroDeGuia}`), pedidos: vistos };
+      if (porGuia.length > 0) texto += ajeno(e.numeroDeGuia);
+    }
+
+    // --- 2) Por correo: primero el que escribio el cliente ---------------------------
+    const correoReal = e.identidad.correos[0] ?? null;
     if (correoReal) {
       const { data: pedidosWeb } = await supabase
         .from('web_orders')
@@ -419,12 +447,27 @@ async function getCustomerOrders(
         // Uno mas del maximo, para poder avisar de que hay otros.
         .limit(MAXIMO_PEDIDOS_MOSTRADOS + 1);
       if (pedidosWeb && pedidosWeb.length > 0) {
-        texto += await formatear(pedidosWeb as PedidoWeb[], `Pedidos web asociados al correo ${correoReal}`);
+        texto += await formatear(marcar(pedidosWeb as PedidoWeb[], null), `Pedidos web asociados al correo ${correoReal}`);
       }
     }
 
-    // --- 3) Facturas: por cliente enlazado, o por correo real ------------------
-    let idParaFacturas: string | null = linkedCustomerId;
+    // --- 3) Por telefono: WhatsApp verificado o el escrito en el chat ----------------
+    const telefono = e.identidad.telefonoVerificado ?? e.identidad.telefonos[0] ?? null;
+    if (!texto && telefono) {
+      const { data: porTelefono } = await supabase
+        .from('web_orders')
+        .select(COLUMNAS_PEDIDO_CHAT)
+        .eq('organization_id', organizationId)
+        // Solo digitos (normalizarTelefono): sin comodines del cliente. Se confirma abajo.
+        .ilike('customer_phone', `%${telefono}`)
+        .order('created_at', { ascending: false })
+        .limit(MAXIMO_PEDIDOS_MOSTRADOS + 1);
+      const propios = marcar((porTelefono ?? []) as PedidoWeb[], null).filter((p) => p.coincidencia);
+      if (propios.length > 0) texto += await formatear(propios, 'Pedidos web asociados al teléfono de esta conversación');
+    }
+
+    // --- 4) Facturas: por cliente enlazado, o por correo real --------------------------
+    let idParaFacturas: string | null = e.linkedCustomerId;
     if (!idParaFacturas && correoReal) {
       const { data: cust } = await supabase
         .from('customers')
@@ -435,9 +478,7 @@ async function getCustomerOrders(
         .limit(1);
       if (cust && cust.length > 0) idParaFacturas = cust[0].id;
     }
-    if (!idParaFacturas && customerId && !esCorreoDelWidget(email)) {
-      idParaFacturas = customerId;
-    }
+    if (!idParaFacturas) idParaFacturas = e.identidad.clienteIds[0] ?? null;
 
     if (idParaFacturas) {
       const { data: facturas } = await supabase
@@ -448,16 +489,50 @@ async function getCustomerOrders(
         .order('created_at', { ascending: false })
         .limit(3);
       if (facturas && facturas.length > 0) {
-        texto += formatearFacturas(facturas, zonaHoraria);
+        texto += formatearFacturas(facturas, e.zonaHoraria);
       }
     }
 
-    return texto;
-  } catch (e) {
-    console.error('Error consultando pedidos:', e);
-    return '';
+    return { texto, pedidos: vistos };
+  } catch (err) {
+    console.error('Error consultando pedidos:', err);
+    return { texto: '', pedidos: vistos };
   }
 }
+
+/**
+ * Origen publico del ERP, donde vive la pagina de la guia (`/g/<token>`). `APP_URL` si esta en los
+ * secretos de la funcion; si no, el dominio de produccion del ERP.
+ */
+const ORIGEN_ERP = (Deno.env.get('APP_URL') || 'https://app.goadmin.io').replace(/\/+$/, '');
+let guiaPublicaCache: { valor: boolean; hasta: number } | null = null;
+
+/**
+ * ¿El ERP ya sirve la pagina publica de la guia? Mientras `main` no pase a produccion no existe,
+ * y mandar un enlace roto seria peor que no mandar nada: la IA da el enlace de seguimiento. Se
+ * cachea unos minutos por instancia.
+ */
+async function guiaPublicaDisponible(): Promise<boolean> {
+  if (guiaPublicaCache && guiaPublicaCache.hasta > Date.now()) return guiaPublicaCache.valor;
+  let valor = false;
+  try {
+    const r = await fetch(`${ORIGEN_ERP}/g/estado`, { redirect: 'manual', signal: AbortSignal.timeout(2500) });
+    const cuerpo = r.status === 200 ? await r.json().catch(() => null) : null;
+    valor = !!cuerpo && (cuerpo as { guiaEnvio?: number }).guiaEnvio === 1;
+  } catch {
+    valor = false;
+  }
+  guiaPublicaCache = { valor, hasta: Date.now() + (valor ? 10 : 2) * 60_000 };
+  return valor;
+}
+
+/** Correo del cliente de la conversacion (el ficticio del widget no cuenta: `correoParaBuscar`). */
+function customerEmailDeConversacion(conv: any): string | null {
+  return conv?.customer?.email ?? null;
+}
+
+/** Canales que muestran un archivo adjunto con «ver/descargar» (el widget de la tienda). */
+const CANALES_CON_ADJUNTO = new Set(['website', 'webchat', 'widget']);
 
 function getCheckoutConfig(organizationId: number): Promise<ConfigCheckout> {
   return cargarCheckoutConfig(supabase, organizationId);
@@ -881,6 +956,20 @@ Deno.serve(async (req: Request) => {
     // Las fechas de pedidos y facturas se muestran en el dia calendario de la
     // organizacion, no en el de UTC (regla canonica de fechas del repo).
     const zonaHoraria: string | null = conv.organization?.timezone ?? null;
+    // De quien son los pedidos que se pueden describir (guiaEnvioChat.ts): WhatsApp verificado
+    // por Meta, correo o telefono escritos en el chat (con tope anti-sondeo), correo real de la
+    // conversacion y cliente enlazado. Un numero escrito sin coincidencia no da nada.
+    const telefonosChat = telefonosDelChat(recentMessages);
+    const telefonoWhatsApp = await cargarTelefonoWhatsApp(supabase, {
+      organizationId, channelId: conv.channel_id, customerId: conv.customer_id ?? null, tipoCanal: channelData.type,
+    });
+    const correoConversacion = correoParaBuscar(null, customerEmailDeConversacion(conv));
+    const identidad: IdentidadChat = armarIdentidad({
+      correos: [emailFromChat, correoConversacion, decisionCorreo.sondeo ? null : (conv.customer?.metadata?.real_email ?? null)],
+      telefonos: telefonosChat.telefonos,
+      clienteIds: [linkedCustomerId, conv.customer_id && !esCorreoDelWidget(conv.customer?.email ?? null) ? conv.customer_id : null],
+      telefonoWhatsApp,
+    });
 
     const { data: quickReplies } = await supabase
       .from('quick_replies')
@@ -898,8 +987,6 @@ Deno.serve(async (req: Request) => {
 
     const customerName = conv.customer?.full_name || 
       `${conv.customer?.first_name || ''} ${conv.customer?.last_name || ''}`.trim() || 'Cliente';
-    const customerEmail = conv.customer?.email || null;
-    const customerId = conv.customer?.id || null;
     
     // Detect if conversation is in order-taking phase (collecting customer data)
     const lastUserMsg = (lastCustomerMessage?.content || '').toLowerCase().trim();
@@ -1094,10 +1181,19 @@ Deno.serve(async (req: Request) => {
       return null;
     });
 
-    const [categoriesText, productosBuscados, ordersText, orgInfo, checkoutConfig, pagosChat, promosChat, tiemposChat, ubicacionChat, avisosChat] = await Promise.all([
+    const [categoriesText, productosBuscados, pedidosChat, orgInfo, checkoutConfig, pagosChat, promosChat, tiemposChat, ubicacionChat, avisosChat, cuponesText] = await Promise.all([
       getCategories(organizationId),
       (userSelectingProduct && productsFromPreviousCards) ? Promise.resolve(productsFromPreviousCards) : searchProducts(organizationId, keywords),
-      getCustomerOrders(organizationId, customerEmail, customerId, emailFromChat, numeroDePedido, linkedCustomerId, zonaHoraria, numeroDeGuia, formateadorP),
+      getCustomerOrders(organizationId, {
+        identidad,
+        mensajes: recentMessages,
+        numeroDePedido,
+        numeroDeGuia,
+        linkedCustomerId,
+        zonaHoraria,
+        formateador: formateadorP,
+        guiaHabilitada: guiaPublicaDisponible,
+      }),
       orgInfoP,
       checkoutConfigP,
       pagosP,
@@ -1105,7 +1201,10 @@ Deno.serve(async (req: Request) => {
       tiemposP,
       ubicacionP,
       avisosP,
+      // Cupones: solo si el cliente habla de cupones; solo el codigo que el escribio (cuponesChat.ts).
+      textoCuponesDelChat(supabase, organizationId, recentMessages, { zona: zonaHoraria }),
     ]);
+    const ordersText = pedidosChat.texto;
     // Las opciones de pago son las que lista el checkout: sin las pasarelas
     // «solo anticipo» (que no son forma de pago) y filtradas por sede. Las usa
     // el prompt y `metodoPagoDelChat`.
@@ -1154,6 +1253,7 @@ Deno.serve(async (req: Request) => {
       guiaTallas: GUIA_TALLAS,
       ordersText,
       sondeoCorreo: decisionCorreo.sondeo,
+      cuponesText,
     });
     const chatMessages: Array<any> = mensajesDeSistema(systemPrompt, contextoDinamico);
 
@@ -1251,6 +1351,35 @@ Deno.serve(async (req: Request) => {
       completion_tokens: respuesta.completionTokens,
       total_tokens: respuesta.totalTokens,
     };
+
+    // --- Guia del envio: la IA pone [ENVIAR_GUIA:<pedido>] y aqui se decide si se manda ---
+    // Solo pedidos ya mostrados al contacto Y con la prueba fuerte (puedeEnviarGuia). Nada de lo
+    // que escriba el modelo elige otro pedido: el numero solo escoge entre los permitidos.
+    const marcaGuia = leerMarcaGuia(responseContent);
+    responseContent = marcaGuia.texto;
+    let guiaEnviada: { url: string; numeroGuia: string; numeroPedido: string; envioId: string; expira: string } | null = null;
+    const tipoCanal = String(channelData.type || '');
+    if (marcaGuia.pedida) {
+      const permitidos = pedidosChat.pedidos.filter((p) => puedeEnviarGuia(p.coincidencia ?? null, !!p.numeroDelCliente));
+      const elegido = permitidos.length > 0 && (await guiaPublicaDisponible()) ? elegirPedidoParaGuia(permitidos, marcaGuia.numero) : null;
+      const secreto = elegido ? await getInternalSecret() : null;
+      if (elegido?.envio?.id && elegido.envio.shipment_number && secreto) {
+        const expira = Math.floor(Date.now() / 1000) + DIAS_ENLACE_GUIA * 86_400;
+        const token = await firmarEnlaceGuia(secreto, { organizationId, envioId: elegido.envio.id, expira });
+        guiaEnviada = {
+          url: `${ORIGEN_ERP}${rutaGuiaPublica(token)}`,
+          numeroGuia: elegido.envio.shipment_number,
+          numeroPedido: elegido.order_number,
+          envioId: elegido.envio.id,
+          expira: new Date(expira * 1000).toISOString(),
+        };
+        // Sin adjuntos (WhatsApp, Instagram, Facebook): el enlace va en el texto.
+        if (!CANALES_CON_ADJUNTO.has(tipoCanal)) responseContent += `\n\n${textoGuiaEnviada({ numeroGuia: guiaEnviada.numeroGuia, url: guiaEnviada.url })}`;
+      } else {
+        console.warn(`Guia pedida por la IA y no enviada (conversacion ${conversationId}): sin pedido permitido con guia, sin pagina publica o sin secreto.`);
+        responseContent += '\n\nNo pude adjuntar la guía en este momento. Puedes seguir tu envío con el enlace de seguimiento y, si la necesitas, un asesor te la envía.';
+      }
+    }
 
     // Detect [PEDIDO_LISTO] marker and build checkout redirect
     let orderAction: any = undefined;
@@ -1413,7 +1542,7 @@ Deno.serve(async (req: Request) => {
         completion_tokens: usage?.completion_tokens || 0,
         total_cost: costoUsd,
         completed_at: new Date().toISOString(),
-        metadata: { model: completion.model, provider: proveedor, order_action: orderAction ?? null },
+        metadata: { model: completion.model, provider: proveedor, order_action: orderAction ?? null, guia_envio: guiaEnviada ? { pedido: guiaEnviada.numeroPedido, guia: guiaEnviada.numeroGuia, envio_id: guiaEnviada.envioId } : null },
       });
       return new Response(JSON.stringify({ success: true, draft: true, jobId }), {
         status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -1437,6 +1566,8 @@ Deno.serve(async (req: Request) => {
           tokens: usage?.total_tokens,
           products: (!skipProductCards && !orderAction && productsResult.products.length > 0) ? productsResult.products.slice(0, 6) : undefined,
           order_action: orderAction,
+          // Rastro de la guia enviada (sin datos personales): pedido, guia y vencimiento del enlace.
+          guia_envio: guiaEnviada ? { pedido: guiaEnviada.numeroPedido, guia: guiaEnviada.numeroGuia, envio_id: guiaEnviada.envioId, vence: guiaEnviada.expira } : undefined,
           context_used: {
             categories: !!categoriesText,
             products: !!productsResult.text,
@@ -1450,6 +1581,29 @@ Deno.serve(async (req: Request) => {
       })
       .select()
       .single();
+
+    // Widget: la guia va como archivo adjunto (📎, ver/descargar), en un mensaje aparte que queda en
+    // el historial de la conversacion. Si falla, el texto ya salio y queda console.error.
+    if (guiaEnviada && CANALES_CON_ADJUNTO.has(tipoCanal)) {
+      const { error: errorGuia } = await supabase.from('messages').insert({
+        organization_id: organizationId,
+        conversation_id: conversationId,
+        channel_id: conv.channel_id,
+        direction: 'outbound',
+        role: 'ai',
+        content_type: 'file',
+        content: guiaEnviada.url,
+        is_read: true,
+        metadata: {
+          source: 'ai_guia_envio',
+          file_name: `${nombreArchivoGuia(guiaEnviada.numeroGuia)}.pdf`,
+          file_type: 'application/pdf',
+          guia_envio: { pedido: guiaEnviada.numeroPedido, guia: guiaEnviada.numeroGuia, envio_id: guiaEnviada.envioId, vence: guiaEnviada.expira },
+          job_id: jobId,
+        },
+      });
+      if (errorGuia) console.error('No se pudo adjuntar la guia en el chat:', errorGuia.message);
+    }
 
     // El job ya existe (se creo como candado antes de generar): aqui se cierra.
     if (jobId) {

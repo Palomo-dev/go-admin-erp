@@ -70411,6 +70411,14 @@
         "sinTrabajoTitulo": "There are no labels to print",
         "sinTrabajo": "Go back to Logistics and choose “Print label” again."
       },
+      "publica": {
+        "titulo": "Your shipping label",
+        "resumen": "{count, plural, one {Label {guia}} other {Label {guia} · # packages}}",
+        "descargar": "Download PDF",
+        "ayudaDescargar": "The print window opens: choose “Save as PDF” to download it.",
+        "noDisponibleTitulo": "This link is no longer available",
+        "noDisponible": "The label link expired or is not valid. Ask for it again in the store chat."
+      },
       "manipulacion": "FRAGILE · HANDLE WITH CARE · THIS SIDE UP",
       "entregaEncomienda": "Parcel · pick up at the office",
       "indicacionesTerminal": "Pick up at the office with an ID.",

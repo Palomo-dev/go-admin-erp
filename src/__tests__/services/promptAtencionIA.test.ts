@@ -174,7 +174,13 @@ describe('configuración real de la tienda (pagos, promociones, tiempos) y estad
     expect(p).toContain('un pedido pagado y en camino NO está cancelado');
     expect(p).toContain('«REVISAR CON ASESOR»');
     expect(p).toContain('- GUÍAS: ');
-    expect(p).toContain('Nunca envíes PDF');
+    // 2026-11-26: la guía SÍ se adjunta (marca [ENVIAR_GUIA:...], la decide el servidor), y la IA
+    // no puede decir que no tiene la logística si el pedido la trae.
+    expect(p).toContain('[ENVIAR_GUIA:<número de pedido>]');
+    expect(p).toContain('Nunca escribas enlaces de guía tú mismo');
+    expect(p).toContain('- LOGÍSTICA: ');
+    expect(p).toContain('NUNCA digas que no tienes esa información si el pedido la trae');
+    expect(p).toContain('un número solo sirve si coincide con su correo o teléfono');
     expect(p).toContain('- TIEMPOS: si el pedido trae ENTREGA ESTIMADA con fecha, usa esa fecha.');
   });
 

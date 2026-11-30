@@ -63,6 +63,8 @@ export interface EnvioEstadoChat {
   failed_attempts?: number | string | null;
   /** Sede del envío (`shipments.branch_id`), si el pedido no trae la suya. */
   branch_id?: number | null;
+  /** Nuevo intento tras una novedad: `delivery_attempts.reschedule_date` (`date`) del último intento. */
+  reschedule_date?: string | null;
 }
 
 /** Tiempos configurados, ya en palabras («2 días»), por tipo de entrega. */
@@ -206,6 +208,30 @@ export const CHIP_GUIA: Record<EstadoGuia, string> = {
   devuelto: 'Devuelto',
   cancelado: 'Cancelado',
 };
+
+// Origen: lib/orders/rastreoPublico.ts de goadmin-websites (`MOTIVO_NOVEDAD`), sin la segunda
+// persona («Pediste…») para que la IA la diga con sus palabras.
+export const MOTIVO_NOVEDAD: Record<string, string> = {
+  not_home: 'no había nadie para recibirlo',
+  wrong_address: 'la dirección no corresponde',
+  incomplete_address: 'faltan datos en la dirección',
+  rejected: 'el pedido fue rechazado al entregarlo',
+  damaged: 'el paquete se dañó',
+  lost: 'el paquete se extravió',
+  access_denied: 'no dejaron entrar al domiciliario',
+  business_closed: 'el lugar estaba cerrado',
+  weather: 'el clima no lo permitió',
+  vehicle_issue: 'hubo un problema con el vehículo',
+  customer_request: 'el cliente pidió cambiar la entrega',
+  other: 'hubo un inconveniente en la entrega',
+};
+
+/** Motivo de la novedad en palabras: el código conocido se traduce; un texto libre va tal cual. */
+export function motivoNovedadEnPalabras(v: unknown): string | null {
+  const t = texto(v);
+  if (!t) return null;
+  return MOTIVO_NOVEDAD[t] ?? (/^[a-z_]+$/.test(t) ? MOTIVO_NOVEDAD.other : t);
+}
 
 /** Solo el nombre de pila: «Carlos Andrés Pérez» → «Carlos». */
 export function nombreDePila(v: unknown): string | null {
@@ -417,10 +443,16 @@ export function lineaEnvioPedido(envio: EnvioEstadoChat | null | undefined, ctx:
   } else if (texto(envio.driver_name)) {
     partes.push(`lo lleva ${interno ? texto(envio.driver_name) : nombreDePila(envio.driver_name)}`);
   }
+  if (envio.status === 'assigned' && (transportadora || texto(envio.driver_name))) partes.push('ya tiene quién lo lleve; aún no sale');
   const intentos = Number(envio.failed_attempts || 0);
-  const motivo = texto(envio.exception_reason);
+  const motivo = motivoNovedadEnPalabras(envio.exception_reason);
   if (motivo || intentos > 0) {
     partes.push(`novedad: ${motivo ?? 'intento de entrega fallido'}${intentos > 0 ? ` (${intentos} intento${intentos === 1 ? '' : 's'} fallido${intentos === 1 ? '' : 's'})` : ''}`);
+    // Solo con la novedad abierta: un envío que después se entregó no tiene «nuevo intento».
+    if (estadoGuia(envio.status) === 'novedad') {
+      const nuevo = texto(envio.reschedule_date);
+      partes.push(nuevo && /^\d{4}-\d{2}-\d{2}/.test(nuevo) ? `nuevo intento: ${fechaLarga(nuevo.slice(0, 10), zonaDe(ctx))}` : 'nuevo intento: sin fecha todavía (la tienda lo coordina)');
+    }
   }
   if (envio.status === 'delivered' && envio.delivered_at) partes.push(`entregado el ${fechaLarga(envio.delivered_at, zonaDe(ctx))}`);
   const seguimiento = enlaceConsultaGuia(ctx.dominio, guia);

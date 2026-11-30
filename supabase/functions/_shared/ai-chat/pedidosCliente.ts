@@ -35,6 +35,8 @@ export type EnvioPedidoWeb = {
   exception_reason?: string | null;
   failed_attempts?: number | string | null;
   branch_id?: number | null;
+  /** Nuevo intento tras una novedad (`delivery_attempts.reschedule_date` del ultimo intento). */
+  reschedule_date?: string | null;
 };
 
 export type PedidoWeb = {
@@ -61,6 +63,12 @@ export type PedidoWeb = {
   /** Envio del pedido (`shipments.source_id = web_orders.id`); null = aun sin guia. */
   envio?: EnvioPedidoWeb | null;
   customer_email?: string | null;
+  /**
+   * Solo para comprobar que el pedido es del contacto de la conversacion
+   * (`guiaEnvioChat.coincidenciaPedido`); nunca se escribe en el contexto.
+   */
+  customer_phone?: string | null;
+  customer_id?: string | null;
   /** Avisos registrados del pedido (`avisosClienteChat.adjuntarAvisos`), sin destinatario. */
   avisos?: Array<{ moment: string; channel: string; status: string; detail?: string | null }>;
 };
@@ -272,9 +280,12 @@ export function formatearFacturas(facturas: Factura[], zona?: string | null): st
 // deno-lint-ignore no-explicit-any
 type ClienteDatos = any;
 
-/** Columnas de `web_orders` que lee el chat (sin direccion ni telefono). */
+/**
+ * Columnas de `web_orders` que lee el chat (sin direccion). `customer_phone` y `customer_id` solo
+ * sirven para comprobar que el pedido es del contacto de la conversacion: no se redactan.
+ */
 export const COLUMNAS_PEDIDO_CHAT =
-  'id, order_number, status, payment_status, payment_method, total, discount_total, advance_amount, advance_status, delivery_type, delivery_partner, branch_id, created_at, confirmed_at, ready_at, delivered_at, cancelled_at, estimated_ready_at, estimated_delivery_at, scheduled_at, customer_email';
+  'id, order_number, status, payment_status, payment_method, total, discount_total, advance_amount, advance_status, delivery_type, delivery_partner, branch_id, created_at, confirmed_at, ready_at, delivered_at, cancelled_at, estimated_ready_at, estimated_delivery_at, scheduled_at, customer_email, customer_phone, customer_id';
 
 /** Columnas de `shipments` que lee el chat. */
 export const COLUMNAS_ENVIO_CHAT =
@@ -338,14 +349,22 @@ export async function adjuntarEnvios(supabase: ClienteDatos, organizationId: num
     const envios = (data ?? []) as EnvioPedidoWeb[];
     const carriers = [...new Set(envios.map((e) => e.carrier_id).filter(Boolean))] as string[];
     const drivers = [...new Set(envios.map((e) => e.driver_id).filter(Boolean))] as string[];
-    const [rc, rd] = await Promise.all([
+    // Nuevo intento de los envios con novedad abierta: el `reschedule_date` del ultimo intento.
+    const conNovedad = envios.filter((e) => e.id && (e.status === 'failed_attempt' || e.status === 'failed')).map((e) => e.id as string);
+    const [rc, rd, ra] = await Promise.all([
       carriers.length
         ? supabase.from('transport_carriers').select('id, name, tracking_url_template').eq('organization_id', organizationId).in('id', carriers)
         : Promise.resolve({ data: [] }),
       drivers.length
         ? supabase.from('driver_credentials').select('id, full_name').eq('organization_id', organizationId).in('id', drivers)
         : Promise.resolve({ data: [] }),
+      // `delivery_attempts` no tiene organization_id: los ids salen de envios ya filtrados por la organizacion.
+      conNovedad.length
+        ? supabase.from('delivery_attempts').select('shipment_id, reschedule_date, attempt_number').in('shipment_id', conNovedad).order('attempt_number', { ascending: false })
+        : Promise.resolve({ data: [] }),
     ]);
+    const reprogramado = new Map<string, string | null>();
+    for (const a of ((ra?.data ?? []) as any[])) if (!reprogramado.has(a.shipment_id)) reprogramado.set(a.shipment_id, a.reschedule_date ?? null);
     const carrierPor = new Map<string, { name?: string | null; tracking_url_template?: string | null }>(((rc?.data ?? []) as any[]).map((c) => [c.id, c]));
     const driverPor = new Map<string, string | null>(((rd?.data ?? []) as any[]).map((d) => [d.id, d.full_name ?? null]));
     const porPedido = new Map<string, EnvioPedidoWeb>();
@@ -360,6 +379,7 @@ export async function adjuntarEnvios(supabase: ClienteDatos, organizationId: num
         carrier_name: c?.name ?? null,
         carrier_tracking_url_template: c?.tracking_url_template ?? null,
         driver_name: e.driver_id ? driverPor.get(e.driver_id) ?? null : null,
+        reschedule_date: e.id ? reprogramado.get(e.id) ?? null : null,
       });
     }
     return pedidos.map((p) => ({ ...p, envio: (p.id && porPedido.get(p.id)) || null }));

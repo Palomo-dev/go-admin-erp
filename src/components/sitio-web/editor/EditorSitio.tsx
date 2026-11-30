@@ -862,6 +862,7 @@ function Editor() {
               onCambiarAjustes={(c) => ed.cambiarAjustes(c as Partial<WebsiteSettings>)}
               seccionesPagina={pagina?.sections}
               onSeleccionarSeccion={(id) => ed.seleccionarSeccion(id)}
+              onCambiarContenidoDe={(id, c) => ed.cambiarContenido(id, c)}
               onAplicarTarjeta={(estilo: EstiloTarjetaProducto) => {
                 for (const s of ed.currentPage?.sections ?? []) {
                   if (!esSeccionTarjetaProducto(s.section_type)) continue;

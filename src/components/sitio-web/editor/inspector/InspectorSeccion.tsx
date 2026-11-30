@@ -39,7 +39,8 @@ import { EditorPlanesMembresia } from './EditorPlanesMembresia';
 import { EditorAccionesFicha } from './EditorAccionesFicha';
 import { InterruptorAvisoFicha } from './AvisoContraentregaEditor';
 import { EditorEtiquetasFicha } from './EditorEtiquetasFicha';
-import { CAMPOS_CUBIERTOS_FICHA, EnlaceContenidoPestana, PanelSeccionFicha, bloquePestanasQueMuestra, esSeccionFichaConPanel } from './EditorSeccionesFicha';
+import { CAMPOS_CUBIERTOS_FICHA, EnlaceContenidoPestana, PanelSeccionFicha, bloquePestanasQueMuestra, esSeccionFichaConPanel, pestanasEfectivas } from './EditorSeccionesFicha';
+import { normalizarPestanasAncla } from '@/lib/website/contrato/seccionesTienda';
 import { CLAVES_BARRA_FIJA_EDITOR, EditorBarraFija } from './EditorBarraFija';
 import { InspectorTarjetaProducto } from './InspectorTarjetaProducto';
 import { InspectorEstilo, type SedeEstilo, type TemaEstiloSeccion } from './InspectorEstilo';
@@ -109,6 +110,11 @@ export interface InspectorSeccionProps {
    */
   seccionesPagina?: readonly WebsitePageSection[];
   onSeleccionarSeccion?: (id: string) => void;
+  /**
+   * Cambia el contenido de OTRA sección de la página: la descripción dentro de «Pestañas de la
+   * ficha» cambia las pestañas de ese bloque (partes, orden, nombres y celular: una sola fuente).
+   */
+  onCambiarContenidoDe?: (id: string, contenido: Record<string, unknown>) => void;
 }
 
 export function InspectorSeccion(p: InspectorSeccionProps) {
@@ -135,7 +141,19 @@ export function InspectorSeccion(p: InspectorSeccionProps) {
   // Descripción dentro de «Pestañas de la ficha»: aviso con enlace a ese bloque.
   const seleccionar = p.onSeleccionarSeccion;
   const idPestanas = s.section_type === 'product_description' ? bloquePestanasQueMuestra(p.seccionesPagina, s.section_type) : null;
-  const enPestanas = idPestanas ? { ir: seleccionar ? () => seleccionar(idPestanas) : undefined } : null;
+  const navPestanas = idPestanas ? p.seccionesPagina?.find((x) => x.id === idPestanas) ?? null : null;
+  const cambiarDe = p.onCambiarContenidoDe;
+  const enPestanas = idPestanas
+    ? {
+        ir: seleccionar ? () => seleccionar(idPestanas) : undefined,
+        items: navPestanas && p.seccionesPagina ? pestanasEfectivas(p.seccionesPagina, navPestanas) : undefined,
+        conResenas: (p.seccionesPagina ?? []).some((x) => x.section_type === 'product_reviews' && x.is_visible !== false),
+        celular: normalizarPestanasAncla((navPestanas?.content ?? {}) as Record<string, unknown>).celular,
+        cambiarPestanas: navPestanas && cambiarDe
+          ? (cambio: Record<string, unknown>) => cambiarDe(navPestanas.id, { ...((navPestanas.content ?? {}) as Record<string, unknown>), ...cambio })
+          : undefined,
+      }
+    : null;
   // «Pestañas de la ficha»: «Editar contenido» junto a cada pestaña.
   const secciones = p.seccionesPagina;
   const pieItemPestana =

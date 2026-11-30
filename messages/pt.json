@@ -39628,12 +39628,13 @@
         },
         "ocultasPorEstilo": "Com «{estilo}» não são usadas: {opciones}. Mude o estilo para vê-las.",
         "enPestanas": {
-          "aviso": "Aparece dentro de «Abas da ficha». Aqui você muda como o texto aparece; as abas são ordenadas lá.",
-          "noAplican": "«Abas», «Acordeão» e «Partes exibidas» não se aplicam aqui: as partes vêm do bloco de abas.",
+          "aviso": "Aparece dentro de «Abas da ficha»: o estilo e as partes que você escolher aqui se aplicam a esse bloco.",
           "irPestanas": "Ir para «Abas da ficha»",
           "editarContenido": "Editar conteúdo",
           "editarContenidoDe": "Editar conteúdo em «{bloque}»",
-          "textoEnInventario": "Texto no Inventário"
+          "textoEnInventario": "Texto no Inventário",
+          "ayudaPartes": "São as abas de «Abas da ficha»: o que você marcar ou desmarcar aqui muda lá. A ordem se muda nesse bloco.",
+          "resenas": "Avaliações"
         }
       },
       "etiquetasFicha": {

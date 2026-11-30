@@ -39616,12 +39616,13 @@
         },
         "ocultasPorEstilo": "Con «{estilo}» no se usan: {opciones}. Cambia de estilo para verlas.",
         "enPestanas": {
-          "aviso": "Se muestra dentro de «Pestañas de la ficha». Aquí cambias cómo se ve el texto; las pestañas se ordenan allá.",
-          "noAplican": "«Pestañas», «Acordeón» y «Partes que se muestran» no aplican aquí: las partes las da el bloque de pestañas.",
+          "aviso": "Va dentro de «Pestañas de la ficha»: el estilo y las partes que elijas aquí se aplican a ese bloque.",
           "irPestanas": "Ir a «Pestañas de la ficha»",
           "editarContenido": "Editar contenido",
           "editarContenidoDe": "Editar contenido en «{bloque}»",
-          "textoEnInventario": "Texto en Inventario"
+          "textoEnInventario": "Texto en Inventario",
+          "ayudaPartes": "Son las pestañas de «Pestañas de la ficha»: lo que marques o quites aquí cambia allí. El orden se cambia en ese bloque.",
+          "resenas": "Reseñas"
         }
       },
       "etiquetasFicha": {

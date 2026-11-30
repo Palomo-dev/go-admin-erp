@@ -279,6 +279,21 @@ export const SOLO_EN_ESTILOS_DESCRIPCION: Readonly<Record<string, readonly Estil
   ancho: ['ver_mas', 'pestanas', 'acordeon'],
 };
 
+/**
+ * Lo mismo cuando la ficha tiene «Pestañas de la ficha» y la descripción va en ellas: el estilo
+ * (`tabs_style`) decide cómo se presenta todo el bloque de información. El texto de la descripción
+ * lleva «Ver más» en Pestañas, Acordeón y Texto con «Ver más»; «Varias abiertas» vale también en
+ * Pestañas (el celular pasa a acordeón).
+ */
+export const SOLO_EN_ESTILOS_DESCRIPCION_EN_PESTANAS: Readonly<Record<string, readonly EstiloDescripcion[]>> = {
+  abierta: ['pestanas', 'acordeon'],
+  lineas: ['ver_mas', 'pestanas', 'acordeon'],
+  celular: ['pestanas'],
+  variasAbiertas: ['pestanas', 'acordeon'],
+  colorPestana: ['pestanas'],
+  ancho: ['ver_mas', 'pestanas', 'acordeon'],
+};
+
 /** ¿`opcion` se usa con `estilo`? (sin entrada en el mapa: en todos) */
 export function seUsaEnEstilo<E extends string>(mapa: Readonly<Record<string, readonly E[]>>, opcion: string, estilo: E): boolean {
   const estilos = mapa[opcion];
@@ -573,6 +588,8 @@ export const CLAVES_DESCRIPCION = {
   tabla: 'specs_table',
   ancho: 'text_width',
   tamanoTexto: 'text_size',
+  /** Con «Pestañas de la ficha»: cómo se presenta el bloque de información (sin clave, pestañas). */
+  estiloEnPestanas: 'tabs_style',
 } as const;
 export const CLAVES_NUEVAS_DESCRIPCION: readonly string[] = Object.values(CLAVES_DESCRIPCION);
 
@@ -611,6 +628,11 @@ export interface OpcionesDescripcion {
   tabla: TablaFicha;
   ancho: AnchoTexto;
   tamanoTexto: TamanoTexto;
+  /**
+   * Con «Pestañas de la ficha» en la página (y la descripción en ellas): cómo se presenta el bloque
+   * de información. Sin clave, `pestanas` (lo de siempre).
+   */
+  estiloEnPestanas: EstiloDescripcion;
 }
 
 export function leerOpcionesDescripcion(contenido: Contenido): OpcionesDescripcion {
@@ -648,7 +670,58 @@ export function leerOpcionesDescripcion(contenido: Contenido): OpcionesDescripci
     tabla: uno(c[k.tabla], TABLAS_FICHA, 'rayada'),
     ancho: uno(c[k.ancho], ANCHOS_TEXTO, 'comodo'),
     tamanoTexto: uno(c[k.tamanoTexto], TAMANOS_TEXTO, 'md'),
+    estiloEnPestanas: uno(c[k.estiloEnPestanas], ESTILOS_DESCRIPCION, 'pestanas'),
   };
+}
+
+// ─── Descripción con «Pestañas de la ficha» ─────────────────────────────────────────────────
+//
+// Una sola fuente de verdad para qué partes salen y en qué orden: las pestañas guardadas en el
+// bloque «Pestañas de la ficha» (`items`). «Partes que se muestran» de la descripción las refleja y
+// las cambia (y copia el resultado en `parts`, para que sin el bloque de pestañas se vea lo mismo).
+// Cada parte de la descripción es el bloque que tiene su pestaña.
+
+/** Parte de la descripción → bloque de la ficha que es su pestaña. */
+export const PESTANA_DE_PARTE: Readonly<Record<ParteDescripcion, string>> = {
+  descripcion: 'product_description',
+  especificaciones: 'product_specs',
+  envio: 'product_shipping',
+  preguntas: 'product_faq',
+};
+
+/** Bloque de una pestaña → parte de la descripción (o `null`: Reseñas no es parte). */
+export function parteDePestana(target: unknown): ParteDescripcion | null {
+  const par = Object.entries(PESTANA_DE_PARTE).find(([, t]) => t === target);
+  return par ? (par[0] as ParteDescripcion) : null;
+}
+
+/** Una pestaña guardada en «Pestañas de la ficha». */
+export interface ItemPestanaFicha {
+  label: string;
+  target: string;
+}
+
+/**
+ * Pestañas con los bloques elegidos (`elegidos`, por bloque): las que siguen, en su orden; las
+ * desmarcadas salen; las nuevas van al final con `nombre(target)`. Nunca vacío: sin ninguna, la
+ * descripción.
+ */
+export function pestanasConElegidas(
+  actuales: readonly ItemPestanaFicha[],
+  elegidos: readonly string[],
+  nombre: (target: string) => string,
+): ItemPestanaFicha[] {
+  const quedan = actuales.filter((i) => elegidos.includes(i.target)).map((i) => ({ ...i }));
+  for (const t of elegidos) {
+    if (!quedan.some((i) => i.target === t)) quedan.push({ label: nombre(t), target: t });
+  }
+  return quedan.length > 0 ? quedan : [{ label: nombre(PESTANA_DE_PARTE.descripcion), target: PESTANA_DE_PARTE.descripcion }];
+}
+
+/** Partes de la descripción en el orden de las pestañas (para copiarlas en `parts`). */
+export function partesDePestanas(items: readonly ItemPestanaFicha[]): ParteDescripcion[] {
+  const partes = items.map((i) => parteDePestana(i.target)).filter((p): p is ParteDescripcion => p !== null);
+  return partes.length > 0 ? partes : ['descripcion'];
 }
 
 /** Tamaño del texto en px (md = 15, Figma). */

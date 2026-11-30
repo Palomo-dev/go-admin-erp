@@ -70411,6 +70411,14 @@
         "sinTrabajoTitulo": "Aucune étiquette à imprimer",
         "sinTrabajo": "Revenez à Logistique et choisissez « Imprimer l’étiquette » à nouveau."
       },
+      "publica": {
+        "titulo": "Étiquette de votre envoi",
+        "resumen": "{count, plural, one {Étiquette {guia}} other {Étiquette {guia} · # colis}}",
+        "descargar": "Télécharger le PDF",
+        "ayudaDescargar": "La fenêtre d’impression s’ouvre : choisissez « Enregistrer au format PDF » pour la télécharger.",
+        "noDisponibleTitulo": "Ce lien n’est plus disponible",
+        "noDisponible": "Le lien de l’étiquette a expiré ou n’est pas valide. Redemandez-la dans le chat de la boutique."
+      },
       "manipulacion": "FRAGILE · MANIPULER AVEC SOIN · HAUT",
       "entregaEncomienda": "Colis · retrait au guichet",
       "indicacionesTerminal": "Retrait au guichet sur présentation d’une pièce d’identité.",

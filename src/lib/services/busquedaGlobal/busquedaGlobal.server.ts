@@ -228,7 +228,7 @@ const BUSCADORES: Record<TipoEntidad, Buscador> = {
     if (condiciones.length === 0) return [];
     const res = await b.db
       .from('invoice_sales')
-      .select('id, number, einvoice_number, total, currency, status, customer_id, customers(full_name)')
+      .select('id, number, einvoice_number, total, currency, status, customer_id, customers!customer_id(full_name)')
       .eq('organization_id', b.org)
       .or(condiciones.join(','))
       .order('created_at', { ascending: false })

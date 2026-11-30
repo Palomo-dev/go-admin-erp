@@ -273,7 +273,7 @@ class FinanzasDashboardService {
       .select(`
         customer_id,
         total,
-        customers!inner(id, full_name)
+        customers!customer_id!inner(id, full_name)
       `)
       .eq('organization_id', organizationId)
       .gte('issue_date', fechaInicio)

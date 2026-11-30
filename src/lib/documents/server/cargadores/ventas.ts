@@ -72,7 +72,7 @@ interface FilaFacturaVenta {
 const SELECT_FACTURA = `id, organization_id, branch_id, sale_id, number, issue_date, due_date, currency, subtotal, tax_total,
   total, balance, status, xml_uuid, notes, terms_conditions, description, payment_method, payment_form, tax_included,
   related_invoice_id, document_type, created_at,
-  customer:customers(${SELECT_CLIENTE}),
+  customer:customers!customer_id(${SELECT_CLIENTE}),
   items:invoice_items(${SELECT_ITEM})`;
 
 /** Pagos completados de la factura: directos, por su venta del POS o por su cuenta por cobrar. */

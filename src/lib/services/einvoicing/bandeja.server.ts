@@ -44,7 +44,7 @@ export const SELECT_JOB = `
     branch_id,
     issue_date,
     customer_id,
-    customer:customers(first_name, last_name, company_name, full_name, doc_number)
+    customer:customers!customer_id(first_name, last_name, company_name, full_name, doc_number)
   ),
   support_document:support_documents(id, number, reference_code, total, currency, branch_id, issue_date, supplier_id)
 `;

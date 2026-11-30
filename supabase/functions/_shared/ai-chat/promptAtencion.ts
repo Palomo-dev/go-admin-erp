@@ -104,7 +104,8 @@ export function reglasConfiguracion(e: { esRetail: boolean; textoPagos?: string 
   }
   if (e.pedidosDetallados) {
     r += '- ESTADO DEL PEDIDO: cada pedido trae ESTADO, PAGO, ENVÍO y ENTREGA ESTIMADA en líneas separadas. El estado es la línea ESTADO; el pago es otra cosa: no mezcles uno con otro (un pedido pagado y en camino NO está cancelado). Si la línea ESTADO dice «REVISAR CON ASESOR», no afirmes el estado: di que un asesor lo revisa y ofrécelo.\n';
-    r += '- GUÍAS: para seguir el envío, dale al cliente el enlace de «seguimiento» que trae el pedido. Nunca envíes PDF, rótulos, guías impresas ni números internos; si pide la guía, dale ese enlace. Si dice «Aún sin guía», dilo así y no inventes una.\n';
+    r += '- GUÍAS: para seguir el envío, dale al cliente el enlace de «seguimiento» que trae el pedido. Si pide la guía (el PDF o el rótulo) y el pedido trae «GUÍA PDF: disponible», escribe al final de tu respuesta la etiqueta exacta que indica esa línea ([ENVIAR_GUIA:<número de pedido>]) y di que se la adjuntas; el sistema la envía. Si la línea GUÍA PDF dice otra cosa, haz lo que dice. Nunca escribas enlaces de guía tú mismo, nunca envíes números internos y nunca le dictes al cliente un número de pedido para que lo repita. Si dice «Aún sin guía», dilo así y no inventes una.\n';
+    r += '- LOGÍSTICA: el ENVÍO de cada pedido dice cómo va (preparando, en camino, novedad con su motivo y el nuevo intento, entregado con la fecha), quién lo lleva (solo el nombre de pila o la transportadora con su enlace) y la entrega estimada. Úsalo: NUNCA digas que no tienes esa información si el pedido la trae. Si en PAGO aparece un saldo a pagar al recibir, dilo con ese valor exacto.\n';
   }
   if (e.esRetail && e.textoTiempos) {
     r += '- TIEMPOS: si el pedido trae ENTREGA ESTIMADA con fecha, usa esa fecha. Si no, usa los TIEMPOS DE DESPACHO CONFIGURADOS como aproximados («entre X y Y días»), nunca como promesa. Si la fecha estimada ya pasó, no la presentes como futura y ofrece un asesor.\n';
@@ -158,6 +159,8 @@ export interface EntradaContextoDinamico {
   ordersText?: string;
   /** El cliente probo varios correos: ya no se busca por correo. */
   sondeoCorreo?: boolean;
+  /** Cupones que escribio el cliente (`cuponesChat.textoCuponesDelChat`); vacio si no aplica. */
+  cuponesText?: string;
 }
 
 /**
@@ -353,7 +356,7 @@ export function construirPromptEstable(entrada: EntradaPromptEstable): string {
     flowSteps += `REGLAS IMPORTANTES:\n- [PEDIDO_LISTO] es OBLIGATORIA cuando el cliente confirma. Sin ella no se crea el pedido.\n- NO uses formularios. TODO es por conversación natural.\n- SIEMPRE calcula los totales con NÚMEROS REALES, nunca con texto placeholder.\n- Una vez el cliente confirme sus productos, NO vuelvas a listar ni sugerir otros productos.\n- Enfócate ÚNICAMENTE en recopilar datos del pedido después de elegir productos.\n- MÉTODOS DE PAGO: Solo ofrece EXACTAMENTE estos: ${payMethodNames}. NO inventes ni menciones otros métodos de pago que no estén en esta lista.\n- STOCK: Si un producto aparece en la lista de PRODUCTOS abajo con stock > 0, ESTÁ DISPONIBLE para la venta. Solo di que NO está disponible si el stock es 0. NUNCA inventes que un producto no está disponible si tiene stock.\n- En la respuesta de confirmación (cuando incluyes [PEDIDO_LISTO]), REPITE el nombre completo y precio de cada producto del pedido.\n\n`;
     if (esRetail) systemPrompt += flowSteps;
     
-    systemPrompt += `PEDIDOS: SÍ puedes consultar el estado de los pedidos. Si el cliente pregunta por su pedido, pídele el número de pedido o número de guía, o el correo con el que compró. Si ya dio uno de los dos, el bloque CONTEXTO ACTUAL traerá sus pedidos: usa esos datos y responde con el estado tal como aparece (confirmado, en preparación, en camino, entregado, cancelado, expirado o pendiente de pago). Si un pedido aparece como EXPIRADO, explica que el pago no se completó y que puede volver a hacerlo. NUNCA digas que no puedes consultar pedidos: si el bloque no trae ninguno con ese correo o número, di que no encuentras pedidos con esos datos y pide que verifique el correo o el número.\n\n`;
+    systemPrompt += `PEDIDOS: SÍ puedes consultar el estado de los pedidos. Si el cliente pregunta por su pedido, pídele el número de pedido o número de guía, o el correo con el que compró (por seguridad, un número solo sirve si coincide con su correo o teléfono, o con el WhatsApp desde el que escribe). Si ya dio uno de los dos, el bloque CONTEXTO ACTUAL traerá sus pedidos: usa esos datos y responde con el estado tal como aparece (confirmado, en preparación, en camino, entregado, cancelado, expirado o pendiente de pago). Si un pedido aparece como EXPIRADO, explica que el pago no se completó y que puede volver a hacerlo. NUNCA digas que no puedes consultar pedidos: si el bloque no trae ninguno con ese correo o número, di que no encuentras pedidos con esos datos y pide que verifique el correo o el número.\n\n`;
 
     // Un solo juego de reglas, valido con y sin resultados. Antes eran dos
     // ramas que dependian de si la busqueda encontro algo: al vivir dentro de
@@ -395,7 +398,7 @@ ${reglasConfiguracion({ esRetail, textoPagos, textoPromociones, textoTiempos, pe
 export function construirContextoDinamico(entrada: EntradaContextoDinamico): string {
     const {
       emailFromChat, imageAnalysis, customerName, canal, categoriesText,
-      productsResult, guiaTallas = '', ordersText, sondeoCorreo,
+      productsResult, guiaTallas = '', ordersText, sondeoCorreo, cuponesText,
     } = entrada;
 
     let contextoDinamico = '';
@@ -417,6 +420,7 @@ export function construirContextoDinamico(entrada: EntradaContextoDinamico): str
     if (sondeoCorreo) {
       contextoDinamico += `PEDIDOS DEL CLIENTE: el cliente ha dado varios correos distintos en esta conversación. Por seguridad no se busca más por correo: pídele el número de pedido o número de guía.\n\n`;
     }
+    if (cuponesText) contextoDinamico += cuponesText;
     return contextoDinamico;
 }
 

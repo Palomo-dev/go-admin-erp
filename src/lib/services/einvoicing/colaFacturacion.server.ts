@@ -336,7 +336,7 @@ async function adquirienteFactura(
 async function construirEnvioFactura(db: SupabaseClient, job: JobCola): Promise<Envio> {
   const { data: factura, error } = await db
     .from('invoice_sales')
-    .select('*, customer:customers(*), branch:branches(*)')
+    .select('*, customer:customers!customer_id(*), branch:branches(*)')
     .eq('id', job.invoice_id as string)
     .eq('organization_id', job.organization_id)
     .maybeSingle();
@@ -411,7 +411,7 @@ async function construirEnvioNotaCredito(db: SupabaseClient, job: JobCola): Prom
 
   const { data: original } = await db
     .from('invoice_sales')
-    .select('*, customer:customers(*), branch:branches(*)')
+    .select('*, customer:customers!customer_id(*), branch:branches(*)')
     .eq('id', n.related_invoice_id as string)
     .eq('organization_id', job.organization_id)
     .maybeSingle();

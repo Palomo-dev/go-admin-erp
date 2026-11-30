@@ -779,7 +779,7 @@ export async function listarPagos(
     .from('sale_items')
     .select(
       'id, sale_id, product_id, quantity, total, created_at, ' +
-        'sales!inner(organization_id, status, sale_date, customers(id, full_name, first_name, last_name, identification_number, doc_number, email, phone, avatar_url))',
+        'sales!inner(organization_id, status, sale_date, customers!customer_id(id, full_name, first_name, last_name, identification_number, doc_number, email, phone, avatar_url))',
       { count: 'exact' },
     )
     .in('product_id', ids)

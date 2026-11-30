@@ -183,7 +183,7 @@ export default function TaskCreationPanel({ isOpen, onClose, projects, existingT
         });
       // Cargar ventas POS recientes con nombre del cliente
       supabase.from('sales')
-        .select('id, total, sale_date, status, table_session_id, customers(first_name, last_name)')
+        .select('id, total, sale_date, status, table_session_id, customers!customer_id(first_name, last_name)')
         .eq('organization_id', orgId)
         .order('sale_date', { ascending: false })
         .limit(200)

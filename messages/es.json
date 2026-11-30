@@ -70409,6 +70409,14 @@
         "sinTrabajoTitulo": "No hay guías para imprimir",
         "sinTrabajo": "Vuelve a Logística y elige «Imprimir guía» otra vez."
       },
+      "publica": {
+        "titulo": "Guía de tu envío",
+        "resumen": "{count, plural, one {Guía {guia}} other {Guía {guia} · # paquetes}}",
+        "descargar": "Descargar PDF",
+        "ayudaDescargar": "Se abre la ventana de impresión: elige «Guardar como PDF» para descargarla.",
+        "noDisponibleTitulo": "Este enlace ya no está disponible",
+        "noDisponible": "El enlace de la guía venció o no es válido. Pídela de nuevo en el chat de la tienda."
+      },
       "manipulacion": "FRÁGIL · MANIPULAR CON CUIDADO · ESTE LADO ARRIBA",
       "entregaEncomienda": "Encomienda · recoge en oficina",
       "indicacionesTerminal": "Recoge en oficina presentando cédula.",

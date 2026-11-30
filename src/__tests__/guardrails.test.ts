@@ -4201,3 +4201,55 @@ describe('46. Pedido web con NIT: factura y cartera a nombre de la empresa', () 
     }
   });
 });
+
+describe('43. Ventas y facturas: el embed de customers lleva la FK (!customer_id)', () => {
+  // Desde la migración 20261125200000 (`contact_customer_id`, «Facturar a»),
+  // `sales` e `invoice_sales` tienen DOS FKs hacia `customers`. Un embed sin
+  // hint (`customers(...)`) hace que PostgREST responda PGRST201 y la lectura
+  // entera falle: así dejaron de imprimirse y descargarse las facturas
+  // (/api/documentos) y de leerse la cola de facturación electrónica.
+  const SIN_HINT = /customers\s*(!inner)?\s*\(/;
+
+  /** Contenido entre el paréntesis que abre en `inicio` y su cierre. */
+  function hastaCierre(texto: string, inicio: number): string {
+    let nivel = 0;
+    for (let i = inicio; i < texto.length; i++) {
+      if (texto[i] === '(') nivel++;
+      else if (texto[i] === ')' && --nivel === 0) return texto.slice(inicio + 1, i);
+    }
+    return texto.slice(inicio + 1);
+  }
+
+  it('ningún select de sales/invoice_sales (directo o anidado) embebe customers sin hint', () => {
+    const archivos = [
+      ...walkDir(SRC_ROOT),
+      ...walkDir(path.join(REPO_ROOT, 'supabase', 'functions')),
+    ].filter((f) => !isExcluded(f));
+    const violaciones: string[] = [];
+    for (const archivo of archivos) {
+      const fuente = readFile(archivo);
+      if (!/sales/.test(fuente) || !SIN_HINT.test(fuente)) continue;
+      const linea = (i: number) => fuente.slice(0, i).split('\n').length;
+
+      // 1. .from('sales' | 'invoice_sales').select(<literal o constante del archivo>)
+      for (const m of fuente.matchAll(/\.from\(\s*['"`](sales|invoice_sales)['"`]\s*\)/g)) {
+        const tramo = fuente.slice(m.index ?? 0, (m.index ?? 0) + 1500);
+        const sel = /\.select\(\s*(?:(['"`])([\s\S]*?)\1|([A-Za-z_]\w*)\s*[,)])/.exec(tramo);
+        if (!sel) continue;
+        let cuerpo = sel[2] ?? '';
+        if (sel[3]) {
+          const def = new RegExp(String.raw`const\s+${sel[3]}\s*=\s*(['"${'`'}])([\s\S]*?)\1`).exec(fuente);
+          cuerpo = def?.[2] ?? '';
+        }
+        if (SIN_HINT.test(cuerpo)) violaciones.push(`${rel(archivo)}:${linea(m.index ?? 0)} (${m[1]})`);
+      }
+
+      // 2. Embeds anidados: invoice:invoice_sales(...customers(...)) o sales!inner(...)
+      for (const m of fuente.matchAll(/(?:^|[^\w.'"`])(invoice_sales|sales)(?:![a-z_]+)*\s*\(/g)) {
+        const abre = (m.index ?? 0) + m[0].length - 1;
+        if (SIN_HINT.test(hastaCierre(fuente, abre))) violaciones.push(`${rel(archivo)}:${linea(abre)} (embed ${m[1]})`);
+      }
+    }
+    expect(violaciones).toEqual([]);
+  });
+});

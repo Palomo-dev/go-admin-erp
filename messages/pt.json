@@ -70421,6 +70421,14 @@
         "sinTrabajoTitulo": "Não há guias para imprimir",
         "sinTrabajo": "Volte a Logística e escolha «Imprimir guia» novamente."
       },
+      "publica": {
+        "titulo": "Etiqueta do seu envio",
+        "resumen": "{count, plural, one {Etiqueta {guia}} other {Etiqueta {guia} · # volumes}}",
+        "descargar": "Baixar PDF",
+        "ayudaDescargar": "A janela de impressão abre: escolha «Salvar como PDF» para baixá-la.",
+        "noDisponibleTitulo": "Este link não está mais disponível",
+        "noDisponible": "O link da etiqueta expirou ou não é válido. Peça novamente no chat da loja."
+      },
       "manipulacion": "FRÁGIL · MANUSEAR COM CUIDADO · ESTE LADO PARA CIMA",
       "entregaEncomienda": "Encomenda · retirar no escritório",
       "indicacionesTerminal": "Retirar no escritório apresentando documento de identidade.",

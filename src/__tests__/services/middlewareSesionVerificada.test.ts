@@ -256,6 +256,21 @@ describe('middleware · webhooks y crons que se autentican solos llegan sin cook
     }
   });
 
+  it('guía pública del chat (/g/<token>, /g/estado): sin sesión y fuera del matcher; /app y /imprimir siguen protegidas', async () => {
+    for (const ruta of ['/g/estado', '/g/358.0f1e2d3c4b5a69788796a5b4c3d2e1f0.abc.firmafirmafirmafirmafirmafirma12']) {
+      const res = await middleware(peticion(ruta), evento);
+      expect(pasa(res)).toBe(true);
+      expect(res.headers.get('location')).toBeNull();
+    }
+    const src = fs.readFileSync(path.join(process.cwd(), 'src', 'middleware.ts'), 'utf8');
+    const matcher = /matcher:\s*\[[\s\S]*?'([^']+)'/.exec(src)?.[1] ?? '';
+    const re = new RegExp(`^/${matcher.replace(/^\/\((.*)\)$/, '$1')}$`);
+    expect(re.test('/g/estado')).toBe(false);
+    expect(re.test('/app/logistica')).toBe(true);
+    expect(re.test('/imprimir/guias')).toBe(true);
+    expect(re.test('/gestion')).toBe(true);
+  });
+
   it('super-admin-cleanup y las rutas borradas pasan por el middleware: sin cookie → 401 JSON', async () => {
     for (const ruta of ['/api/super-admin-cleanup', '/api/sessions', '/api/sessions/activity', '/api/test-geolocation']) {
       const res = await middleware(peticion(ruta, { method: 'POST' }), evento);

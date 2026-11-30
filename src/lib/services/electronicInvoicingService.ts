@@ -200,7 +200,7 @@ class ElectronicInvoicingService {
         .from('invoice_sales')
         .select(`
           *,
-          customer:customers(
+          customer:customers!customer_id(
             id,
             identification_type,
             identification_number,

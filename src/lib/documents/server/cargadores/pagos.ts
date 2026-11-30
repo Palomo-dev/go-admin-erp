@@ -99,7 +99,7 @@ async function documentoAbonado(sesion: SesionDocumento, pago: FilaPagoCompleta)
   if (!esUuid(idOrigen)) return null;
 
   const facturaVenta = async (id: string): Promise<DocumentoAbonado | null> => {
-    const { data } = await db.from('invoice_sales').select(`number, balance, customer:customers(${SELECT_CLIENTE})`).eq('id', id).eq('organization_id', org).maybeSingle();
+    const { data } = await db.from('invoice_sales').select(`number, balance, customer:customers!customer_id(${SELECT_CLIENTE})`).eq('id', id).eq('organization_id', org).maybeSingle();
     const f = data as { number: string; balance: number | null; customer: FilaCliente | FilaCliente[] | null } | null;
     return f ? { clave: 'facturaVenta', numero: f.number, contraparte: contraparteCliente(uno(f.customer)), saldo: num(f.balance) } : null;
   };
@@ -122,7 +122,7 @@ async function documentoAbonado(sesion: SesionDocumento, pago: FilaPagoCompleta)
       return factura ?? { clave: 'cuentaPorCobrar', numero: null, contraparte: contraparteCliente(uno(c.customer)), saldo: num(c.balance) };
     }
     case 'sale': {
-      const { data } = await db.from('sales').select(`id, customer:customers(${SELECT_CLIENTE})`).eq('id', idOrigen).eq('organization_id', org).maybeSingle();
+      const { data } = await db.from('sales').select(`id, customer:customers!customer_id(${SELECT_CLIENTE})`).eq('id', idOrigen).eq('organization_id', org).maybeSingle();
       const v = data as { id: string; customer: FilaCliente | FilaCliente[] | null } | null;
       return v ? { clave: 'venta', numero: null, contraparte: contraparteCliente(uno(v.customer)), saldo: null } : null;
     }

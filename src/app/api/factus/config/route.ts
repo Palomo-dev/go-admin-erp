@@ -57,7 +57,7 @@ export const GET = withOrg(async (ctx) => {
     db.from('electronic_invoicing_jobs').select('status, hold_reason').eq('organization_id', org),
     db
       .from('electronic_invoicing_jobs')
-      .select('id, document_type, created_at, hold_reason, invoice:invoice_sales(number, total, currency, issue_date, customer:customers(full_name, company_name)), support_document:support_documents(number, reference_code, total, currency, issue_date)')
+      .select('id, document_type, created_at, hold_reason, invoice:invoice_sales(number, total, currency, issue_date, customer:customers!customer_id(full_name, company_name)), support_document:support_documents(number, reference_code, total, currency, issue_date)')
       .eq('organization_id', org)
       .eq('status', 'pending')
       .not('hold_reason', 'is', null)

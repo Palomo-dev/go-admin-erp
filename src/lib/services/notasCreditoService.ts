@@ -98,7 +98,7 @@ class NotasCreditoService {
       .from('invoice_sales')
       .select(`
         *,
-        customer:customers(id, first_name, last_name, email, identification_number)
+        customer:customers!customer_id(id, first_name, last_name, email, identification_number)
       `)
       .eq('organization_id', organizationId)
       .eq('document_type', 'credit_note')
@@ -161,7 +161,7 @@ class NotasCreditoService {
       .from('invoice_sales')
       .select(`
         *,
-        customer:customers(id, first_name, last_name, email, identification_number, phone, address)
+        customer:customers!customer_id(id, first_name, last_name, email, identification_number, phone, address)
       `)
       .eq('id', id)
       .eq('organization_id', organizationId)

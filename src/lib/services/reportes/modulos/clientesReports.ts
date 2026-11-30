@@ -207,7 +207,7 @@ export const clientesReports: DefinicionModulo[] = [
       const { start, end } = await rangoDelPeriodo(orgId, periodo, db);
       let ventasQuery = db
         .from('sales')
-        .select('customer_id, total, customers!inner(first_name, last_name, customer_type, company_name)')
+        .select('customer_id, total, customers!customer_id!inner(first_name, last_name, customer_type, company_name)')
         .eq('organization_id', orgId)
         .gte('sale_date', start)
         .lte('sale_date', end)

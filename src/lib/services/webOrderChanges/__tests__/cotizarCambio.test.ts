@@ -183,7 +183,8 @@ describe('plantillas del link', () => {
     const c = correoCambio({ ...d, negocio: 'A<b>', colorMarca: '#ff0000' });
     expect(c.asunto).toContain('WO-1');
     expect(c.html).toContain('A&lt;b&gt;');
-    expect(c.html).toContain('#ff0000');
+    // Plantilla única: el color de la tienda en la cabecera (normalizado).
+    expect(c.html).toContain('#FF0000');
     expect(correoCambio({ ...d, colorMarca: 'red;x' }).html).not.toContain('red;x');
     expect(c.text).toContain(d.url);
   });

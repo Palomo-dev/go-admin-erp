@@ -3,6 +3,8 @@
  * Con la marca de la tienda: nombre visible del negocio y su color principal si lo hay.
  * Pura, sin I/O.
  */
+import { renderizarCorreoComprador } from '@/lib/correo/plantillaComprador';
+
 export interface DatosPlantillaCambio {
   negocio: string;
   numeroPedido: string;
@@ -13,10 +15,7 @@ export interface DatosPlantillaCambio {
   colorMarca?: string | null;
 }
 
-const escapar = (t: string): string =>
-  t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
-
-const colorSeguro = (c?: string | null): string => (c && /^#[0-9a-fA-F]{6}$/.test(c) ? c : '#111827');
+const colorSeguro = (c?: string | null): string | null => (c && /^#[0-9a-fA-F]{6}$/.test(c) ? c : null);
 
 export function textoWhatsappCambio(d: DatosPlantillaCambio): string {
   return [
@@ -34,17 +33,23 @@ export function urlWhatsappCambio(telefono: string | null | undefined, d: DatosP
   return `https://wa.me/${destino}?text=${encodeURIComponent(textoWhatsappCambio(d))}`;
 }
 
+/**
+ * Correo «Diferencia por pagar» con la plantilla única de los avisos al comprador (Figma
+ * 3316:304603): cabecera de la tienda, bloque de pago pendiente, botón y pie. Texto de los mismos
+ * bloques.
+ */
 export function correoCambio(d: DatosPlantillaCambio): { asunto: string; html: string; text: string } {
-  const color = colorSeguro(d.colorMarca);
-  const asunto = `Diferencia por pagar — Pedido ${d.numeroPedido} · ${d.negocio}`;
-  const html = `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;background:#fff;">
-<div style="padding:28px;text-align:center;border-bottom:3px solid ${color};">
-<h1 style="margin:0;color:${color};font-size:20px;">${escapar(d.negocio)}</h1></div>
-<div style="padding:24px;">
-<p style="color:#333;font-size:15px;">Hola <strong>${escapar(d.nombreCliente || 'cliente')}</strong>,</p>
-<p style="color:#555;font-size:14px;">Actualizamos los productos de tu pedido <strong>${escapar(d.numeroPedido)}</strong>. La diferencia a pagar es <strong>${escapar(d.montoTexto)}</strong>.</p>
-<div style="text-align:center;margin:28px 0;"><a href="${escapar(d.url)}" style="display:inline-block;background:${color};color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px;">Pagar diferencia</a></div>
-${d.vence ? `<p style="color:#888;font-size:12px;text-align:center;">El link vence ${escapar(d.vence)}.</p>` : ''}
-</div></div>`;
-  return { asunto, html, text: textoWhatsappCambio(d) };
+  const r = renderizarCorreoComprador({
+    marca: { nombre: d.negocio, color: colorSeguro(d.colorMarca) },
+    asunto: `Diferencia por pagar — Pedido ${d.numeroPedido} · ${d.negocio}`,
+    preencabezado: `La diferencia a pagar es ${d.montoTexto}.`,
+    icono: 'dinero',
+    titulo: 'Actualizamos tu pedido',
+    nombreCliente: d.nombreCliente || null,
+    mensaje: `Actualizamos los productos de tu pedido ${d.numeroPedido}. Falta pagar la diferencia.`,
+    pedido: { numero: d.numeroPedido },
+    bloques: [{ tipo: 'pago', tono: 'pendiente', titulo: 'Diferencia por pagar', detalle: d.vence ? `El link vence ${d.vence}.` : null, monto: d.montoTexto }],
+    boton: { texto: 'Pagar diferencia', url: d.url },
+  });
+  return { asunto: r.asunto, html: r.html, text: r.text };
 }

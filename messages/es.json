@@ -39616,13 +39616,12 @@
         },
         "ocultasPorEstilo": "Con «{estilo}» no se usan: {opciones}. Cambia de estilo para verlas.",
         "enPestanas": {
-          "aviso": "Va dentro de «Pestañas de la ficha»: el estilo y las partes que elijas aquí se aplican a ese bloque.",
+          "aviso": "Se muestra dentro de «Pestañas de la ficha». Aquí cambias cómo se ve el texto; las pestañas se ordenan allá.",
+          "noAplican": "«Pestañas», «Acordeón» y «Partes que se muestran» no aplican aquí: las partes las da el bloque de pestañas.",
           "irPestanas": "Ir a «Pestañas de la ficha»",
           "editarContenido": "Editar contenido",
           "editarContenidoDe": "Editar contenido en «{bloque}»",
-          "textoEnInventario": "Texto en Inventario",
-          "ayudaPartes": "Son las pestañas de «Pestañas de la ficha»: lo que marques o quites aquí cambia allí. El orden se cambia en ese bloque.",
-          "resenas": "Reseñas"
+          "textoEnInventario": "Texto en Inventario"
         }
       },
       "etiquetasFicha": {
@@ -43658,7 +43657,8 @@
         "sent": "Enviado",
         "delivered": "Entregado",
         "failed": "Fallido",
-        "no_data": "Sin datos"
+        "no_data": "Sin datos",
+        "retrying": "Reintentando"
       },
       "momento": {
         "recibido": "Recibido",
@@ -43666,7 +43666,8 @@
         "listo": "Listo",
         "en_camino": "En camino",
         "entregado": "Entregado",
-        "rechazado": "Rechazado"
+        "rechazado": "Rechazado",
+        "novedad": "No se pudo entregar"
       },
       "detalle": {
         "sin_correo": "el pedido no trae correo",
@@ -43676,16 +43677,35 @@
         "WINDOW_CLOSED": "el cliente no ha escrito en las últimas 24 h",
         "NO_CHANNEL": "no hay canal de WhatsApp conectado",
         "OPTED_OUT": "el cliente pidió no recibir mensajes",
-        "NOT_FOUND": "el número no tiene WhatsApp"
+        "NOT_FOUND": "el número no tiene WhatsApp",
+        "agotado": "5 intentos sin éxito. Ya avisamos en la campana.",
+        "rate_limit_exceeded": "el proveedor pidió esperar (demasiados envíos seguidos)",
+        "sin_plantilla": "no se pudo armar el correo",
+        "sin_pedido": "el pedido ya no existe"
       },
       "ayuda": {
         "queued": "esperando turno en la cola",
         "sent": "aceptado por el proveedor",
         "delivered": "confirmado por el proveedor",
         "failed": "el proveedor lo rechazó",
-        "no_data": "falta el dato de contacto"
+        "no_data": "falta el dato de contacto",
+        "retrying": "el proveedor pidió esperar"
       },
-      "historialPedido": "Historial del pedido"
+      "historialPedido": "Historial del pedido",
+      "reintento": "intento {n} de {total} · próximo {hora}",
+      "noSalio": "No salió"
+    },
+    "campana": {
+      "titulo": "No salió un aviso al cliente · {numero}",
+      "contenido": "«{aviso}» no llegó a {correo} después de 5 intentos. Entra al pedido y usa «Reenviar».",
+      "avisos": {
+        "confirmado": "Pedido confirmado",
+        "listo": "Pedido listo",
+        "en_camino": "En camino",
+        "entregado": "Entregado",
+        "rechazado": "Rechazado o cancelado",
+        "novedad": "No se pudo entregar"
+      }
     }
   },
   "posNumeroPedido": {

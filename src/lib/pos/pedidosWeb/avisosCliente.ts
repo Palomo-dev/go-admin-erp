@@ -14,7 +14,7 @@ export type MomentoAviso = (typeof MOMENTOS_AVISO)[number];
 export const CANALES_AVISO = ['email', 'whatsapp'] as const;
 export type CanalAviso = (typeof CANALES_AVISO)[number];
 
-export const ESTADOS_REGISTRO_AVISO = ['queued', 'sent', 'delivered', 'failed', 'no_data'] as const;
+export const ESTADOS_REGISTRO_AVISO = ['queued', 'sent', 'delivered', 'failed', 'no_data', 'retrying'] as const;
 export type EstadoRegistroAviso = (typeof ESTADOS_REGISTRO_AVISO)[number];
 
 export type MomentosAviso = Record<MomentoAviso, Record<CanalAviso, boolean>>;
@@ -31,7 +31,7 @@ export const MOMENTOS_POR_DEFECTO: MomentosAviso = {
   recibido: { email: true, whatsapp: false },
   confirmado: { email: true, whatsapp: true },
   listo: { email: true, whatsapp: true },
-  en_camino: { email: false, whatsapp: true },
+  en_camino: { email: true, whatsapp: true },
   entregado: { email: true, whatsapp: false },
   rechazado: { email: true, whatsapp: true },
 };

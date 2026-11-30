@@ -19,8 +19,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   AJUSTES_POR_DEFECTO,
-  asuntoAviso,
-  asuntoAvisoNovedad,
   textoAvisoNovedad,
   type DatosNovedad,
   type MomentoAvisoEnvio,
@@ -96,12 +94,14 @@ export interface AvisoRegistrado {
   recipient: string | null;
   detail: string | null;
   created_at: string;
+  attempts?: number | null;
+  next_retry_at?: string | null;
 }
 
 export async function listarAvisosPedido(db: SupabaseClient, organizationId: number, orderId: string): Promise<{ avisos: AvisoRegistrado[]; disponible: boolean }> {
   const { data, error } = await db
     .from('web_order_notices')
-    .select('id, moment, channel, status, recipient, detail, created_at')
+    .select('id, moment, channel, status, recipient, detail, created_at, attempts, next_retry_at')
     .eq('organization_id', organizationId)
     .eq('web_order_id', orderId)
     .order('created_at', { ascending: true })
@@ -112,7 +112,21 @@ export async function listarAvisosPedido(db: SupabaseClient, organizationId: num
 
 async function registrar(
   db: SupabaseClient,
-  fila: { organizationId: number; orderId: string; momento: MomentoAviso | MomentoAvisoEnvio; canal: CanalAviso; estado: EstadoRegistroAviso; destinatario?: string | null; detalle?: string | null; proveedorId?: string | null; actor?: string | null },
+  fila: {
+    organizationId: number;
+    orderId: string;
+    momento: MomentoAviso | MomentoAvisoEnvio;
+    canal: CanalAviso;
+    estado: EstadoRegistroAviso;
+    destinatario?: string | null;
+    detalle?: string | null;
+    proveedorId?: string | null;
+    actor?: string | null;
+    /** Llave de idempotencia del correo (una por pedido + aviso en los automáticos). */
+    idempotencia?: string | null;
+    /** Reintento programado (estado `retrying`): lo que hay que volver a mandar. */
+    reintento?: { payload: CorreoArmado & { idempotencia: string }; proximo: string } | null;
+  },
 ) {
   const { error } = await db.from('web_order_notices').insert({
     organization_id: fila.organizationId,
@@ -124,8 +138,84 @@ async function registrar(
     detail: fila.detalle ? fila.detalle.slice(0, 300) : null,
     provider_message_id: fila.proveedorId ?? null,
     created_by: fila.actor ?? null,
+    ...(fila.idempotencia ? { idempotency_key: fila.idempotencia } : {}),
+    ...(fila.reintento ? { payload: fila.reintento.payload, next_retry_at: fila.reintento.proximo, attempts: 0 } : {}),
   });
   if (error && !tablaAusente(error)) console.warn('[avisosCliente] no se registró el aviso', { orderId: fila.orderId, message: error.message });
+}
+
+/** Correo ya armado por `orderStatusEmailService`: remitente (ajustes + correo de la tienda) y mensaje. */
+export interface CorreoArmado {
+  remitente: { nombreOrg: string; nombreVisible: string | null; responderA: string | null; correoTienda?: string | null };
+  mensaje: { to: string; subject: string; html: string; text: string };
+}
+
+/** Resultado del proveedor. `transitorio`: exceso de envíos o caída: se reintenta. */
+export interface ResultadoEnvioCorreo {
+  ok: boolean;
+  id?: string | null;
+  error?: string | null;
+  transitorio?: boolean;
+}
+
+/** Datos para armar el correo: ajustes del remitente y, en «en camino» y «entregado», los del envío. */
+export interface ExtraCorreo {
+  nombreVisible: string | null;
+  responderA: string | null;
+  whatsapp?: string | null;
+  datos?: DatosAviso;
+}
+
+/** Esperas entre reintentos de un correo (decisión 10): 1, 2, 5, 15 y 60 minutos. */
+export const ESPERAS_REINTENTO_MIN = [1, 2, 5, 15, 60] as const;
+
+/**
+ * Llave de idempotencia del correo. Automática = una por pedido + aviso (la misma que usa la cola
+ * de Logística: `fn_aviso_comprador_encolar`); manual («Reenviar») = una por clic.
+ */
+export function llaveIdempotencia(orderId: string, momento: string, automatico: boolean, ahora: number = Date.now()): string {
+  return `aviso:${orderId}:${momento}:email${automatico ? '' : `:${ahora}`}`;
+}
+
+/**
+ * Arma, envía y registra un correo. Si el proveedor lo rechaza de forma transitoria, queda
+ * «Reintentando» con lo que hay que volver a mandar (`avisosColaComprador` lo retoma); si no, el
+ * resultado tal cual.
+ */
+async function enviarYRegistrarCorreo(
+  db: SupabaseClient,
+  base: { organizationId: number; orderId: string; momento: MomentoAviso | MomentoAvisoEnvio; destinatario: string; actor?: string | null },
+  armar: () => Promise<CorreoArmado | null>,
+  enviar: (armado: CorreoArmado, idempotencia: string) => Promise<ResultadoEnvioCorreo>,
+  idempotencia: string,
+): Promise<EstadoRegistroAviso> {
+  const armado = await armar().catch((err: unknown) => {
+    console.warn('[avisosCliente] no se pudo armar el correo', { orderId: base.orderId, err: err instanceof Error ? err.message : err });
+    return null;
+  });
+  if (!armado) {
+    await registrar(db, { ...base, canal: 'email', estado: 'failed', destinatario: base.destinatario, detalle: 'sin_plantilla' });
+    return 'failed';
+  }
+  const r = await enviar(armado, idempotencia);
+  if (r.ok) {
+    await registrar(db, { ...base, canal: 'email', estado: 'sent', destinatario: base.destinatario, proveedorId: r.id ?? null, idempotencia });
+    return 'sent';
+  }
+  if (r.transitorio) {
+    await registrar(db, {
+      ...base,
+      canal: 'email',
+      estado: 'retrying',
+      destinatario: base.destinatario,
+      detalle: r.error ?? 'proveedor',
+      idempotencia,
+      reintento: { payload: { ...armado, idempotencia }, proximo: new Date(Date.now() + ESPERAS_REINTENTO_MIN[0] * 60_000).toISOString() },
+    });
+    return 'retrying';
+  }
+  await registrar(db, { ...base, canal: 'email', estado: 'failed', destinatario: base.destinatario, detalle: r.error ?? 'proveedor' });
+  return 'failed';
 }
 
 export interface PedidoParaAviso {
@@ -194,7 +284,7 @@ export async function datosDeAviso(
 export type ResultadoCanal = EstadoRegistroAviso | 'apagado' | 'ya_enviado' | null;
 
 /** Estados del registro que cuentan como «ese aviso ya salió». Un `failed` o `no_data` no bloquea. */
-const ESTADOS_YA_AVISADO: readonly EstadoRegistroAviso[] = ['queued', 'sent', 'delivered'];
+const ESTADOS_YA_AVISADO: readonly EstadoRegistroAviso[] = ['queued', 'sent', 'delivered', 'retrying'];
 
 /**
  * Canales por los que este momento ya se avisó en el pedido. Lo usa el aviso automático
@@ -237,7 +327,10 @@ export async function avisarClientePedido(
      * ese canal (`canalesYaAvisados`).
      */
     unaVez?: boolean;
-    enviarCorreo: (extra: { asunto: string; texto: string; nombreVisible: string | null; responderA: string | null; datos?: DatosAviso }) => Promise<{ ok: boolean; id?: string | null; error?: string | null }>;
+    /** Arma el correo del estado actual con la plantilla única (`orderStatusEmailService`). */
+    armarCorreo: (extra: ExtraCorreo) => Promise<CorreoArmado | null>;
+    /** Lo manda al proveedor con la llave de idempotencia. */
+    enviarCorreo: (armado: CorreoArmado, idempotencia: string) => Promise<ResultadoEnvioCorreo>;
     /** Legado (sin tablas): qué estados avisaban antes. */
     estadoConAvisoLegado: (estado: string) => boolean;
     /**
@@ -253,7 +346,9 @@ export async function avisarClientePedido(
   // Sin la migración: exactamente lo de antes (solo correo, sin registro).
   if (!disponible) {
     if (!contexto.estadoConAvisoLegado(pedido.status) || !pedido.customer_email) return { email: null, whatsapp: null, momento };
-    const r = await contexto.enviarCorreo({ asunto: '', texto: '', nombreVisible: null, responderA: null });
+    const armado = await contexto.armarCorreo({ nombreVisible: null, responderA: null }).catch(() => null);
+    if (!armado) return { email: 'failed', whatsapp: null, momento };
+    const r = await contexto.enviarCorreo(armado, llaveIdempotencia(pedido.id, pedido.status, !!contexto.unaVez));
     return { email: r.ok ? 'sent' : 'failed', whatsapp: null, momento };
   }
   // `recibido` lo manda el sitio al crear el pedido; aquí solo si se reenvía.
@@ -286,12 +381,13 @@ export async function avisarClientePedido(
       resultado.email = 'no_data';
       await registrar(db, { organizationId, orderId: pedido.id, momento, canal: 'email', estado: 'no_data', detalle: 'sin_correo', actor: contexto.actor });
     } else {
-      const r = await contexto.enviarCorreo({ asunto: asuntoAviso(momento, pedido.order_number), texto, nombreVisible: ajustes.nombreVisible, responderA: ajustes.responderA, datos });
-      resultado.email = r.ok ? 'sent' : 'failed';
-      await registrar(db, {
-        organizationId, orderId: pedido.id, momento, canal: 'email', estado: resultado.email,
-        destinatario: pedido.customer_email, detalle: r.ok ? null : r.error ?? 'proveedor', proveedorId: r.id ?? null, actor: contexto.actor,
-      });
+      resultado.email = await enviarYRegistrarCorreo(
+        db,
+        { organizationId, orderId: pedido.id, momento, destinatario: pedido.customer_email, actor: contexto.actor },
+        () => contexto.armarCorreo({ nombreVisible: ajustes.nombreVisible, responderA: ajustes.responderA, whatsapp: ajustes.whatsapp, datos }),
+        contexto.enviarCorreo,
+        llaveIdempotencia(pedido.id, momento, !!contexto.unaVez),
+      );
     }
   }
 
@@ -333,7 +429,10 @@ export async function avisarNovedadPedido(
     negocio: string;
     novedad: Omit<DatosNovedad, 'cliente' | 'numero' | 'negocio'>;
     actor?: string | null;
-    enviarCorreo: (extra: { asunto: string; texto: string; nombreVisible: string | null; responderA: string | null }) => Promise<{ ok: boolean; id?: string | null; error?: string | null }>;
+    armarCorreo: (extra: ExtraCorreo) => Promise<CorreoArmado | null>;
+    enviarCorreo: (armado: CorreoArmado, idempotencia: string) => Promise<ResultadoEnvioCorreo>;
+    /** El correo lo encoló la base y lo manda la cola de avisos (`avisosColaComprador`): aquí no. */
+    correoPorCola?: boolean;
   },
 ): Promise<{ email: ResultadoCanal; whatsapp: ResultadoCanal }> {
   const momento = 'novedad' as const;
@@ -349,13 +448,16 @@ export async function avisarNovedadPedido(
   if (!pedido.customer_email) {
     resultado.email = 'no_data';
     await registrar(db, { organizationId, orderId: pedido.id, momento, canal: 'email', estado: 'no_data', detalle: 'sin_correo', actor: contexto.actor });
+  } else if (contexto.correoPorCola) {
+    resultado.email = 'queued';
   } else {
-    const r = await contexto.enviarCorreo({ asunto: asuntoAvisoNovedad(pedido.order_number), texto, nombreVisible: ajustes.nombreVisible, responderA: ajustes.responderA });
-    resultado.email = r.ok ? 'sent' : 'failed';
-    await registrar(db, {
-      organizationId, orderId: pedido.id, momento, canal: 'email', estado: resultado.email,
-      destinatario: pedido.customer_email, detalle: r.ok ? null : r.error ?? 'proveedor', proveedorId: r.id ?? null, actor: contexto.actor,
-    });
+    resultado.email = await enviarYRegistrarCorreo(
+      db,
+      { organizationId, orderId: pedido.id, momento, destinatario: pedido.customer_email, actor: contexto.actor },
+      () => contexto.armarCorreo({ nombreVisible: ajustes.nombreVisible, responderA: ajustes.responderA, whatsapp: ajustes.whatsapp }),
+      contexto.enviarCorreo,
+      llaveIdempotencia(pedido.id, momento, false),
+    );
   }
 
   if (!pedido.customer_phone || !pedido.customer_id) {

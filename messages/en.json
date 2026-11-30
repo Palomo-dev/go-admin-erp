@@ -39618,13 +39618,12 @@
         },
         "ocultasPorEstilo": "Not used with «{estilo}»: {opciones}. Change the style to see them.",
         "enPestanas": {
-          "aviso": "Shown inside “Product page tabs”: the style and parts you choose here apply to that block.",
+          "aviso": "Shown inside “Product page tabs”. Here you change how the text looks; the tabs are ordered there.",
+          "noAplican": "“Tabs”, “Accordion” and “Parts shown” don’t apply here: the tabs block provides the parts.",
           "irPestanas": "Go to “Product page tabs”",
           "editarContenido": "Edit content",
           "editarContenidoDe": "Edit content in “{bloque}”",
-          "textoEnInventario": "Text in Inventory",
-          "ayudaPartes": "These are the tabs of “Product page tabs”: what you check or uncheck here changes there. Change the order in that block.",
-          "resenas": "Reviews"
+          "textoEnInventario": "Text in Inventory"
         }
       },
       "etiquetasFicha": {
@@ -43660,7 +43659,8 @@
         "sent": "Sent",
         "delivered": "Delivered",
         "failed": "Failed",
-        "no_data": "No data"
+        "no_data": "No data",
+        "retrying": "Retrying"
       },
       "momento": {
         "recibido": "Received",
@@ -43668,7 +43668,8 @@
         "listo": "Ready",
         "en_camino": "On its way",
         "entregado": "Delivered",
-        "rechazado": "Rejected"
+        "rechazado": "Rejected",
+        "novedad": "Delivery failed"
       },
       "detalle": {
         "sin_correo": "the order has no email",
@@ -43678,16 +43679,35 @@
         "WINDOW_CLOSED": "the customer hasn't written in the last 24 h",
         "NO_CHANNEL": "no WhatsApp channel connected",
         "OPTED_OUT": "the customer opted out of messages",
-        "NOT_FOUND": "the number has no WhatsApp"
+        "NOT_FOUND": "the number has no WhatsApp",
+        "agotado": "5 attempts failed. We posted an alert in the bell.",
+        "rate_limit_exceeded": "the provider asked us to wait (too many emails in a row)",
+        "sin_plantilla": "the email could not be built",
+        "sin_pedido": "the order no longer exists"
       },
       "ayuda": {
         "queued": "waiting in the queue",
         "sent": "accepted by the provider",
         "delivered": "confirmed by the provider",
         "failed": "rejected by the provider",
-        "no_data": "contact data missing"
+        "no_data": "contact data missing",
+        "retrying": "the provider asked us to wait"
       },
-      "historialPedido": "Order history"
+      "historialPedido": "Order history",
+      "reintento": "attempt {n} of {total} · next at {hora}",
+      "noSalio": "Not sent"
+    },
+    "campana": {
+      "titulo": "A customer notice was not sent · {numero}",
+      "contenido": "“{aviso}” did not reach {correo} after 5 attempts. Open the order and use “Resend”.",
+      "avisos": {
+        "confirmado": "Order confirmed",
+        "listo": "Order ready",
+        "en_camino": "On the way",
+        "entregado": "Delivered",
+        "rechazado": "Rejected or cancelled",
+        "novedad": "Delivery failed"
+      }
     }
   },
   "posNumeroPedido": {

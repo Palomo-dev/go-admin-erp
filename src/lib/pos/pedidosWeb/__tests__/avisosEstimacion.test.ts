@@ -107,32 +107,40 @@ describe('correo de estado (HTML y texto)', () => {
       ...extra,
     });
 
-  it.each(CASOS)('$nombre: filas «Listo aprox.» y «Entrega aprox.» con el día', ({ instante, corto }) => {
-    const c = correo('confirmed', instante, instante);
-    expect(c.html).toContain('Listo aprox.');
+  // Plantilla única (Figma C2/C4, 2026-11-25): a domicilio la tarjeta del pedido promete la entrega;
+  // para recoger, cuándo estará listo. Nunca las dos a la vez.
+  it.each(CASOS)('$nombre: a domicilio, fila «Entrega aprox.» con el día', ({ instante, corto }) => {
+    const c = correo('confirmed', instante, instante, { conEnvio: true });
     expect(c.html).toContain('Entrega aprox.');
+    expect(c.html).not.toContain('Listo aprox.');
     expect(c.html).toContain(corto);
     expect(c.html).not.toContain('Hora estimada');
-    expect(c.text).toContain(`Listo aprox.: ${corto}`);
     expect(c.text).toContain(`Entrega aprox.: ${corto}`);
   });
 
+  it.each(CASOS)('$nombre: para recoger, fila «Listo aprox.» con el día', ({ instante, corto }) => {
+    const c = correo('confirmed', instante, instante, { conEnvio: false });
+    expect(c.html).toContain('Listo aprox.');
+    expect(c.html).not.toContain('Entrega aprox.');
+    expect(c.text).toContain(`Listo aprox.: ${corto}`);
+  });
+
   it('sin estimated_delivery_at no hay fila de entrega', () => {
-    const c = correo('confirmed', CASOS[3].instante, null);
-    expect(c.html).toContain('mié 11 nov, 14:26');
+    const c = correo('confirmed', CASOS[3].instante, null, { conEnvio: true });
     expect(c.html).not.toContain('Entrega aprox.');
   });
 
-  it('en camino: solo la entrega', () => {
+  it('en camino: solo la llegada', () => {
     const c = correo('in_delivery', null, CASOS[4].instante);
     expect(c.html).not.toContain('Listo aprox.');
+    expect(c.html).toContain('Llega aprox.');
     expect(c.html).toContain('jue 26 nov, 14:26');
   });
 
-  it('una tienda con envío «alista para el envío»; un restaurante sigue preparando', () => {
-    expect(correo('confirmed', null, null, { rubro: 'tienda', conEnvio: true }).html).toContain('pronto lo alistaremos para el envío');
-    expect(correo('confirmed', null, null, { rubro: 'tienda', conEnvio: false }).html).toContain('pronto lo alistaremos para que lo recojas');
-    expect(correo('confirmed', null, null, { rubro: 'restaurante', conEnvio: true }).html).toContain('pronto comenzaremos a prepararlo');
-    expect(correo('confirmed', null, null).html).toContain('pronto comenzaremos a prepararlo');
+  it('«preparando» solo en comida; una tienda «alista» (decisión 6)', () => {
+    expect(correo('confirmed', null, null, { rubro: 'tienda', conEnvio: true }).html).toContain('Ya estamos alistando tu pedido.');
+    expect(correo('confirmed', null, null, { rubro: 'tienda', conEnvio: false }).html).toContain('Ya estamos alistando tu pedido.');
+    expect(correo('confirmed', null, null, { rubro: 'restaurante', conEnvio: true }).html).toContain('Ya lo estamos preparando.');
+    expect(correo('confirmed', null, null).html).not.toContain('preparando');
   });
 });

@@ -60,7 +60,7 @@ export async function armarVistaPrevia(
   return {
     pedido: p.order_number,
     // Lo que verá el comprador sin dominio propio: la dirección de respaldo para compradores.
-    de: `${negocio} · ${ajustes.responderA || correoRespaldoTiendas()}`,
+    de: `${negocio} · ${correoRespaldoTiendas(null, negocio)}`,
     para: [p.customer_name, p.customer_email].filter(Boolean).join(' · '),
     asunto: asuntoAviso(momento, p.order_number),
     texto: textoAviso(momento, datos),

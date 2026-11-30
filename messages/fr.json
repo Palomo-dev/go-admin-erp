@@ -39618,13 +39618,12 @@
         },
         "ocultasPorEstilo": "Non utilisées avec « {estilo} » : {opciones}. Changez de style pour les voir.",
         "enPestanas": {
-          "aviso": "Affiché dans « Onglets de la fiche » : le style et les parties choisis ici s’appliquent à ce bloc.",
+          "aviso": "Affiché dans « Onglets de la fiche ». Ici vous changez l’aspect du texte ; les onglets se classent là-bas.",
+          "noAplican": "« Onglets », « Accordéon » et « Parties affichées » ne s’appliquent pas ici : le bloc d’onglets fournit les parties.",
           "irPestanas": "Aller à « Onglets de la fiche »",
           "editarContenido": "Modifier le contenu",
           "editarContenidoDe": "Modifier le contenu dans « {bloque} »",
-          "textoEnInventario": "Texte dans Inventaire",
-          "ayudaPartes": "Ce sont les onglets de « Onglets de la fiche » : ce que vous cochez ou décochez ici change là-bas. L’ordre se modifie dans ce bloc.",
-          "resenas": "Avis"
+          "textoEnInventario": "Texte dans Inventaire"
         }
       },
       "etiquetasFicha": {
@@ -43660,7 +43659,8 @@
         "sent": "Envoyé",
         "delivered": "Remis",
         "failed": "Échec",
-        "no_data": "Sans données"
+        "no_data": "Sans données",
+        "retrying": "Nouvel essai"
       },
       "momento": {
         "recibido": "Reçue",
@@ -43668,7 +43668,8 @@
         "listo": "Prête",
         "en_camino": "En route",
         "entregado": "Livrée",
-        "rechazado": "Refusée"
+        "rechazado": "Refusée",
+        "novedad": "Livraison impossible"
       },
       "detalle": {
         "sin_correo": "la commande n'a pas d'e-mail",
@@ -43678,16 +43679,35 @@
         "WINDOW_CLOSED": "le client n'a pas écrit dans les dernières 24 h",
         "NO_CHANNEL": "aucun canal WhatsApp connecté",
         "OPTED_OUT": "le client a refusé les messages",
-        "NOT_FOUND": "le numéro n'a pas WhatsApp"
+        "NOT_FOUND": "le numéro n'a pas WhatsApp",
+        "agotado": "5 essais sans succès. Une alerte a été ajoutée à la cloche.",
+        "rate_limit_exceeded": "le fournisseur a demandé d’attendre (trop d’envois d’affilée)",
+        "sin_plantilla": "impossible de préparer l’e-mail",
+        "sin_pedido": "la commande n’existe plus"
       },
       "ayuda": {
         "queued": "en attente dans la file",
         "sent": "accepté par le fournisseur",
         "delivered": "confirmé par le fournisseur",
         "failed": "refusé par le fournisseur",
-        "no_data": "coordonnées manquantes"
+        "no_data": "coordonnées manquantes",
+        "retrying": "le fournisseur a demandé d’attendre"
       },
-      "historialPedido": "Historique de la commande"
+      "historialPedido": "Historique de la commande",
+      "reintento": "essai {n} sur {total} · prochain à {hora}",
+      "noSalio": "Non envoyé"
+    },
+    "campana": {
+      "titulo": "Un avis au client n’a pas été envoyé · {numero}",
+      "contenido": "« {aviso} » n’a pas atteint {correo} après 5 essais. Ouvrez la commande et utilisez « Renvoyer ».",
+      "avisos": {
+        "confirmado": "Commande confirmée",
+        "listo": "Commande prête",
+        "en_camino": "En route",
+        "entregado": "Livrée",
+        "rechazado": "Refusée ou annulée",
+        "novedad": "Livraison impossible"
+      }
     }
   },
   "posNumeroPedido": {

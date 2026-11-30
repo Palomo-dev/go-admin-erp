@@ -66,6 +66,10 @@ export interface AvisoDePedido {
   recipient: string | null;
   detail: string | null;
   created_at: string;
+  /** Reintentos hechos de un correo que el proveedor rechazó por exceso de envíos (0–5). */
+  attempts?: number | null;
+  /** Cuándo sale el próximo reintento (estado `retrying`). */
+  next_retry_at?: string | null;
 }
 
 export const leerAvisosPedido = (orderId: string) =>

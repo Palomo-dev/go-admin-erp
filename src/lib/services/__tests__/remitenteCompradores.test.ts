@@ -29,6 +29,16 @@ describe('remitenteCompradores', () => {
     expect(remitenteComprador('Casa de Prueba')).toBe('Casa de Prueba <pedidos@correo-neutro.example>');
   });
 
+  it('con EMAIL_DOMINIO_TIENDAS (opción A): cada tienda con su buzón del dominio neutro, sin goadmin.io', () => {
+    process.env.EMAIL_DOMINIO_TIENDAS = 'avisos-neutro.example';
+    process.env.CORREO_RESPALDO_TIENDAS = 'pedidos@otro-neutro.example';
+    process.env.EMAIL_FROM_ADDRESS = 'notificaciones@goadmin.io';
+    const { remitenteComprador } = cargar();
+    expect(remitenteComprador('Tienda Ejemplo')).toBe('Tienda Ejemplo <tienda-ejemplo@avisos-neutro.example>');
+    expect(remitenteComprador('Café Ñandú')).toBe('Café Ñandú <cafe-nandu@avisos-neutro.example>');
+    expect(remitenteComprador('Tienda Ejemplo')).not.toMatch(/goadmin/i);
+  });
+
   it('sin la variable: la dirección de siempre, con el nombre del negocio y un aviso una sola vez', () => {
     delete process.env.CORREO_RESPALDO_TIENDAS;
     process.env.EMAIL_FROM_ADDRESS = 'notificaciones@goadmin.io';

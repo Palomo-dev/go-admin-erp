@@ -171,7 +171,7 @@ export async function PATCH(
     // Aviso al cliente del nuevo estado (best-effort: nunca falla la
     // actualización). La organización sale del propio pedido, no del body.
     if (body.status && data?.organization_id) {
-      await enviarCorreoEstadoPedido(supabase, Number(data.organization_id), orderId);
+      await enviarCorreoEstadoPedido(supabase, Number(data.organization_id), orderId, { unaVez: true });
     } else {
       // Sin cambio de estado: no hay aviso que mandar.
     }

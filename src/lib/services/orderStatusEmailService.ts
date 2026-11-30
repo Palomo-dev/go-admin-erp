@@ -1,64 +1,75 @@
 /**
  * Correo al cliente cuando cambia el estado de su pedido web (paquete E).
  *
- * SOLO servidor. Port de `goadmin-websites/lib/email/send-order-status-email.ts`
- * (el ERP no puede importar del repo del sitio): mismos estados, mismos textos
- * y el enlace de seguimiento con el MISMO token que emite el sitio
+ * SOLO servidor. El enlace de seguimiento usa el MISMO token que emite el sitio
  * (`goadmin-websites/lib/orders/tokenSeguimiento.ts`: HMAC-SHA256 de
  * `<organization_id>:<order_id>`, base64url, 32 caracteres; secreto
  * `ORDER_TRACKING_SECRET` o, si falta, derivado de la service role). Si los dos
  * repos no calculan el mismo token, el enlace abre el seguimiento sin datos
  * personales: no rompe nada, pero hay que mantenerlos iguales.
  *
- * Marca (2026-11-09): el correo lleva el logo público de la organización y el color principal
- * del sitio web (o, si falta, el de la organización) en la cabecera y el botón. Cancelado y
- * rechazado conservan el rojo.
+ * Plantilla (2026-11-25, Figma «Correos al comprador — arreglo» 3316:304595): todos los avisos
+ * salen de la plantilla única `@/lib/correo/plantillaComprador` (la misma que usa la tienda) con
+ * el modelo de cada estado (`@/lib/pos/pedidosWeb/correosComprador`). La versión de texto sale de
+ * los mismos bloques que el HTML.
  *
- * Remitente (2026-11-18): sale del dominio verificado de la organización (`resolveSender` de
- * `email_domains`, igual que el correo de cambios del pedido): «<nombre visible o nombre de la org>
- * <pedidos@dominio>» con su API key y el Reply-To de los ajustes de avisos o, si no hay, el del
- * dominio. Sin dominio verificado, o si `resolveSender` falla por cualquier motivo (NO_SENDER
- * incluido), el remitente de siempre (EMAIL_FROM_ADDRESS con la key maestra): el aviso no deja
- * de salir por el remitente.
+ * Remitente: el dominio verificado de la organización (`resolveSender` de `email_domains`) con su
+ * API key; sin dominio, o si `resolveSender` falla, el respaldo para compradores
+ * (`remitenteComprador`: nombre de la tienda + dominio neutro de la plataforma cuando exista). El
+ * «Responder a» es SIEMPRE el correo de la tienda: el de los ajustes de avisos, el del dominio o el
+ * de la sede/organización.
  *
- * Nunca lanza: un correo que no sale no puede tumbar un cambio de estado. La
- * organización la pone quien llama desde la sesión (`withOrg`) o desde el
- * propio pedido (server-to-server con secreto); el pedido se lee SIEMPRE
- * filtrando por esa organización.
+ * Reintentos (decisión 10): si el proveedor rechaza por exceso de envíos o falla de forma
+ * transitoria, el aviso queda «Reintentando» y `avisosColaComprador` lo vuelve a mandar a los 1, 2, 5,
+ * 15 y 60 minutos con la misma llave de idempotencia (nunca sale dos veces).
+ *
+ * Nunca lanza: un correo que no sale no puede tumbar un cambio de estado. La organización la pone
+ * quien llama desde la sesión (`withOrg`) o desde el propio pedido (server-to-server con secreto);
+ * el pedido se lee SIEMPRE filtrando por esa organización.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createHash, createHmac } from 'crypto';
 import { getMasterResend, getMasterResendKey, getResendClient } from '@/lib/services/crm/email/resendClient';
 import { resolveSender } from '@/lib/services/crm/email/domainsService';
 import { getOrganizationTimezone } from '@/lib/services/organizationTimezoneService';
-import { formatEstimateInTz } from '@/lib/utils/dateDisplay';
-import { avisarClientePedido, avisarNovedadPedido, nombreTipoOrg, type PedidoParaAviso } from '@/lib/services/avisosClienteService';
-import { motivoNovedadCliente, rubroDeTipoOrg, textoEstimacionCorto, type CanalAviso, type DatosAviso } from '@/lib/pos/pedidosWeb/avisosCliente';
+import { estimacionEnZona, formatPlainDate, type EstimacionEnZona } from '@/lib/utils/dateDisplay';
+import { avisarClientePedido, avisarNovedadPedido, nombreTipoOrg, type CorreoArmado, type ExtraCorreo, type PedidoParaAviso } from '@/lib/services/avisosClienteService';
+import { motivoNovedadCliente, type CanalAviso, type DatosAviso } from '@/lib/pos/pedidosWeb/avisosCliente';
 import { datosEnvioParaAviso, envioDelPedidoWeb } from '@/lib/services/logistica/avisosEnvioService';
-import { formatPlainDate } from '@/lib/utils/dateDisplay';
 import { hostPublicoOrg } from '@/lib/website/urlPublicaOrg.server';
 import { remitenteComprador } from '@/lib/services/remitenteCompradores';
+import { resolverContextoMoneda } from '@/lib/services/monedaOrganizacion';
+import { crearFormateadorMoneda } from '@/lib/utils/moneda';
+import { cobrarAlEntregar, esPedidoContraentrega } from '@/lib/pos/pedidosWeb/contraentregaPedido';
+import { metodoDePago } from '@/lib/pos/pedidosWeb/metodoDePago';
+import {
+  colorCorreo,
+  enlaceComoLlegar,
+  filasTotales,
+  giroDeTipoOrganizacion,
+  renderizarCorreoComprador,
+  urlCorreo,
+  type GiroTienda,
+  type LineaProductoCorreo,
+  type MarcaComprador,
+} from '@/lib/correo/plantillaComprador';
+import {
+  correoEstadoPedido,
+  direccionEnLinea,
+  horaAmPm,
+  horarioEnLinea,
+  hoyHastaEn,
+  nombreZonaHoraria,
+  type DatosCorreoPedido,
+  type EstadoCorreoPedido,
+} from '@/lib/pos/pedidosWeb/correosComprador';
 
 /** Estados que avisan al cliente. `pending` no: ese correo lo manda el sitio al crear el pedido. */
 export const ESTADOS_CON_AVISO = ['confirmed', 'preparing', 'ready', 'in_delivery', 'delivered', 'cancelled', 'rejected'] as const;
 export type EstadoConAviso = (typeof ESTADOS_CON_AVISO)[number];
 
-const ESTADOS: Record<EstadoConAviso, { titulo: string; mensaje: string; color: string }> = {
-  confirmed: { titulo: 'Pedido confirmado', mensaje: 'Tu pedido ha sido confirmado y pronto comenzaremos a prepararlo.', color: '#3B82F6' },
-  preparing: { titulo: 'Estamos preparando tu pedido', mensaje: 'Nuestro equipo ya está trabajando en tu pedido.', color: '#8B5CF6' },
-  ready: { titulo: '¡Tu pedido está listo!', mensaje: 'Tu pedido está listo para recoger o saldrá pronto.', color: '#10B981' },
-  in_delivery: { titulo: 'Tu pedido va en camino', mensaje: 'Un repartidor está llevando tu pedido a la dirección indicada.', color: '#3B82F6' },
-  delivered: { titulo: '¡Pedido entregado!', mensaje: 'Tu pedido ha sido entregado. ¡Esperamos que lo disfrutes!', color: '#059669' },
-  cancelled: { titulo: 'Pedido cancelado', mensaje: 'Lamentamos informarte que tu pedido ha sido cancelado.', color: '#EF4444' },
-  rejected: { titulo: 'No pudimos aceptar tu pedido', mensaje: 'El negocio no pudo aceptar tu pedido. Si ya pagaste, te devolveremos el dinero.', color: '#EF4444' },
-};
-
 export function esEstadoConAviso(estado: string | null | undefined): estado is EstadoConAviso {
   return !!estado && (ESTADOS_CON_AVISO as readonly string[]).includes(estado);
-}
-
-function escapar(texto: string): string {
-  return texto.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
 }
 
 function secretoSeguimiento(): Buffer | null {
@@ -98,51 +109,38 @@ export interface MarcaCorreo {
   color?: string | null;
 }
 
-/** Estados que conservan su rojo aunque el negocio tenga color propio. */
-const ESTADOS_EN_ROJO: ReadonlySet<EstadoConAviso> = new Set(['cancelled', 'rejected']);
-
 /** `#RGB` o `#RRGGBB` → `#RRGGBB` en mayúsculas. Cualquier otra cosa → null (nunca llega al CSS). */
 export function normalizarColor(valor: string | null | undefined): string | null {
-  const v = (valor ?? '').trim();
-  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(v);
-  if (!m) return null;
-  const hex = m[1].length === 3 ? m[1].split('').map((d) => d + d).join('') : m[1];
-  return `#${hex.toUpperCase()}`;
+  return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test((valor ?? '').trim()) ? colorCorreo(valor) : null;
 }
 
 /** Solo una URL absoluta `https:`: una ruta interna de storage o un `data:` no se muestran. */
 export function logoPublico(valor: string | null | undefined): string | null {
-  const v = (valor ?? '').trim();
+  const v = urlCorreo(valor);
   if (!v) return null;
   try {
-    const u = new URL(v);
-    return u.protocol === 'https:' ? u.href : null;
+    return new URL(v).href;
   } catch {
     return null;
   }
 }
 
-function luminancia(hex: string): number {
-  const canal = (i: number) => {
-    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * canal(1) + 0.7152 * canal(3) + 0.0722 * canal(5);
+function logoYColor(logo: string | null | undefined, color: string | null | undefined): { logoUrl: string | null; color: string | null } {
+  return { logoUrl: logoPublico(logo), color: normalizarColor(color) };
 }
 
-/** Contraste WCAG contra el blanco. */
-function contrasteConBlanco(hex: string): number {
-  return 1.05 / (luminancia(hex) + 0.05);
-}
-
-/** Arma el correo (puro: se testea sin red). */
+/**
+ * Arma el correo de un estado (puro: se testea sin red). Acepta los datos de siempre (número,
+ * cliente, negocio, estimaciones, envío) y, en `completo`, los del pedido real (productos, totales,
+ * pago, sede, dirección): lo que falte simplemente no se muestra.
+ */
 export function armarCorreoEstado(datos: {
-  estado: EstadoConAviso;
+  estado: EstadoConAviso | 'pending';
   numeroPedido: string;
   nombreCliente: string;
   nombreNegocio: string;
   urlSeguimiento: string | null;
-  /** Ya formateadas en la zona de la org con su día ("hoy, 14:26", "mié 11 nov, 14:26"). */
+  /** Ya formateadas en la zona de la org con su día ("hoy, 6:15 p. m."). */
   listoAprox?: string | null;
   entregaAprox?: string | null;
   motivo?: string | null;
@@ -150,67 +148,34 @@ export function armarCorreoEstado(datos: {
   /** Una tienda no «prepara»: alista para el envío o para recoger. */
   rubro?: DatosAviso['rubro'];
   conEnvio?: boolean;
-  /**
-   * Logística Fase 1 (Figma 2805:5220): domiciliario (primer nombre), código de entrega (solo en
-   * contraentrega, «en camino») y «Pagas al recibir».
-   */
-  envio?: { domiciliario?: string | null; codigo?: string | null; pagaAlRecibir?: string | null } | null;
+  envio?: DatosCorreoPedido['envio'];
+  completo?: Partial<DatosCorreoPedido> | null;
 }): CorreoEstadoPedido {
-  const estadoBase = { ...ESTADOS[datos.estado] };
-  if (datos.estado === 'confirmed' && datos.rubro === 'tienda') {
-    estadoBase.mensaje = datos.conEnvio
-      ? 'Tu pedido ha sido confirmado y pronto lo alistaremos para el envío.'
-      : 'Tu pedido ha sido confirmado y pronto lo alistaremos para que lo recojas.';
-  }
-  const colorMarca = ESTADOS_EN_ROJO.has(datos.estado) ? null : normalizarColor(datos.marca?.color);
-  const c = { ...estadoBase, color: colorMarca ?? estadoBase.color };
-  // Un color de marca muy claro (amarillo, crema) no se lee como texto sobre blanco ni con letra blanca encima.
-  const legible = contrasteConBlanco(c.color) >= 3;
-  const colorTitulo = legible ? c.color : '#333333';
-  const textoBoton = legible ? '#FFFFFF' : '#111111';
-  const logo = logoPublico(datos.marca?.logoUrl);
-  const negocio = datos.nombreNegocio.trim();
-  const filas = [
-    ['Pedido', escapar(datos.numeroPedido)],
-    ['Estado', escapar(c.titulo)],
-    ...(datos.listoAprox ? [['Listo aprox.', escapar(datos.listoAprox)]] : []),
-    ...(datos.entregaAprox ? [['Entrega aprox.', escapar(datos.entregaAprox)]] : []),
-    ...(datos.motivo ? [['Motivo', escapar(datos.motivo)]] : []),
-    ...(datos.envio?.domiciliario ? [['Te lo lleva', escapar(datos.envio.domiciliario)]] : []),
-    ...(datos.envio?.codigo ? [['Código de entrega', escapar(datos.envio.codigo)]] : []),
-  ]
-    .map(([k, v]) => `<tr><td style="padding:6px 0;color:#666;font-size:13px;">${k}</td><td style="padding:6px 0;text-align:right;font-weight:600;color:#333;">${v}</td></tr>`)
-    .join('');
-  const boton = datos.urlSeguimiento
-    ? `<div style="text-align:center;margin-top:24px;"><a href="${escapar(datos.urlSeguimiento)}" style="display:inline-block;background:${c.color};color:${textoBoton};padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px;">Ver estado de mi pedido</a></div>`
-    : '';
-  const html = `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;background:#fff;">
-<div style="background:${c.color}1A;border-top:4px solid ${c.color};padding:32px;text-align:center;border-radius:8px 8px 0 0;">
-${logo ? `<img src="${escapar(logo)}" alt="${escapar(negocio || 'Logo')}" style="display:block;margin:0 auto 16px;max-height:56px;max-width:200px;height:auto;border:0;">` : ''}
-<h1 style="margin:0;color:${colorTitulo};font-size:22px;">${escapar(c.titulo)}</h1>
-${negocio ? `<p style="margin:8px 0 0;color:#666;font-size:13px;">${escapar(negocio)}</p>` : ''}
-</div>
-<div style="padding:24px;">
-<p style="color:#333;font-size:15px;">Hola <strong>${escapar(datos.nombreCliente || 'cliente')}</strong>,</p>
-<p style="color:#666;font-size:14px;">${escapar(c.mensaje)}</p>
-<div style="background:#f8f9fa;border-radius:8px;padding:16px;margin:20px 0;"><table style="width:100%;border-collapse:collapse;">${filas}</table></div>
-${datos.envio?.pagaAlRecibir ? `<div style="background:#FEFCE8;border:1px solid #FDE68A;border-radius:8px;padding:12px 16px;margin:0 0 20px;"><p style="margin:0;color:#333;font-size:14px;font-weight:600;">Pagas al recibir: ${escapar(datos.envio.pagaAlRecibir)}</p><p style="margin:4px 0 0;color:#666;font-size:12px;">Efectivo, datáfono o transferencia.${datos.envio.codigo ? ' Dale el código de entrega a quien te entregue.' : ''}</p></div>` : ''}
-${boton}
-</div></div>`;
-  const text = [
-    `Hola ${datos.nombreCliente || 'cliente'},`,
-    c.mensaje,
-    `Pedido ${datos.numeroPedido}: ${c.titulo}`,
-    datos.listoAprox ? `Listo aprox.: ${datos.listoAprox}` : '',
-    datos.entregaAprox ? `Entrega aprox.: ${datos.entregaAprox}` : '',
-    datos.motivo ? `Motivo: ${datos.motivo}` : '',
-    datos.envio?.domiciliario ? `Te lo lleva: ${datos.envio.domiciliario}` : '',
-    datos.envio?.codigo ? `Código de entrega: ${datos.envio.codigo}` : '',
-    datos.envio?.pagaAlRecibir ? `Pagas al recibir: ${datos.envio.pagaAlRecibir}` : '',
-    datos.urlSeguimiento ? `Seguimiento: ${datos.urlSeguimiento}` : '',
-  ].filter(Boolean).join('\n');
-  const asunto = `${c.titulo} — Pedido ${datos.numeroPedido}${negocio ? ` · ${negocio}` : ''}`;
-  return { asunto, html, text };
+  const c = datos.completo ?? {};
+  const marca: MarcaComprador = {
+    nombre: datos.nombreNegocio.trim(),
+    ...logoYColor(datos.marca?.logoUrl, datos.marca?.color),
+    ...(c.marca ?? {}),
+  };
+  const giro: GiroTienda = c.giro ?? (datos.rubro === 'restaurante' ? 'comida' : 'tienda');
+  const envio = { ...(datos.envio ?? {}), ...(c.envio ?? {}) };
+  const pagaAlRecibir = envio.pagaAlRecibir ?? null;
+  const modelo = correoEstadoPedido(datos.estado, {
+    numero: datos.numeroPedido,
+    cliente: datos.nombreCliente,
+    url: datos.urlSeguimiento,
+    listoAprox: datos.listoAprox ?? null,
+    entregaAprox: datos.entregaAprox ?? null,
+    motivo: datos.motivo ?? null,
+    entrega: c.entrega ?? (datos.conEnvio === false ? 'recoger' : 'domicilio'),
+    pago: c.pago ?? { pagado: false, contraentrega: !!pagaAlRecibir, total: pagaAlRecibir ?? '', alRecibir: pagaAlRecibir },
+    ...c,
+    marca,
+    giro,
+    envio,
+  });
+  const r = renderizarCorreoComprador(modelo);
+  return { asunto: r.asunto, html: r.html, text: r.text };
 }
 
 /**
@@ -241,7 +206,9 @@ export async function marcaDelNegocio(
 }
 
 interface ClienteCorreo {
-  emails: { send: (p: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }> };
+  emails: {
+    send: (p: Record<string, unknown>, o?: { idempotencyKey?: string }) => Promise<{ data: unknown; error: unknown }>;
+  };
 }
 
 interface RemitenteAviso {
@@ -250,12 +217,20 @@ interface RemitenteAviso {
   replyTo: string | null;
 }
 
-const limpiarNombre = (n: string) => n.replace(/[<>"]/g, '').trim();
+const limpiarNombre = (n: string) => n.replace(/[<>"\r\n]/g, '').trim();
+
+/** Datos del remitente que pone quien llama (ajustes de avisos y correo de la tienda). */
+export interface ExtraRemitente {
+  nombreOrg: string;
+  nombreVisible: string | null;
+  responderA: string | null;
+  /** Correo de la tienda (sede u organización): el «Responder a» cuando los ajustes no traen uno. */
+  correoTienda?: string | null;
+}
 
 /**
- * El remitente de siempre con la key maestra, para organizaciones sin dominio propio: el nombre del
- * negocio y la dirección de respaldo para compradores (`remitenteComprador`): nunca «GO Admin».
- * `null` si no hay key maestra.
+ * El respaldo con la key maestra, para organizaciones sin dominio propio: el nombre del negocio y
+ * la dirección para compradores (`remitenteComprador`): nunca «GO Admin». `null` sin key maestra.
  */
 function remitenteDeSiempre(negocio: string, responderA: string | null): RemitenteAviso | null {
   if (!getMasterResendKey()) return null;
@@ -268,14 +243,11 @@ function remitenteDeSiempre(negocio: string, responderA: string | null): Remiten
 
 /**
  * Remitente del aviso: el dominio verificado de la org si `resolveSender` lo da (modo `org`);
- * si devuelve el global o lanza (NO_SENDER incluido), el de siempre.
+ * si devuelve el global o lanza (NO_SENDER incluido), el respaldo para compradores.
  */
-async function remitenteAviso(
-  db: SupabaseClient,
-  organizationId: number,
-  extra: { nombreOrg: string; nombreVisible: string | null; responderA: string | null },
-): Promise<RemitenteAviso | null> {
+async function remitenteAviso(db: SupabaseClient, organizationId: number, extra: ExtraRemitente): Promise<RemitenteAviso | null> {
   const negocio = extra.nombreVisible || extra.nombreOrg || '';
+  const tienda = extra.correoTienda?.trim() || null;
   try {
     const s = await resolveSender(organizationId, { kind: 'transactional', orgName: negocio }, db);
     if (s.mode === 'org' && s.fromEmail && s.apiKey) {
@@ -283,47 +255,303 @@ async function remitenteAviso(
       return {
         cliente: getResendClient(s.apiKey) as unknown as ClienteCorreo,
         from: nombre ? `${nombre} <${s.fromEmail}>` : s.fromEmail,
-        replyTo: extra.responderA ?? s.replyTo,
+        replyTo: extra.responderA ?? s.replyTo ?? tienda,
       };
     }
   } catch (err) {
-    console.warn('[orderStatusEmail] Sin dominio propio para el aviso; sale con el remitente de siempre', {
+    console.warn('[orderStatusEmail] Sin dominio propio para el aviso; sale con el respaldo para compradores', {
       organizationId,
       err: err instanceof Error ? err.message : err,
     });
   }
-  return remitenteDeSiempre(negocio, extra.responderA);
+  return remitenteDeSiempre(negocio, extra.responderA ?? tienda);
+}
+
+/** Errores del proveedor que se reintentan (exceso de envíos, caídas): nunca uno de datos. */
+const TRANSITORIOS = new Set(['rate_limit_exceeded', 'daily_quota_exceeded', 'internal_server_error', 'application_error', 'concurrent_idempotent_requests', 'proveedor']);
+
+export function esErrorTransitorio(error: string | null | undefined): boolean {
+  return !!error && TRANSITORIOS.has(error);
+}
+
+export interface MensajeAviso {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
 }
 
 /**
- * Envía un aviso de estado ya armado. Nunca lanza: devuelve `{ ok: false }` si no hay proveedor
- * o Resend lo rechaza.
+ * Envía un aviso ya armado. Nunca lanza: devuelve `{ ok: false }` si no hay proveedor o el
+ * proveedor lo rechaza. `idempotencia`: la misma llave en un reintento nunca manda dos correos.
  */
 export async function enviarAvisoEstado(
   db: SupabaseClient,
   organizationId: number,
-  extra: { nombreOrg: string; nombreVisible: string | null; responderA: string | null },
-  mensaje: { to: string; subject: string; html: string; text: string },
-  log: { orderId?: string; estado?: string } = {},
-): Promise<{ ok: boolean; id?: string | null; error?: string | null }> {
+  extra: ExtraRemitente,
+  mensaje: MensajeAviso,
+  log: { orderId?: string; estado?: string; idempotencia?: string | null } = {},
+): Promise<{ ok: boolean; id?: string | null; error?: string | null; transitorio?: boolean }> {
   try {
     const remitente = await remitenteAviso(db, organizationId, extra);
     if (!remitente) return { ok: false, error: 'sin_proveedor' };
-    const { data, error } = await remitente.cliente.emails.send({
+    const correo = {
       from: remitente.from,
       ...mensaje,
       ...(remitente.replyTo ? { replyTo: remitente.replyTo } : {}),
-    });
+    };
+    const { data, error } = log.idempotencia
+      ? await remitente.cliente.emails.send(correo, { idempotencyKey: log.idempotencia.slice(0, 256) })
+      : await remitente.cliente.emails.send(correo);
     if (error) {
       const nombre = (error as { name?: string }).name ?? 'proveedor';
-      console.warn('[orderStatusEmail] Resend no envió el aviso de estado', { ...log, error: nombre });
-      return { ok: false, error: nombre };
+      console.warn('[orderStatusEmail] Resend no envió el aviso de estado', { orderId: log.orderId, estado: log.estado, error: nombre });
+      return { ok: false, error: nombre, transitorio: esErrorTransitorio(nombre) };
     }
     return { ok: true, id: (data as { id?: string } | null)?.id ?? null };
   } catch (err) {
-    console.warn('[orderStatusEmail] Error enviando el aviso de estado', { ...log, err: err instanceof Error ? err.message : err });
-    return { ok: false, error: 'proveedor' };
+    console.warn('[orderStatusEmail] Error enviando el aviso de estado', { orderId: log.orderId, estado: log.estado, err: err instanceof Error ? err.message : err });
+    return { ok: false, error: 'proveedor', transitorio: true };
   }
+}
+
+/** Columnas del pedido que necesita el correo. */
+export const COLUMNAS_PEDIDO_CORREO =
+  'id, organization_id, branch_id, order_number, status, customer_id, customer_email, customer_name, customer_phone, estimated_ready_at, estimated_delivery_at, cancellation_reason, total, subtotal, tax_total, discount_total, delivery_fee, tip_amount, payment_status, payment_method, payment_method_detail, payment_reference, delivery_type, delivery_address, delivered_at, advance_amount, advance_status, advance_gateway';
+
+type PedidoCorreo = PedidoParaAviso & {
+  subtotal?: number | string | null;
+  tax_total?: number | string | null;
+  discount_total?: number | string | null;
+  delivery_fee?: number | string | null;
+  tip_amount?: number | string | null;
+  payment_method?: string | null;
+  payment_method_detail?: string | null;
+  payment_reference?: string | null;
+  delivery_address?: unknown;
+  delivered_at?: string | null;
+  advance_amount?: number | string | null;
+  advance_status?: string | null;
+  advance_gateway?: string | null;
+};
+
+/**
+ * Promesa o instante para una fila del correo: «hoy, 6:15 p. m.», «mañana, 9:00 a. m.» o, para otro
+ * día, el día completo sin hora («miércoles 11 de noviembre»), igual que el WhatsApp (2026-11-28).
+ */
+export function textoEstimacionCorreo(e: EstimacionEnZona | null | undefined): string | null {
+  if (!e) return null;
+  if (e.relativo) return e.hora ? `${e.relativo}, ${horaAmPm(e.hora)}` : e.relativo;
+  return e.fechaLarga || e.fecha || null;
+}
+
+/** `textoEstimacionCorreo` de un instante en la zona de la organización. */
+export function horaCorreo(valor: string | null | undefined, zona: string): string | null {
+  return textoEstimacionCorreo(estimacionEnZona(valor, zona));
+}
+
+/** Remitente y marca de la tienda: lo que el pie y el «Responder a» necesitan. */
+export interface ContextoTienda {
+  org: { id: number; name: string | null; email?: string | null; logo_url?: string | null; primary_color?: string | null; organization_types?: unknown };
+  marca: MarcaComprador;
+  giro: GiroTienda;
+  correoTienda: string | null;
+  sede: { name?: string | null; address?: string | null; city?: string | null; latitude?: number | null; longitude?: number | null; opening_hours?: unknown } | null;
+  zona: string;
+  url: string | null;
+}
+
+/**
+ * Lee lo que el correo necesita de la tienda: marca (logo, color), sede (dirección, horario),
+ * correo de contacto y sitio. Organización de quien llama; la sede se filtra por ella.
+ */
+export async function contextoTienda(
+  db: SupabaseClient,
+  organizationId: number,
+  pedido: { id: string; order_number: string; branch_id: number | null },
+  ajustes: { nombreVisible: string | null; responderA: string | null; whatsapp: string | null },
+): Promise<ContextoTienda | null> {
+  const [{ data: org }, sedeRes, host, zona] = await Promise.all([
+    db.from('organizations').select('id, name, email, logo_url, primary_color, organization_types(name)').eq('id', organizationId).maybeSingle(),
+    pedido.branch_id
+      ? db.from('branches').select('name, address, city, email, latitude, longitude, opening_hours').eq('id', pedido.branch_id).eq('organization_id', organizationId).maybeSingle()
+      : Promise.resolve({ data: null }),
+    hostPublicoOrg(db, organizationId),
+    getOrganizationTimezone(organizationId, db),
+  ]);
+  if (!org) return null;
+  const sede = (sedeRes as { data: ContextoTienda['sede'] & { email?: string | null } | null }).data ?? null;
+  const base = await marcaDelNegocio(db, organizationId, org);
+  const correoTienda = ajustes.responderA || sede?.email || org.email || null;
+  const nombre = ajustes.nombreVisible || org.name || '';
+  return {
+    org,
+    sede,
+    zona,
+    giro: giroDeTipoOrganizacion(nombreTipoOrg(org)),
+    correoTienda,
+    url: urlSeguimiento({ id: organizationId, host }, pedido),
+    marca: {
+      nombre,
+      logoUrl: base.logoUrl ?? null,
+      color: base.color ?? null,
+      sede: sede?.name ?? null,
+      direccion: [sede?.address, sede?.city].filter(Boolean).join(', ') || null,
+      whatsapp: ajustes.whatsapp ?? null,
+      correo: correoTienda,
+      sitio: host,
+    },
+  };
+}
+
+/** Datos completos del correo a partir del pedido real (productos, totales, pago, sede). */
+export async function datosCorreoDePedido(
+  db: SupabaseClient,
+  organizationId: number,
+  pedido: PedidoCorreo,
+  ctx: ContextoTienda,
+  envio: Partial<DatosAviso> = {},
+): Promise<Partial<DatosCorreoPedido>> {
+  const [{ data: items }, moneda] = await Promise.all([
+    db.from('web_order_items').select('product_name, quantity, unit_price, total').eq('web_order_id', pedido.id).limit(50),
+    resolverContextoMoneda(db, organizationId, null),
+  ]);
+  const fmt = crearFormateadorMoneda(moneda);
+  const num = (v: unknown) => Number(v) || 0;
+  const lineas: LineaProductoCorreo[] = ((items ?? []) as Array<{ product_name: string | null; quantity: number | null; unit_price: number | null; total: number | null }>).map((i) => ({
+    nombre: i.product_name ?? '',
+    cantidad: num(i.quantity) || 1,
+    unitario: fmt(num(i.unit_price)),
+    total: fmt(num(i.total) || num(i.unit_price) * (num(i.quantity) || 1)),
+  }));
+  const total = num(pedido.total);
+  const contraentrega = esPedidoContraentrega(pedido);
+  const pagado = pedido.payment_status === 'paid';
+  const anticipoPagado = pedido.advance_status === 'paid' && num(pedido.advance_amount) > 0 ? num(pedido.advance_amount) : 0;
+  const domicilio = !!pedido.delivery_type && pedido.delivery_type !== 'pickup' && pedido.delivery_type !== 'dine_in';
+  const medioPago = pagado ? metodoDePago({ payment_method: pedido.payment_method ?? undefined, payment_method_detail: pedido.payment_method_detail ?? undefined }) : null;
+  const medioLinea = medioPago && medioPago !== '—' ? medioPago : null;
+  const sede = ctx.sede;
+  const horario = horarioEnLinea(sede?.opening_hours);
+  const hoyHasta = hoyHastaEn(sede?.opening_hours, ctx.zona);
+  const zonaTexto = nombreZonaHoraria(ctx.zona);
+  return {
+    marca: ctx.marca,
+    giro: ctx.giro,
+    entrega: domicilio ? 'domicilio' : 'recoger',
+    direccionEntrega: domicilio ? direccionEnLinea(pedido.delivery_address) : null,
+    zonaHoraria: zonaTexto,
+    productos: lineas,
+    cantidadProductos: lineas.reduce((s, l) => s + l.cantidad, 0),
+    totales: filasTotales(
+      { subtotal: num(pedido.subtotal), impuesto: num(pedido.tax_total), envio: num(pedido.delivery_fee), propina: num(pedido.tip_amount), descuento: num(pedido.discount_total), total },
+      fmt,
+    ),
+    pago: {
+      pagado,
+      contraentrega,
+      total: fmt(total),
+      alRecibir: contraentrega ? fmt(cobrarAlEntregar(pedido)) : null,
+      anticipo: anticipoPagado ? fmt(anticipoPagado) : null,
+      medio: medioLinea ? `Pagado en línea · ${medioLinea}` : null,
+    },
+    envio: {
+      domiciliario: envio.conductor ?? null,
+      codigo: envio.codigoEntrega ?? null,
+      pagaAlRecibir: envio.pagaAlRecibir ?? null,
+      recibio: envio.recibio ?? null,
+      medioCobro: envio.medioCobro ?? null,
+      entregadoEl: horaCorreo(pedido.delivered_at, ctx.zona),
+    },
+    recoger: sede?.name
+      ? {
+          sede: sede.name,
+          lineas: [
+            [sede.address, sede.city].filter(Boolean).join(', '),
+            hoyHasta ? `${hoyHasta.charAt(0).toUpperCase()}${hoyHasta.slice(1)}${zonaTexto ? ` (${zonaTexto})` : ''}` : '',
+            horario ?? '',
+          ].filter(Boolean),
+          comoLlegar: enlaceComoLlegar({ latitud: sede.latitude, longitud: sede.longitude, direccion: [sede.address, sede.city].filter(Boolean).join(', ') }),
+          hoyHasta,
+        }
+      : null,
+  };
+}
+
+/** Correo completo de un estado del pedido real (envío, reintentos y vista previa). */
+export async function correoDePedido(
+  db: SupabaseClient,
+  organizationId: number,
+  pedido: PedidoCorreo,
+  estado: EstadoCorreoPedido,
+  ctx: ContextoTienda,
+  envio: Partial<DatosAviso> = {},
+  novedad?: DatosCorreoPedido['novedad'],
+): Promise<CorreoEstadoPedido> {
+  const completo = await datosCorreoDePedido(db, organizationId, pedido, ctx, envio);
+  const conListo = ['confirmed', 'preparing'].includes(pedido.status);
+  const conEntrega = conListo || pedido.status === 'in_delivery' || pedido.status === 'ready';
+  const modelo = correoEstadoPedido(estado, {
+    ...(completo as DatosCorreoPedido),
+    numero: pedido.order_number,
+    cliente: pedido.customer_name ?? '',
+    url: ctx.url,
+    listoAprox: conListo ? horaCorreo(pedido.estimated_ready_at, ctx.zona) : null,
+    // La de los datos del aviso (en camino: la del envío recalculada al despachar); si no hay, la del pedido.
+    entregaAprox: conEntrega ? textoEstimacionCorreo(envio.entregaAprox) || horaCorreo(pedido.estimated_delivery_at, ctx.zona) : null,
+    motivo: ['cancelled', 'rejected'].includes(pedido.status) ? pedido.cancellation_reason : null,
+    novedad: novedad ?? null,
+  });
+  const r = renderizarCorreoComprador(modelo);
+  return { asunto: r.asunto, html: r.html, text: r.text };
+}
+
+/** Nuevo intento de una novedad: `expected_delivery_date` es un `date`, se formatea sin convertir de zona. */
+function nuevoIntentoDe(fecha: string | null | undefined): string | null {
+  return fecha ? `el ${formatPlainDate(fecha, { weekday: 'short', day: 'numeric', month: 'short' })}` : null;
+}
+
+/**
+ * Arma el correo de un aviso del pedido real: remitente (ajustes + correo de la tienda) y mensaje
+ * de la plantilla única. Lo usan el envío directo (Pedidos online), la novedad y la cola de
+ * Logística (`avisosColaComprador`). `null` si el pedido no tiene correo o la tienda no se lee.
+ */
+export async function armarCorreoAviso(
+  db: SupabaseClient,
+  organizationId: number,
+  p: PedidoCorreo,
+  estado: EstadoCorreoPedido,
+  extra: ExtraCorreo,
+  nombreOrg: string,
+): Promise<CorreoArmado | null> {
+  if (!p.customer_email) return null;
+  const ctx = await contextoTienda(db, organizationId, p, { nombreVisible: extra.nombreVisible, responderA: extra.responderA, whatsapp: extra.whatsapp ?? null });
+  if (!ctx) return null;
+  let correo: CorreoEstadoPedido;
+  if (estado === 'novedad') {
+    const envio = await envioDelPedidoWeb(db, organizationId, p.id);
+    const pagaAlRecibir = envio && envio.codMonto > 0
+      ? crearFormateadorMoneda(await resolverContextoMoneda(db, organizationId, envio.moneda))(envio.codMonto)
+      : null;
+    correo = await correoDePedido(db, organizationId, p, 'novedad', ctx, { pagaAlRecibir }, {
+      motivoCodigo: envio?.motivo ?? null,
+      motivo: motivoNovedadCliente(envio?.motivo ?? null),
+      nuevoIntento: nuevoIntentoDe(envio?.fechaEstimada),
+      whatsapp: ctx.marca.whatsapp ?? null,
+    });
+  } else {
+    correo = await correoDePedido(db, organizationId, p, estado, ctx, extra.datos ?? {});
+  }
+  return {
+    remitente: { nombreOrg, nombreVisible: extra.nombreVisible, responderA: extra.responderA, correoTienda: ctx.correoTienda },
+    mensaje: { to: p.customer_email, subject: correo.asunto, html: correo.html, text: correo.text },
+  };
+}
+
+/** Lee el pedido con las columnas del correo, filtrado por la organización. */
+export async function pedidoParaCorreo(db: SupabaseClient, organizationId: number, orderId: string): Promise<PedidoCorreo | null> {
+  const { data, error } = await db.from('web_orders').select(COLUMNAS_PEDIDO_CORREO).eq('id', orderId).eq('organization_id', organizationId).maybeSingle();
+  return error || !data ? null : (data as unknown as PedidoCorreo);
 }
 
 /**
@@ -341,24 +569,14 @@ export async function enviarCorreoEstadoPedido(
   opciones: { actor?: string | null; soloCanal?: CanalAviso | null; unaVez?: boolean } = {},
 ): Promise<boolean> {
   try {
-    const { data: pedido, error } = await db
-      .from('web_orders')
-      .select('id, organization_id, branch_id, order_number, status, customer_id, customer_email, customer_name, customer_phone, estimated_ready_at, estimated_delivery_at, cancellation_reason, total, payment_status, delivery_type')
-      .eq('id', orderId)
-      .eq('organization_id', organizationId)
-      .maybeSingle();
-    if (error || !pedido) return false;
+    const p = await pedidoParaCorreo(db, organizationId, orderId);
+    if (!p) return false;
 
-    const { data: org } = await db
-      .from('organizations')
-      .select('id, name, logo_url, primary_color, organization_types(name)')
-      .eq('id', organizationId)
-      .maybeSingle();
+    const { data: org } = await db.from('organizations').select('id, name').eq('id', organizationId).maybeSingle();
     if (!org) return false;
-    const marca = await marcaDelNegocio(db, organizationId, org);
-    const url = urlSeguimiento({ id: organizationId, host: await hostPublicoOrg(db, organizationId) }, pedido);
+    const url = urlSeguimiento({ id: organizationId, host: await hostPublicoOrg(db, organizationId) }, p);
 
-    const r = await avisarClientePedido(db, organizationId, pedido as PedidoParaAviso, {
+    const r = await avisarClientePedido(db, organizationId, p, {
       negocio: org.name ?? '',
       url,
       actor: opciones.actor ?? null,
@@ -366,38 +584,8 @@ export async function enviarCorreoEstadoPedido(
       unaVez: opciones.unaVez ?? false,
       estadoConAvisoLegado: (e) => esEstadoConAviso(e),
       datosEnvio: (momento) => datosEnvioParaAviso(db, organizationId, orderId, momento),
-      enviarCorreo: async (extra) => {
-        const estado = esEstadoConAviso(pedido.status) ? pedido.status : null;
-        if (!estado) return { ok: false, error: 'estado_sin_aviso' };
-        const zona = await getOrganizationTimezone(organizationId, db);
-        // Antes de entregar se promete listo y entrega; en camino, solo la entrega.
-        const conListo = ['confirmed', 'preparing'].includes(pedido.status);
-        const conEntrega = conListo || pedido.status === 'in_delivery';
-        const negocio = extra.nombreVisible || org.name || '';
-        const correo = armarCorreoEstado({
-          estado,
-          numeroPedido: pedido.order_number,
-          nombreCliente: pedido.customer_name ?? '',
-          nombreNegocio: negocio,
-          urlSeguimiento: url,
-          listoAprox: conListo ? formatEstimateInTz(pedido.estimated_ready_at, zona) || null : null,
-          // La de los datos del aviso (en camino: la del envío recalculada al despachar); si no hay, la del pedido.
-          entregaAprox: conEntrega ? textoEstimacionCorto(extra.datos?.entregaAprox) || formatEstimateInTz(pedido.estimated_delivery_at, zona) || null : null,
-          rubro: rubroDeTipoOrg(nombreTipoOrg(org)),
-          conEnvio: !!pedido.delivery_type && pedido.delivery_type !== 'pickup',
-          motivo: ['cancelled', 'rejected'].includes(pedido.status) ? pedido.cancellation_reason : null,
-          marca,
-          envio: extra.datos
-            ? { domiciliario: extra.datos.conductor ?? null, codigo: extra.datos.codigoEntrega ?? null, pagaAlRecibir: extra.datos.pagaAlRecibir ?? null }
-            : null,
-        });
-        return enviarAvisoEstado(db, organizationId, { nombreOrg: org.name ?? '', ...extra }, {
-          to: pedido.customer_email as string,
-          subject: extra.asunto || correo.asunto,
-          html: correo.html,
-          text: extra.texto || correo.text,
-        }, { orderId, estado: pedido.status });
-      },
+      armarCorreo: async (extra) => (esEstadoConAviso(p.status) ? armarCorreoAviso(db, organizationId, p, p.status, extra, org.name ?? '') : null),
+      enviarCorreo: (armado, idempotencia) => enviarAvisoEstado(db, organizationId, armado.remitente, armado.mensaje, { orderId, estado: p.status, idempotencia }),
     });
     return r.email === 'sent';
   } catch (err) {
@@ -406,7 +594,7 @@ export async function enviarCorreoEstadoPedido(
   }
 }
 
-/** Correo de la novedad de entrega (puro). Mismo esqueleto y marca que el de estado. */
+/** Correo de la novedad de entrega (puro). Misma plantilla que el de estado. */
 export function armarCorreoNovedad(datos: {
   numeroPedido: string;
   nombreCliente: string;
@@ -415,37 +603,32 @@ export function armarCorreoNovedad(datos: {
   nuevoIntento: string | null;
   urlSeguimiento: string | null;
   marca?: MarcaCorreo | null;
+  completo?: Partial<DatosCorreoPedido> | null;
 }): CorreoEstadoPedido {
-  const color = normalizarColor(datos.marca?.color) ?? '#D97706';
-  const legible = contrasteConBlanco(color) >= 3;
-  const textoBoton = legible ? '#FFFFFF' : '#111111';
-  const negocio = datos.nombreNegocio.trim();
-  const logo = logoPublico(datos.marca?.logoUrl);
-  const nombre = datos.nombreCliente.trim().split(/\s+/)[0] || 'cliente';
-  const motivo = motivoNovedadCliente(datos.motivo);
-  const siguiente = datos.nuevoIntento ? `Lo intentamos de nuevo ${datos.nuevoIntento}.` : 'Te contactamos para acordar una nueva entrega.';
-  const boton = datos.urlSeguimiento
-    ? `<div style="text-align:center;margin-top:24px;"><a href="${escapar(datos.urlSeguimiento)}" style="display:inline-block;background:${color};color:${textoBoton};padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px;">Cambiar dirección u hora</a></div>`
-    : '';
-  const html = `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;background:#fff;">
-<div style="background:${color}1A;border-top:4px solid ${color};padding:32px;text-align:center;border-radius:8px 8px 0 0;">
-${logo ? `<img src="${escapar(logo)}" alt="${escapar(negocio || 'Logo')}" style="display:block;margin:0 auto 16px;max-height:56px;max-width:200px;height:auto;border:0;">` : ''}
-<h1 style="margin:0;color:${legible ? color : '#333333'};font-size:22px;">No pudimos entregar tu pedido</h1>
-${negocio ? `<p style="margin:8px 0 0;color:#666;font-size:13px;">${escapar(negocio)}</p>` : ''}
-</div>
-<div style="padding:24px;">
-<p style="color:#333;font-size:15px;">Hola <strong>${escapar(nombre)}</strong>,</p>
-<p style="color:#666;font-size:14px;">Pasamos a entregar tu pedido ${escapar(datos.numeroPedido)} y no pudimos: ${escapar(motivo)}. ${escapar(siguiente)}</p>
-<p style="color:#666;font-size:14px;">Si quieres cambiar la dirección o la hora, respóndenos este correo.</p>
-${boton}
-</div></div>`;
-  const text = [
-    `Hola ${nombre},`,
-    `Pasamos a entregar tu pedido ${datos.numeroPedido} y no pudimos: ${motivo}.`,
-    siguiente,
-    datos.urlSeguimiento ? `Cambiar dirección u hora: ${datos.urlSeguimiento}` : 'Si quieres cambiar la dirección o la hora, respóndenos este correo.',
-  ].join('\n');
-  return { asunto: `No pudimos entregar tu pedido ${datos.numeroPedido}${negocio ? ` · ${negocio}` : ''}`, html, text };
+  return armarCorreoEstadoNovedad(datos);
+}
+
+function armarCorreoEstadoNovedad(datos: Parameters<typeof armarCorreoNovedad>[0]): CorreoEstadoPedido {
+  const c = datos.completo ?? {};
+  const modelo = correoEstadoPedido('novedad', {
+    numero: datos.numeroPedido,
+    cliente: datos.nombreCliente,
+    url: datos.urlSeguimiento,
+    entrega: 'domicilio',
+    pago: { pagado: false, contraentrega: false, total: '' },
+    ...c,
+    giro: c.giro ?? 'tienda',
+    marca: { nombre: datos.nombreNegocio.trim(), ...logoYColor(datos.marca?.logoUrl, datos.marca?.color), ...(c.marca ?? {}) },
+    novedad: {
+      motivoCodigo: datos.motivo,
+      motivo: motivoNovedadCliente(datos.motivo),
+      nuevoIntento: datos.nuevoIntento,
+      whatsapp: c.marca?.whatsapp ?? null,
+      ...(c.novedad ?? {}),
+    },
+  });
+  const r = renderizarCorreoComprador(modelo);
+  return { asunto: r.asunto, html: r.html, text: r.text };
 }
 
 /**
@@ -458,11 +641,6 @@ export function confirmadoPorPagoEnLinea(p: { status?: string | null; payment_st
   return p.payment_status === 'partial' && p.advance_status === 'paid';
 }
 
-/**
- * Aviso «novedad» de un pedido web (logística Fase 1): lo llama quien registró la novedad
- * (`logistica_registrar_novedad` devuelve `aviso: 'novedad'`). Organización de la sesión o del
- * pedido, nunca de un body. Devuelve si salió el correo. Nunca lanza.
- */
 /**
  * Aviso de «pedido confirmado» cuando lo confirma la pasarela (`/auto-confirm`), no una persona.
  *
@@ -499,6 +677,11 @@ export async function avisarPagoConfirmadoPasarela(db: SupabaseClient, orderId: 
   }
 }
 
+/**
+ * Aviso «novedad» de un pedido web (logística Fase 1): lo llama quien registró la novedad
+ * (`logistica_registrar_novedad` devuelve `aviso: 'novedad'`). Organización de la sesión o del
+ * pedido, nunca de un body. Devuelve si salió el correo. Nunca lanza.
+ */
 export async function enviarAvisoNovedadPedido(
   db: SupabaseClient,
   organizationId: number,
@@ -506,43 +689,23 @@ export async function enviarAvisoNovedadPedido(
   opciones: { actor?: string | null } = {},
 ): Promise<boolean> {
   try {
-    const { data: pedido } = await db
-      .from('web_orders')
-      .select('id, organization_id, branch_id, order_number, status, customer_id, customer_email, customer_name, customer_phone, estimated_ready_at, estimated_delivery_at, cancellation_reason, total, payment_status, delivery_type')
-      .eq('id', orderId)
-      .eq('organization_id', organizationId)
-      .maybeSingle();
-    if (!pedido) return false;
-    const { data: org } = await db.from('organizations').select('id, name, logo_url, primary_color').eq('id', organizationId).maybeSingle();
+    const p = await pedidoParaCorreo(db, organizationId, orderId);
+    if (!p) return false;
+    const { data: org } = await db.from('organizations').select('id, name').eq('id', organizationId).maybeSingle();
     if (!org) return false;
     const envio = await envioDelPedidoWeb(db, organizationId, orderId);
-    const marca = await marcaDelNegocio(db, organizationId, org);
-    const url = urlSeguimiento({ id: organizationId, host: await hostPublicoOrg(db, organizationId) }, pedido);
-    // `expected_delivery_date` es un `date`: se formatea sin convertir de zona.
-    const nuevoIntento = envio?.fechaEstimada ? `el ${formatPlainDate(envio.fechaEstimada, { weekday: 'short', day: 'numeric', month: 'short' })}` : null;
-    const r = await avisarNovedadPedido(db, organizationId, pedido as PedidoParaAviso, {
+    const url = urlSeguimiento({ id: organizationId, host: await hostPublicoOrg(db, organizationId) }, p);
+    const r = await avisarNovedadPedido(db, organizationId, p, {
       negocio: org.name ?? '',
       actor: opciones.actor ?? null,
-      novedad: { motivo: envio?.motivo ?? null, nuevoIntento, url },
-      enviarCorreo: async (extra) => {
-        const correo = armarCorreoNovedad({
-          numeroPedido: pedido.order_number,
-          nombreCliente: pedido.customer_name ?? '',
-          nombreNegocio: extra.nombreVisible || org.name || '',
-          motivo: envio?.motivo ?? null,
-          nuevoIntento,
-          urlSeguimiento: url,
-          marca,
-        });
-        return enviarAvisoEstado(db, organizationId, { nombreOrg: org.name ?? '', ...extra }, {
-          to: pedido.customer_email as string,
-          subject: extra.asunto || correo.asunto,
-          html: correo.html,
-          text: extra.texto || correo.text,
-        }, { orderId, estado: 'novedad' });
-      },
+      novedad: { motivo: envio?.motivo ?? null, nuevoIntento: nuevoIntentoDe(envio?.fechaEstimada), url },
+      // El correo de la novedad lo encola la base al pasar el envío a `failed_attempt`
+      // (`trg_shipments_aviso_comprador`) y lo manda la cola: aquí solo el WhatsApp.
+      correoPorCola: true,
+      armarCorreo: (extra) => armarCorreoAviso(db, organizationId, p, 'novedad', extra, org.name ?? ''),
+      enviarCorreo: (armado, idempotencia) => enviarAvisoEstado(db, organizationId, armado.remitente, armado.mensaje, { orderId, estado: 'novedad', idempotencia }),
     });
-    return r.email === 'sent';
+    return r.email === 'sent' || r.email === 'queued' || r.whatsapp === 'sent';
   } catch (err) {
     console.warn('[orderStatusEmail] Error enviando el aviso de novedad', { orderId, err: err instanceof Error ? err.message : err });
     return false;

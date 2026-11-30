@@ -40963,9 +40963,13 @@
         },
         "paginas": {
           "titulo": "Most viewed pages",
-          "descripcion": "Visits and how many sessions end in an order or booking",
+          "descripcion": "Visits, who is here now and how many end in an order or booking. Tap a page to open it in the store.",
           "pagina": "Page",
           "visitas": "Visits",
+          "enVivo": "Live",
+          "enVivoAria": "{n} on this page now (last 5 minutes)",
+          "abrir": "Open {ruta} in the store (new tab)",
+          "pestanaNueva": "(opens in the store, in a new tab)",
           "conversion": "Conversion",
           "inicio": "/ (home)",
           "vacio": "No visits in the period yet."
@@ -40977,7 +40981,10 @@
           "pago": "Started checkout",
           "pagados": "Paid order",
           "fuente": "Source: site visits and paid web orders.",
-          "verPedidos": "View orders in POS › Online orders"
+          "verPedidos": "View orders in POS › Online orders",
+          "ahora": "Now:",
+          "ahoraLinea": "{carrito} in cart · {datos} filling in details · {pago} paying",
+          "ahoraNota": "“Now” = people active in the last 5 minutes, by their last step."
         },
         "reserva": {
           "titulo": "Booking conversion",
@@ -41059,7 +41066,13 @@
           "mundo": "World",
           "colombia": "Colombia",
           "verColombia": "View Colombia by city",
-          "filaPais": "{sesiones} sessions"
+          "filaPais": "{sesiones} sessions",
+          "ahora": "{n} now",
+          "ahoraAria": "{n} people now (last 5 minutes)",
+          "leyendaAhora": "Now (last 5 min)",
+          "leyendaPeriodo": "In the period",
+          "leyendaTamano": "size = visitors",
+          "notaPuntos": "One dot per city, at the city center (fixed list of cities). Never the visitor’s location: no latitude or longitude is stored."
         }
       }
     },

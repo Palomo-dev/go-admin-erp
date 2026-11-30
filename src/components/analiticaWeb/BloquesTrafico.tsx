@@ -9,12 +9,14 @@
  * está disponible (sin error).
  */
 import Link from 'next/link';
+import { ArrowUpRight } from 'lucide-react';
 import { useLocale } from 'next-intl';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatusBadge, Tarjeta } from '@/components/kit';
 import { cn } from '@/utils/Utils';
 import { conversionPagina, embudoPedido, embudoReserva, fuentesConPorcentaje, type PasoEmbudo } from '@/lib/analiticaWeb/trafico';
 import { useTextosSeoAnalitica } from '@/components/sitio-web/seoanalitica/textos';
+import { enVivoPorRuta, urlPaginaTienda, type DatosEnVivo } from '@/lib/analiticaWeb/enVivo';
 import type { TraficoEstado } from './useAnaliticaWeb';
 import { ICONO_BLOQUE_ANALITICA, ICONO_FUENTE_TRAFICO } from './iconosAnalitica';
 import { CLASE_TAMANO_ICONO, TRAZO_ICONO } from '@/components/sitio-web/ui/iconosSitio';
@@ -92,10 +94,30 @@ export function DeDondeLlegan({ trafico }: { trafico: TraficoEstado }) {
   );
 }
 
-export function PaginasMasVistas({ trafico }: { trafico: TraficoEstado }) {
+/** Punto verde (o gris si nadie) + número: «En vivo» de la fila (Figma 3336:98648). */
+function PuntoEnVivo({ n, etiqueta }: { n: number; etiqueta: string }) {
+  const { nf } = useFormatos();
+  return (
+    <span className="inline-flex items-center justify-end gap-1.5 tabular-nums" role="img" aria-label={etiqueta}>
+      <span aria-hidden="true" className={cn('h-1.5 w-1.5 shrink-0 rounded-full', n > 0 ? 'bg-success' : 'bg-line-strong')} />
+      <span aria-hidden="true" className={n > 0 ? 'text-fg' : 'text-fg-muted'}>
+        {nf.format(n)}
+      </span>
+    </span>
+  );
+}
+
+/**
+ * «Páginas más vistas» (Figma 3336:98648): la ruta es un enlace que abre esa
+ * página de la tienda (dominio principal + ruta) en otra pestaña; «En vivo» =
+ * personas cuya ÚLTIMA página, en los últimos 5 minutos, es esa.
+ */
+export function PaginasMasVistas({ trafico, enVivo = null, host = null }: { trafico: TraficoEstado; enVivo?: DatosEnVivo | null; host?: string | null }) {
   const t = useTextosSeoAnalitica();
   const { nf, pf } = useFormatos();
   const filas = trafico.datos?.paginas ?? [];
+  const ahora = enVivoPorRuta(enVivo);
+  const conEnVivo = enVivo !== null;
   return (
     <Tarjeta titulo={t('analitica.paginas.titulo')} descripcion={t('analitica.paginas.descripcion')} icono={ICONO_BLOQUE_ANALITICA.paginas}>
       <Contenido trafico={trafico}>
@@ -112,6 +134,11 @@ export function PaginasMasVistas({ trafico }: { trafico: TraficoEstado }) {
                 <th scope="col" className="py-1.5 text-right font-medium">
                   {t('analitica.paginas.visitas')}
                 </th>
+                {conEnVivo && (
+                  <th scope="col" className="py-1.5 pl-3 text-right font-medium">
+                    {t('analitica.paginas.enVivo')}
+                  </th>
+                )}
                 <th scope="col" className="py-1.5 text-right font-medium">
                   {t('analitica.paginas.conversion')}
                 </th>
@@ -120,10 +147,38 @@ export function PaginasMasVistas({ trafico }: { trafico: TraficoEstado }) {
             <tbody className="divide-y divide-line">
               {filas.map((p) => {
                 const c = conversionPagina(p);
+                const nombre = p.ruta === '/' ? t('analitica.paginas.inicio') : p.ruta;
+                const url = urlPaginaTienda(host, p.ruta);
+                const n = ahora.get(p.ruta) ?? 0;
                 return (
                   <tr key={p.ruta}>
-                    <td className="max-w-0 truncate py-2 pr-2 text-fg">{p.ruta === '/' ? t('analitica.paginas.inicio') : p.ruta}</td>
+                    <td className="max-w-0 truncate py-2 pr-2 text-fg">
+                      {url ? (
+                        <a
+                          href={url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={t('analitica.paginas.abrir', { ruta: nombre })}
+                          className="group inline-flex max-w-full items-center gap-1 rounded-sm text-link underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                        >
+                          <span className="truncate">{nombre}</span>
+                          <ArrowUpRight
+                            aria-hidden="true"
+                            className={cn(CLASE_TAMANO_ICONO.meta, 'shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100')}
+                            strokeWidth={TRAZO_ICONO}
+                          />
+                          <span className="sr-only"> {t('analitica.paginas.pestanaNueva')}</span>
+                        </a>
+                      ) : (
+                        nombre
+                      )}
+                    </td>
                     <td className="py-2 text-right tabular-nums text-fg">{nf.format(p.visitas)}</td>
+                    {conEnVivo && (
+                      <td className="py-2 pl-3 text-right">
+                        <PuntoEnVivo n={n} etiqueta={t('analitica.paginas.enVivoAria', { n: nf.format(n) })} />
+                      </td>
+                    )}
                     <td className="py-2 text-right tabular-nums text-fg-secondary">{c === null || p.conversiones === 0 ? '—' : pf.format(c)}</td>
                   </tr>
                 );
@@ -157,9 +212,14 @@ function Embudo({ pasos, etiqueta }: { pasos: PasoEmbudo[]; etiqueta: (clave: st
   );
 }
 
-export function ConversionPedido({ trafico }: { trafico: TraficoEstado }) {
+/**
+ * «Conversión a pedido». Con «ahora» (Figma 3336:98648), una sola línea sobre el
+ * embudo: personas de los últimos 5 minutos cuyo último paso es el carrito, los
+ * datos/entrega del checkout o el pago.
+ */
+export function ConversionPedido({ trafico, enVivo = null }: { trafico: TraficoEstado; enVivo?: DatosEnVivo | null }) {
   const t = useTextosSeoAnalitica();
-  const { pf } = useFormatos();
+  const { nf, pf } = useFormatos();
   const e = trafico.datos ? embudoPedido(trafico.datos) : null;
   return (
     <Tarjeta
@@ -168,6 +228,7 @@ export function ConversionPedido({ trafico }: { trafico: TraficoEstado }) {
       accion={e ? <StatusBadge estado="bien" etiqueta={pf.format(e.tasa)} /> : undefined}
       pie={
         <p className="text-xs text-fg-muted">
+          {enVivo && <>{t('analitica.pedido.ahoraNota')} </>}
           {t('analitica.pedido.fuente')}{' '}
           <Link href={RUTA_PEDIDOS_ONLINE} className="text-link underline-offset-2 hover:underline">
             {t('analitica.pedido.verPedidos')}
@@ -175,6 +236,19 @@ export function ConversionPedido({ trafico }: { trafico: TraficoEstado }) {
         </p>
       }
     >
+      {enVivo && (
+        <p className="mb-3 flex items-center gap-2 rounded-lg bg-success-subtle px-3 py-2 text-[13px] text-fg" data-testid="pedido-ahora">
+          <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-success" />
+          <span>
+            <span className="font-semibold text-success-text">{t('analitica.pedido.ahora')}</span>{' '}
+            {t('analitica.pedido.ahoraLinea', {
+              carrito: nf.format(enVivo.pasos.carrito),
+              datos: nf.format(enVivo.pasos.datos),
+              pago: nf.format(enVivo.pasos.pago),
+            })}
+          </span>
+        </p>
+      )}
       <Contenido trafico={trafico}>{e && <Embudo pasos={e.pasos} etiqueta={(c) => t(`analitica.pedido.${c}`)} />}</Contenido>
     </Tarjeta>
   );

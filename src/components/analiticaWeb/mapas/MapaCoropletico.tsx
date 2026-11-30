@@ -16,7 +16,25 @@
 import { useId, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { PASOS_ESCALA, pasoEscala, rellenoPaso, type ValorRegion } from '@/lib/analiticaWeb/mapa';
+import { useTextosSeoAnalitica } from '@/components/sitio-web/seoanalitica/textos';
 import type { FormaDibujada, Recuadro } from './proyeccion';
+
+/**
+ * Punto por ciudad ya proyectado (Figma 16 Sitio web › 3336:98648): azul «en el
+ * periodo» y verde con anillo que late «ahora». Decorativo (`aria-hidden`) y
+ * sin eventos: las regiones siguen siendo lo que se toca y las tablas traen
+ * los mismos datos.
+ */
+export interface PuntoDibujado {
+  clave: string;
+  x: number;
+  y: number;
+  r: number;
+  /** Personas ahora (últimos 5 minutos). */
+  ahora: number;
+  /** ¿Tuvo visitantes en el periodo? */
+  periodo: boolean;
+}
 
 export interface MapaCoropleticoProps {
   formas: FormaDibujada[];
@@ -31,6 +49,8 @@ export interface MapaCoropleticoProps {
   etiqueta: string;
   recuadro?: Recuadro | null;
   testId?: string;
+  /** Puntos por ciudad; sin ellos (o vacíos) el mapa es la coropleta de siempre. */
+  puntos?: PuntoDibujado[];
 }
 
 interface Tooltip {
@@ -39,7 +59,7 @@ interface Tooltip {
   y: number;
 }
 
-export function MapaCoropletico({ formas, ancho, alto, valores, nombreDe, seleccionado = null, onElegir, etiqueta, recuadro, testId }: MapaCoropleticoProps) {
+export function MapaCoropletico({ formas, ancho, alto, valores, nombreDe, seleccionado = null, onElegir, etiqueta, recuadro, testId, puntos }: MapaCoropleticoProps) {
   const t = useTranslations('analiticaWeb.geo.mapa');
   const locale = useLocale();
   const nf = useMemo(() => new Intl.NumberFormat(locale), [locale]);
@@ -195,6 +215,7 @@ export function MapaCoropletico({ formas, ancho, alto, valores, nombreDe, selecc
               />
             );
           })}
+          {puntos && puntos.length > 0 && <PuntosCiudad puntos={puntos} />}
         </svg>
         {tooltip && formaTooltip && (
           <div
@@ -215,6 +236,52 @@ export function MapaCoropletico({ formas, ancho, alto, valores, nombreDe, selecc
         )}
       </div>
       <Leyenda />
+      {puntos && puntos.length > 0 && <LeyendaPuntos />}
+    </div>
+  );
+}
+
+/** Azul = en el periodo; verde con anillo que late = ahora. Los grandes primero (quedan debajo). */
+function PuntosCiudad({ puntos }: { puntos: PuntoDibujado[] }) {
+  const ordenados = [...puntos].sort((a, b) => b.r - a.r || a.clave.localeCompare(b.clave));
+  return (
+    <g aria-hidden="true" pointerEvents="none" data-testid="puntos-ciudad">
+      {ordenados.map((p) =>
+        p.ahora > 0 ? (
+          <g key={p.clave} data-punto="ahora">
+            <circle
+              cx={p.x}
+              cy={p.y}
+              r={p.r + 3}
+              fill="rgb(var(--state-success) / 0.25)"
+              className="motion-safe:animate-ping"
+              style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
+            />
+            <circle cx={p.x} cy={p.y} r={p.r + 3} fill="none" stroke="rgb(var(--state-success))" strokeWidth={1.5} />
+            <circle cx={p.x} cy={p.y} r={p.r} fill={p.periodo ? 'rgb(var(--brand-deep))' : 'rgb(var(--state-success))'} stroke="rgb(var(--bg-surface))" strokeWidth={1} />
+          </g>
+        ) : (
+          <circle key={p.clave} data-punto="periodo" cx={p.x} cy={p.y} r={p.r} fill="rgb(var(--brand-deep))" fillOpacity={0.85} stroke="rgb(var(--bg-surface))" strokeWidth={1} />
+        ),
+      )}
+    </g>
+  );
+}
+
+/** ● Ahora (últimos 5 min) · ● En el periodo · el tamaño = visitantes (Figma 3336:98648). */
+export function LeyendaPuntos() {
+  const t = useTextosSeoAnalitica();
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-secondary" data-testid="leyenda-puntos">
+      <span className="flex items-center gap-1.5">
+        <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-success" />
+        {t('analitica.geo.leyendaAhora')}
+      </span>
+      <span className="flex items-center gap-1.5">
+        <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ background: 'rgb(var(--brand-deep))' }} />
+        {t('analitica.geo.leyendaPeriodo')}
+      </span>
+      <span>· {t('analitica.geo.leyendaTamano')}</span>
     </div>
   );
 }

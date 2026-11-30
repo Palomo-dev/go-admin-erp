@@ -40973,9 +40973,13 @@
         },
         "paginas": {
           "titulo": "Páginas mais vistas",
-          "descripcion": "Visitas e quantas sessões terminam em pedido ou reserva",
+          "descripcion": "Visitas, quem está agora e quantas terminam em pedido ou reserva. Toque em uma página para abri-la na loja.",
           "pagina": "Página",
           "visitas": "Visitas",
+          "enVivo": "Ao vivo",
+          "enVivoAria": "{n} nesta página agora (últimos 5 minutos)",
+          "abrir": "Abrir {ruta} na loja (nova aba)",
+          "pestanaNueva": "(abre na loja, em uma nova aba)",
           "conversion": "Conversão",
           "inicio": "/ (início)",
           "vacio": "Ainda não há visitas no período."
@@ -40987,7 +40991,10 @@
           "pago": "Iniciaram o pagamento",
           "pagados": "Pedido pago",
           "fuente": "Fonte: visitas do site e pedidos web pagos.",
-          "verPedidos": "Ver pedidos em PDV › Pedidos online"
+          "verPedidos": "Ver pedidos em PDV › Pedidos online",
+          "ahora": "Agora:",
+          "ahoraLinea": "{carrito} no carrinho · {datos} preenchendo dados · {pago} pagando",
+          "ahoraNota": "«Agora» = pessoas ativas nos últimos 5 minutos, pela última etapa."
         },
         "reserva": {
           "titulo": "Conversão em reserva",
@@ -41069,7 +41076,13 @@
           "mundo": "Mundo",
           "colombia": "Colômbia",
           "verColombia": "Ver Colômbia por cidade",
-          "filaPais": "{sesiones} sessões"
+          "filaPais": "{sesiones} sessões",
+          "ahora": "{n} agora",
+          "ahoraAria": "{n} pessoas agora (últimos 5 minutos)",
+          "leyendaAhora": "Agora (últimos 5 min)",
+          "leyendaPeriodo": "No período",
+          "leyendaTamano": "o tamanho = visitantes",
+          "notaPuntos": "Um ponto por cidade, no centro da cidade (lista fixa de cidades). Nunca a localização do visitante: latitude e longitude não são salvas."
         }
       }
     },

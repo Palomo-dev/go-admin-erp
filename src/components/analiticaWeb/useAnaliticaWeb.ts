@@ -21,6 +21,7 @@ import { useBranchOpcional } from '@/lib/context/BranchContext';
 import { rangoDePeriodo, csvAnalitica, type DatosAnalitica, type PeriodoAnalitica } from '@/lib/analiticaWeb/analiticaWeb';
 import { debeAbrirColombia } from '@/lib/analiticaWeb/mapa';
 import type { TraficoAnalitica } from '@/lib/analiticaWeb/trafico';
+import { useEnVivo, type EnVivoEstado } from './useEnVivo';
 
 export type EstadoAnalitica =
   | { tipo: 'cargando' }
@@ -58,6 +59,8 @@ export interface AnaliticaWebEstado {
   cargandoPais: boolean;
   elegirPais: (pais: string | null) => void;
   trafico: TraficoEstado;
+  /** «Ahora» (últimos 5 minutos): páginas, pasos del checkout y ciudades. */
+  enVivo: EnVivoEstado;
   sucursal: number | null;
   nombreSucursal: string | undefined;
   numSucursales: number;
@@ -162,10 +165,14 @@ export function useAnaliticaWeb(): AnaliticaWebEstado {
     void cargarTrafico();
   }, [cargarTrafico]);
 
+  const enVivo = useEnVivo(rango, sucursal, estado.tipo === 'listo');
+  const recargarEnVivo = enVivo.recargar;
+
   const actualizar = useCallback(() => {
     void cargar();
     void cargarTrafico();
-  }, [cargar, cargarTrafico]);
+    recargarEnVivo();
+  }, [cargar, cargarTrafico, recargarEnVivo]);
 
   const exportar = useCallback(
     (enc: EncabezadosCsv) => {
@@ -194,6 +201,7 @@ export function useAnaliticaWeb(): AnaliticaWebEstado {
     cargandoPais,
     elegirPais,
     trafico,
+    enVivo,
     sucursal,
     nombreSucursal: sucursal !== null ? sucursalCtx?.branches.find((b) => Number(b.id) === sucursal)?.name : undefined,
     numSucursales: sucursalCtx?.branches.length ?? 0,

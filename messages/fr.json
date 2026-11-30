@@ -40963,9 +40963,13 @@
         },
         "paginas": {
           "titulo": "Pages les plus vues",
-          "descripcion": "Visites et combien de sessions se terminent par une commande ou une réservation",
+          "descripcion": "Visites, qui est là maintenant et combien se terminent par une commande ou une réservation. Touchez une page pour l’ouvrir dans la boutique.",
           "pagina": "Page",
           "visitas": "Visites",
+          "enVivo": "En direct",
+          "enVivoAria": "{n} sur cette page maintenant (5 dernières minutes)",
+          "abrir": "Ouvrir {ruta} dans la boutique (nouvel onglet)",
+          "pestanaNueva": "(s’ouvre dans la boutique, dans un nouvel onglet)",
           "conversion": "Conversion",
           "inicio": "/ (accueil)",
           "vacio": "Pas encore de visites sur la période."
@@ -40977,7 +40981,10 @@
           "pago": "Paiement commencé",
           "pagados": "Commande payée",
           "fuente": "Source : visites du site et commandes web payées.",
-          "verPedidos": "Voir les commandes dans PDV › Commandes en ligne"
+          "verPedidos": "Voir les commandes dans PDV › Commandes en ligne",
+          "ahora": "Maintenant :",
+          "ahoraLinea": "{carrito} au panier · {datos} remplissent leurs informations · {pago} en train de payer",
+          "ahoraNota": "« Maintenant » = personnes actives ces 5 dernières minutes, selon leur dernière étape."
         },
         "reserva": {
           "titulo": "Conversion en réservation",
@@ -41059,7 +41066,13 @@
           "mundo": "Monde",
           "colombia": "Colombie",
           "verColombia": "Voir la Colombie par ville",
-          "filaPais": "{sesiones} sessions"
+          "filaPais": "{sesiones} sessions",
+          "ahora": "{n} maintenant",
+          "ahoraAria": "{n} personnes maintenant (5 dernières minutes)",
+          "leyendaAhora": "Maintenant (5 dernières min)",
+          "leyendaPeriodo": "Sur la période",
+          "leyendaTamano": "la taille = visiteurs",
+          "notaPuntos": "Un point par ville, au centre de la ville (liste fixe de villes). Jamais la position du visiteur : aucune latitude ni longitude n’est enregistrée."
         }
       }
     },

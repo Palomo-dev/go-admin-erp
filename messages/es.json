@@ -40961,9 +40961,13 @@
         },
         "paginas": {
           "titulo": "Páginas más vistas",
-          "descripcion": "Visitas y cuántas sesiones terminan en pedido o reserva",
+          "descripcion": "Visitas, quién está ahora y cuántas terminan en pedido o reserva. Toca una página para abrirla en la tienda.",
           "pagina": "Página",
           "visitas": "Visitas",
+          "enVivo": "En vivo",
+          "enVivoAria": "{n} en esta página ahora (últimos 5 minutos)",
+          "abrir": "Abrir {ruta} en la tienda (pestaña nueva)",
+          "pestanaNueva": "(se abre en la tienda, en una pestaña nueva)",
           "conversion": "Conversión",
           "inicio": "/ (inicio)",
           "vacio": "Aún no hay visitas en el periodo."
@@ -40975,7 +40979,10 @@
           "pago": "Iniciaron pago",
           "pagados": "Pedido pagado",
           "fuente": "Fuente: visitas del sitio y pedidos web pagados.",
-          "verPedidos": "Ver pedidos en POS › Pedidos online"
+          "verPedidos": "Ver pedidos en POS › Pedidos online",
+          "ahora": "Ahora:",
+          "ahoraLinea": "{carrito} en carrito · {datos} llenando datos · {pago} pagando",
+          "ahoraNota": "«Ahora» = personas activas en los últimos 5 minutos, según su último paso."
         },
         "reserva": {
           "titulo": "Conversión a reserva",
@@ -41057,7 +41064,13 @@
           "mundo": "Mundo",
           "colombia": "Colombia",
           "verColombia": "Ver Colombia por ciudad",
-          "filaPais": "{sesiones} sesiones"
+          "filaPais": "{sesiones} sesiones",
+          "ahora": "{n} ahora",
+          "ahoraAria": "{n} personas ahora (últimos 5 minutos)",
+          "leyendaAhora": "Ahora (últimos 5 min)",
+          "leyendaPeriodo": "En el periodo",
+          "leyendaTamano": "el tamaño = visitantes",
+          "notaPuntos": "Un punto por ciudad, en el centro de la ciudad (catálogo fijo de ciudades). Nunca la ubicación del visitante: no se guardan latitud ni longitud."
         }
       }
     },

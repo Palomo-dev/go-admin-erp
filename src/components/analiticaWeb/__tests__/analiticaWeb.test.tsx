@@ -23,6 +23,7 @@ jest.mock('@/lib/hooks/useOrgCurrency', () => ({
 }));
 jest.mock('../GraficoVisitas', () => ({ GraficoVisitas: () => null }));
 jest.mock('next/dynamic', () => () => () => null);
+jest.mock('../suscripcionVisitas', () => ({ suscribirVisitasNuevas: jest.fn(() => () => undefined) }));
 
 import { act, cleanup, fireEvent } from '@testing-library/react';
 import { renderConIdioma, type IdiomaPrueba } from '@/test-utils/renderConIdioma';
@@ -55,11 +56,29 @@ const TRAFICO = {
   },
 };
 
+const EN_VIVO = {
+  disponible: true,
+  organizationId: 120,
+  enVivo: {
+    minutos: 5,
+    total: 12,
+    paginas: [{ ruta: '/', sesiones: 7 }],
+    pasos: { carrito: 6, datos: 3, pago: 1 },
+    ciudades: [{ pais: 'CO', region: 'DC', ciudad: 'Bogotá', sesiones: 5 }],
+    ciudadesPeriodo: [{ pais: 'CO', region: 'DC', ciudad: 'Bogotá', visitantes: 1042 }],
+  },
+};
+
 type Resp = { status: number; body: unknown };
 let respuesta: (url: string) => Resp = () => ({ status: 200, body: { datos: DATOS, puedeExportar: true } });
 let respuestaTrafico: () => Resp = () => ({ status: 200, body: TRAFICO });
+let respuestaEnVivo: () => Resp = () => ({ status: 200, body: EN_VIVO });
 const fetchMock = jest.fn(async (url: string) => {
-  const r = url.startsWith('/api/sitio-web/analitica/trafico') ? respuestaTrafico() : respuesta(url);
+  const r = url.startsWith('/api/sitio-web/analitica/trafico')
+    ? respuestaTrafico()
+    : url.startsWith('/api/sitio-web/analitica/en-vivo')
+      ? respuestaEnVivo()
+      : respuesta(url);
   return { ok: r.status < 400, status: r.status, json: async () => r.body };
 });
 beforeAll(() => {
@@ -71,6 +90,7 @@ afterEach(() => {
   escritorio = true;
   respuesta = () => ({ status: 200, body: { datos: DATOS, puedeExportar: true } });
   respuestaTrafico = () => ({ status: 200, body: TRAFICO });
+  respuestaEnVivo = () => ({ status: 200, body: EN_VIVO });
 });
 
 function Pantalla() {
@@ -115,6 +135,41 @@ test('listo: cinco indicadores, embudo, países y bloques nuevos', async () => {
   expect(texto).toContain('Conversión a pedido');
   expect(texto).toContain('Pedido pagado');
   expect(texto).toContain('PIXELES');
+});
+
+test('en vivo: la ruta abre la tienda en otra pestaña, «En vivo» por página y una línea «Ahora»', async () => {
+  const { container } = await montar();
+  expect(urls()).toContain('/api/sitio-web/analitica/en-vivo?desde=2026-09-01&hasta=2026-09-30');
+  const tabla = container.querySelector('[data-testid="paginas-mas-vistas"]') as HTMLTableElement;
+  expect(tabla.textContent).toContain('En vivo');
+  const enlace = tabla.querySelector('a') as HTMLAnchorElement;
+  expect(enlace.getAttribute('href')).toBe('https://tumarca.com/');
+  expect(enlace.getAttribute('target')).toBe('_blank');
+  expect(enlace.getAttribute('rel')).toContain('noopener');
+  const filas = tabla.querySelectorAll('tbody tr');
+  expect(filas[0].querySelector('[role="img"]')?.getAttribute('aria-label')).toContain('7 en esta página ahora');
+  expect(filas[1].querySelector('[role="img"]')?.getAttribute('aria-label')).toContain('0 en esta página ahora');
+  expect(container.querySelector('[data-testid="pedido-ahora"]')?.textContent).toBe('Ahora: 6 en carrito · 3 llenando datos · 1 pagando');
+});
+
+test('en vivo en los cuatro idiomas', async () => {
+  for (const [idioma, texto] of [
+    ['en', 'Now: 6 in cart · 3 filling in details · 1 paying'],
+    ['fr', 'Maintenant : 6 au panier · 3 remplissent leurs informations · 1 en train de payer'],
+    ['pt', 'Agora: 6 no carrinho · 3 preenchendo dados · 1 pagando'],
+  ] as const) {
+    const { container } = await montar(idioma);
+    expect(container.querySelector('[data-testid="pedido-ahora"]')?.textContent).toBe(texto);
+    cleanup();
+  }
+});
+
+test('sin la función en vivo en la base: la pantalla queda como antes', async () => {
+  respuestaEnVivo = () => ({ status: 200, body: { disponible: false, organizationId: 120, enVivo: null } });
+  const { container } = await montar();
+  expect(container.querySelector('[data-testid="pedido-ahora"]')).toBeNull();
+  expect(container.querySelector('[data-testid="paginas-mas-vistas"]')?.textContent).not.toContain('En vivo');
+  expect(container.querySelector('[data-testid="kpis"]')).not.toBeNull();
 });
 
 test('conversión a reserva: solo si el servidor la habilita (giro restaurante)', async () => {

@@ -250,3 +250,39 @@ test('la tabla de ciudades pagina de a 20 y vuelve a la primera página al filtr
   expect(filas()[0]).toContain('Ciudad 01');
   expect(container.textContent).toContain('1–20 de 23');
 });
+
+test('en vivo: un punto por ciudad (azul periodo, verde ahora), «● N ahora» junto a la ciudad y en el mundo', () => {
+  const enVivo = {
+    minutos: 5,
+    total: 12,
+    paginas: [],
+    pasos: { carrito: 0, datos: 0, pago: 0 },
+    ciudades: [
+      { pais: 'CO', region: 'DC', ciudad: 'Bogotá', sesiones: 5 },
+      { pais: 'CO', region: 'DC', ciudad: 'Barrio San Luis', sesiones: 2 },
+    ],
+    ciudadesPeriodo: [
+      { pais: 'CO', region: 'DC', ciudad: 'Bogotá', visitantes: 1042 },
+      { pais: 'MX', region: null, ciudad: 'Guadalajara', visitantes: 20 },
+    ],
+  };
+  const { container } = renderConIdioma(<DeDondeEntran datos={DATOS} cargandoPais={false} onElegirPais={jest.fn()} enVivo={enVivo} />);
+  const mundo = container.querySelector('[data-testid="mapa-mundo"]')!;
+  expect(mundo.querySelectorAll('[data-punto="periodo"]')).toHaveLength(1); // Guadalajara
+  expect(mundo.querySelectorAll('[data-punto="ahora"]')).toHaveLength(1); // Bogotá (sin coordenada: sin punto)
+  expect(mundo.querySelector('[data-testid="leyenda-puntos"]')?.textContent).toContain('Ahora (últimos 5 min)');
+  expect(container.textContent).toContain('12 ahora');
+  const co = container.querySelector('[data-testid="mapa-colombia"]')!;
+  // Colombia: sus ciudades del periodo (las de la tabla) + «ahora».
+  expect(co.querySelectorAll('[data-punto="ahora"]')).toHaveLength(1);
+  expect(co.querySelectorAll('[data-punto="periodo"]')).toHaveLength(2); // Medellín y Envigado
+  const filas = [...container.querySelectorAll('[data-testid="tabla-ciudades"] tbody tr')];
+  expect(filas[0].textContent).toContain('5 ahora');
+  expect(filas[1].textContent).not.toContain('ahora');
+});
+
+test('sin datos en vivo: sin puntos ni leyenda de puntos (como antes)', () => {
+  const { container } = renderConIdioma(<DeDondeEntran datos={DATOS} cargandoPais={false} onElegirPais={jest.fn()} />);
+  expect(container.querySelector('[data-testid="puntos-ciudad"]')).toBeNull();
+  expect(container.querySelector('[data-testid="leyenda-puntos"]')).toBeNull();
+});

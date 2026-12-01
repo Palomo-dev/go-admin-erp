@@ -166,7 +166,9 @@ function partes(fecha: Date, zona: string): { semana: string; dia: number; mes: 
   try {
     new Intl.DateTimeFormat('es-CO', { timeZone: z }).format(fecha);
   } catch {
-    z = 'America/Bogota';
+    // Quien llama ya resolvió la zona de la tienda (con su respaldo); esto solo cubre una
+    // zona inválida, para no romper el correo.
+    z = 'UTC';
   }
   const larga = new Intl.DateTimeFormat('es-CO', { timeZone: z, weekday: 'long', day: 'numeric', month: 'long' }).formatToParts(fecha);
   const reloj = new Intl.DateTimeFormat('en-GB', { timeZone: z, hour: '2-digit', minute: '2-digit', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(fecha);

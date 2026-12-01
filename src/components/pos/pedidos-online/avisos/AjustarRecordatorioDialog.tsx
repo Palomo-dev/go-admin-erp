@@ -4,6 +4,7 @@ import * as React from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Dialogo, FormField } from '@/components/kit';
 import { Switch } from '@/components/ui/switch';
+import { DEFAULT_TIMEZONE } from '@/lib/utils/dateCore';
 import { renderizarCorreoComprador } from '@/lib/correo/plantillaComprador';
 import {
   ESPERAS_RECORDATORIO,
@@ -76,7 +77,7 @@ export function AjustarRecordatorioDialog({
         numero: 'WO-000123',
         lineas,
         promocion: null,
-        zona: 'America/Bogota',
+        zona: DEFAULT_TIMEZONE,
         ahora,
         urlRetomar: 'https://tienda.ejemplo/retomar',
         urlBaja: 'https://tienda.ejemplo/baja',

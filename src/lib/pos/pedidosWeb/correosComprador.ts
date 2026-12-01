@@ -28,6 +28,7 @@ import {
   type MarcaComprador,
   type TipoEntregaCorreo,
 } from '@/lib/correo/plantillaComprador';
+import { DEFAULT_TIMEZONE } from '@/lib/utils/dateCore';
 
 export type EstadoCorreoPedido =
   | 'pending'
@@ -421,7 +422,7 @@ export function hoyHastaEn(horario: unknown, zona: string | null | undefined, ah
   if (!horario || typeof horario !== 'object') return null;
   let dia: number;
   try {
-    const nombre = new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: zona || 'America/Bogota' }).format(ahora).toLowerCase();
+    const nombre = new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: zona || DEFAULT_TIMEZONE }).format(ahora).toLowerCase();
     dia = DIAS.indexOf(nombre as (typeof DIAS)[number]);
   } catch {
     dia = ahora.getDay();

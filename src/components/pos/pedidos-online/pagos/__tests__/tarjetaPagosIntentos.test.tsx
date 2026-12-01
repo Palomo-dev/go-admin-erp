@@ -26,6 +26,7 @@ jest.mock('@/lib/services/contraentregaPedidoService', () => ({
 import { CuerpoPagosIntentos, InsigniaPagos } from '../TarjetaPagosIntentos';
 import { PagoPasarelaCelda } from '../../listado/PagoPasarelaCelda';
 import { vaciarResumenPago } from '../resumenPagoLotes';
+import { formatDateTimeInTz, formatTimeInTz } from '@/lib/utils/dateDisplay';
 import type { IntentoPago } from '@/lib/pos/pedidosWeb/intentosPago';
 import type { WebOrder } from '@/lib/services/webOrdersService';
 import type { DatosIntentosPago } from '../useIntentosPago';
@@ -220,5 +221,21 @@ describe('celda «Pago» del listado', () => {
     expect(rpc).toHaveBeenCalledTimes(1);
     expect(rpc.mock.calls[0][0]).toBe('fn_web_orders_resumen_pago');
     expect(rpc.mock.calls[0][1]).toEqual({ p_ids: ['a', 'b', 'c'] });
+  });
+
+  test('vence otro día (código Efecty que aparta el pedido): la línea lleva la fecha, no solo la hora', async () => {
+    const venceAt = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
+    rpc.mockResolvedValue({
+      data: [
+        { web_order_id: 'd', vence_at: venceAt, plazo_minutos: 30, intentos: 1, ultimo_evento: 'pending', ultima_pasarela: 'bold', ultimo_motivo: null, ultimo_codigo_motivo: null, ultimo_medio: null },
+      ],
+      error: null,
+    });
+    await act(async () => {
+      conIntl(<PagoPasarelaCelda pedido={orden({ id: 'd', payment_status: 'pending', payment_method: 'bold_link' })} timezone={BOGOTA} />);
+    });
+    const fecha = formatDateTimeInTz(venceAt, BOGOTA, { locale: 'es', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
+    await waitFor(() => expect(screen.getByText(`Bold · vence ${fecha}`)).toBeTruthy());
+    expect(fecha).not.toBe(formatTimeInTz(venceAt, BOGOTA));
   });
 });

@@ -47501,6 +47501,10 @@
         "solo_anticipo": "Somente sinal do pagamento na entrega",
         "solo_pago_completo": "Somente pagamento completo",
         "avisoSinPagoCompleto": "Nenhum gateway fica para o pagamento completo: o checkout não oferecerá pagamento online."
+      },
+      "cobroEnTienda": {
+        "titulo": "Cobrar dentro da loja",
+        "ayuda": "{pasarela} abre em uma janela sobre a sua loja: o comprador paga sem sair da sua página. Vem ativado. Desativado: a cobrança é feita como antes, na página de {pasarela}."
       }
     },
     "qr": {

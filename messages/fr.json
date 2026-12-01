@@ -47491,6 +47491,10 @@
         "solo_anticipo": "Acompte du paiement à la livraison uniquement",
         "solo_pago_completo": "Paiement complet uniquement",
         "avisoSinPagoCompleto": "Aucune passerelle ne reste pour le paiement complet : le checkout ne proposera pas de paiement en ligne."
+      },
+      "cobroEnTienda": {
+        "titulo": "Encaisser dans la boutique",
+        "ayuda": "{pasarela} s'ouvre dans une fenêtre au-dessus de votre boutique : l'acheteur paie sans quitter votre page. Activé par défaut. Désactivé : le paiement se fait comme avant, sur la page de {pasarela}."
       }
     },
     "qr": {

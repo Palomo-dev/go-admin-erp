@@ -47489,6 +47489,10 @@
         "solo_anticipo": "Solo anticipo de contraentrega",
         "solo_pago_completo": "Solo pago completo",
         "avisoSinPagoCompleto": "Ninguna pasarela queda para el pago completo: el checkout no ofrecerá pago en línea."
+      },
+      "cobroEnTienda": {
+        "titulo": "Cobrar dentro de la tienda",
+        "ayuda": "{pasarela} se abre en una ventana encima de tu tienda: el comprador paga sin salir de tu página. Viene prendido. Apagado: se cobra como antes, en la página de {pasarela}."
       }
     },
     "qr": {

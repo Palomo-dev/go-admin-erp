@@ -72,3 +72,29 @@ export function claveErrorMetodoPago(error: unknown): ClaveErrorMetodoPago | nul
   if (mensaje.includes('nombre_invalido')) return 'nombreInvalido';
   return null;
 }
+
+/**
+ * «Cobrar dentro de la tienda» (Figma «16 Sitio web» › «Pagar sin salir de la tienda», pantalla 12;
+ * aprobado 2026-11-30): la pasarela se abre encima del checkout de la tienda en vez de llevar al
+ * comprador a su página. Se guarda en `settings.cobrar_en_tienda` de la fila de la organización (sin
+ * migración) y lo lee la tienda (goadmin-websites, lib/payments/boldVentana.ts). Prendido por
+ * defecto: solo `false` lo apaga (y se cobra como antes, redirigiendo).
+ */
+export const CLAVE_COBRAR_EN_TIENDA = 'cobrar_en_tienda';
+
+/** Métodos con el interruptor y la marca que ve el comercio: hoy solo el Botón de pagos de Bold. */
+export const PASARELAS_COBRO_EN_TIENDA: Readonly<Record<string, string>> = { bold_link: 'Bold' };
+
+export function admiteCobroEnTienda(codigo: string | null | undefined): boolean {
+  return Object.prototype.hasOwnProperty.call(PASARELAS_COBRO_EN_TIENDA, String(codigo ?? ''));
+}
+
+/** Marca de la pasarela para el texto del interruptor («Bold se abre en una ventana…»). */
+export function marcaCobroEnTienda(codigo: string | null | undefined): string {
+  return admiteCobroEnTienda(codigo) ? PASARELAS_COBRO_EN_TIENDA[String(codigo)] : '';
+}
+
+/** El interruptor guardado: prendido salvo `false` explícito. */
+export function cobrarEnTienda(settings: unknown): boolean {
+  return comoAjustes(settings)[CLAVE_COBRAR_EN_TIENDA] !== false;
+}

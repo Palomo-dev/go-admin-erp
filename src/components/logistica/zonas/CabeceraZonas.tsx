@@ -6,14 +6,14 @@
  *
  * Los AJUSTES de Logística no viven aquí: están en Configuración › Logística (decisión de
  * configuración unificada, docs/configuracion/UNIFICACION-CONFIGURACION.md). Esta cabecera solo
- * lleva el atajo «Configurar», las migas, el `BranchBadge` (patrón 9) y las dos pestañas, que
+ * lleva el atajo «Configurar», las migas y las dos pestañas, que
  * navegan entre las dos rutas.
  */
 import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { BranchBadgeActiva, PageHeader, TabBar, type PestanaTab } from '@/components/kit';
+import { PageHeader, TabBar, type PestanaTab } from '@/components/kit';
 import { AtajoConfigurar } from '@/components/configuracion/AtajoConfigurar';
 
 export const SECCION_CONFIG_LOGISTICA = 'logistica.general';
@@ -46,9 +46,6 @@ export function CabeceraZonas({ pestana, titulo, subtitulo, icono, acciones }: C
       }
       debajo={
         <div className="flex flex-col gap-4">
-          <div>
-            <BranchBadgeActiva />
-          </div>
           <TabBar
             id="logistica-zonas-reglas"
             pestanas={pestanas}

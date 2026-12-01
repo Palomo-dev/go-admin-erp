@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { AlertTriangle, ArrowLeftRight, Ban, Clock, Download, Plus, Printer, RefreshCw, Send } from 'lucide-react';
 import {
-  BranchBadgeActiva,
   BulkActionBar,
   CampoFecha,
   DataTable,
@@ -374,7 +373,6 @@ export function TransferenciasPage() {
       icono={ArrowLeftRight}
       cargando={cargando && !sinSucursal}
       migas={[{ etiqueta: tc('inventario'), href: '/app/inventario' }, { etiqueta: tc('existencias') }]}
-      debajo={<BranchBadgeActiva />}
       acciones={
         sinSucursal ? undefined : (
           <>

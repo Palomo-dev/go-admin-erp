@@ -21,7 +21,6 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { AlertTriangle, Ban, CircleDollarSign, Download, Eye, FileMinus, FilePlus, FileText, Plus, Printer, Receipt } from 'lucide-react';
 import {
-  BranchBadgeActiva,
   ChipDocumento,
   CustomerPicker,
   DataTable,
@@ -407,7 +406,6 @@ export function ListadoNotas() {
         icono={tipo === 'debito' ? FilePlus : FileMinus}
         cargando={cargando}
         migas={[{ etiqueta: t('migas.finanzas'), href: '/app/finanzas' }, { etiqueta: t('migas.facturacion') }, { etiqueta: t('migas.notas') }]}
-        debajo={<BranchBadgeActiva />}
         acciones={
           <>
             <button type="button" onClick={() => void exportar()} disabled={exportando} className={clasesBoton({ variante: 'secundario' })}>

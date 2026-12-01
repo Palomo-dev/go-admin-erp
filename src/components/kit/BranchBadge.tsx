@@ -14,8 +14,9 @@ import { useFormatoEntero, useKitT } from './useIdiomaKit';
  * - `sinAsignar`: gris, «Sin sucursal», nunca interactivo.
  * - `tono="neutro"`: gris para barras densas donde el azul compite.
  *
- * Solo las pantallas de ámbito de sucursal lo llevan en la cabecera
- * (inventario, POS, cajas, facturas, informes). Clientes y proveedores no.
+ * Con `alcance`/`nombre` sirve para la sucursal de un dato (un documento, una
+ * caja). La sucursal ACTIVA ya está en el header global: no se repite bajo el
+ * título de las listas (dueño, 2026-12-01).
  */
 export type AlcanceSucursal = 'una' | 'todas' | 'sinAsignar';
 
@@ -83,9 +84,10 @@ export function BranchBadge({ alcance, nombre, cantidad, tono = 'marca', tamano 
 }
 
 /**
- * El chip de la sucursal activa del header (BranchContext). Es el que va debajo
- * del título en las pantallas de ámbito de sucursal: no filtra nada por su
- * cuenta, solo dice qué está mandando.
+ * El chip de la sucursal activa (BranchContext): no filtra nada por su cuenta,
+ * solo dice qué está mandando. Va en las cabeceras propias que no muestran el
+ * header global con la sucursal (POS en el celular, formularios y detalles de
+ * inventario); nunca debajo del título de una lista.
  */
 export function BranchBadgeActiva(props: Omit<BranchBadgeProps, 'alcance' | 'nombre' | 'cantidad'>) {
   const t = useKitT();

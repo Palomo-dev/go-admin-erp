@@ -12,7 +12,6 @@ import { useTranslations } from 'next-intl';
 import { AlertTriangle, Bell, CircleDollarSign, Clock, Download, Eye, RefreshCw, User, WalletCards } from 'lucide-react';
 import {
   AccionRapida,
-  BranchBadgeActiva,
   BulkActionBar,
   CampoFecha,
   ChipDocumento,
@@ -354,6 +353,12 @@ export function ListadoCartera({ origen }: ListadoCarteraProps) {
     { id: 'estado', encabezado: t('listado.columnas.estado'), celda: badge },
   ];
 
+  // Las de la cabecera: en escritorio «Actualizar» va como botón y el resto en «⋯»; en el celular, todas en «⋯».
+  const accionesCabecera: AccionFila[] = [
+    { id: 'actualizar', etiqueta: t('listado.actualizar'), icono: RefreshCw, onSelect: recargar },
+    { id: 'exportar', etiqueta: t('listado.exportar'), icono: Download, onSelect: () => void exportar(), deshabilitada: exportando, motivo: t('listado.exportando') },
+  ];
+
   const estadoTabla =
     error === 'sin_permiso' ? 'sinPermiso' : cargando && !datos ? 'cargando' : error ? 'error' : filas.length === 0 ? (l.hayCriterios ? 'sinResultados' : 'vacio') : 'listo';
 
@@ -371,8 +376,14 @@ export function ListadoCartera({ origen }: ListadoCarteraProps) {
             ? [migaVentas, { etiqueta: t('titulo') }]
             : [{ etiqueta: t('migas.finanzas'), href: '/app/finanzas' }, { etiqueta: t('migas.cartera') }, { etiqueta: t('titulo') }]
         }
-        debajo={<BranchBadgeActiva />}
-        movil={{ accionesEnFila: true }}
+        // Celular (Figma 449:214437): «N cuentas · total» bajo el título y las
+        // acciones en el «⋯» del MobileHeader, no en una fila aparte.
+        movil={{
+          subtitulo: resumen
+            ? [t('listado.subtitulo', { count: resumen.cuentas_abiertas, n: entero(resumen.cuentas_abiertas) }), fmt(resumen.por_cobrar)].join(' · ')
+            : undefined,
+          menu: accionesCabecera,
+        }}
         acciones={
           <>
             <button type="button" onClick={recargar} className={clasesBoton({ variante: 'secundario' })}>
@@ -383,13 +394,14 @@ export function ListadoCartera({ origen }: ListadoCarteraProps) {
               orientacion="horizontal"
               tamano="md"
               titulo={t('titulo')}
-              acciones={[{ id: 'exportar', etiqueta: t('listado.exportar'), icono: Download, onSelect: () => void exportar(), deshabilitada: exportando, motivo: t('listado.exportando') }]}
+              acciones={accionesCabecera.filter((a) => a.id !== 'actualizar')}
             />
           </>
         }
       />
 
-      <KpiStrip etiqueta={t('listado.kpis.etiqueta')}>
+      {/* En el celular no van tarjetas (Figma 449:214437): el total sale en el subtítulo y la banda de antigüedad filtra. */}
+      <KpiStrip etiqueta={t('listado.kpis.etiqueta')} className="hidden sm:grid">
         <StatCard
           etiqueta={corteAplicado ? t('listado.kpis.porCobrarAl', { fecha: formatPlain(corteAplicado) }) : t('listado.kpis.porCobrar')}
           icono={WalletCards}
@@ -541,19 +553,52 @@ export function ListadoCartera({ origen }: ListadoCarteraProps) {
             </div>
           ) : null
         }
+        // Celular (Figma 449:214437): documento · NIT, antigüedad y estado, saldo y vencimiento
+        // a la derecha, y «Registrar abono» + «Recordatorio» en la tarjeta.
         tarjetaMovil={(f, ctx) => (
           <ListCard
             icono={WalletCards}
             titulo={f.cliente ?? t('listado.sinCliente')}
-            subtitulo={f.numero ?? t(`listado.origen.${f.origen}`)}
-            meta={<span className={f.dias > 0 ? 'text-danger-text' : undefined}>{t('listado.venceEl', { fecha: formatDate(f.vencimiento) })}</span>}
-            valor={fmtFila(f, f.saldo)}
-            estado={badge(f)}
+            subtitulo={[f.numero ?? t(`listado.origen.${f.origen}`), f.cliente_doc].filter(Boolean).join(' · ')}
+            etiquetas={
+              <>
+                {f.saldo > 0 && (
+                  <Badge tono={TONO_TRAMO[tramoAntiguedad(f.dias)]} tamano="sm">
+                    {t(`antiguedad.tramos.${tramoAntiguedad(f.dias)}`)}
+                  </Badge>
+                )}
+                {badge(f)}
+              </>
+            }
+            valor={<span className={f.dias > 0 && f.saldo > 0 ? 'text-danger-text' : undefined}>{fmtFila(f, f.saldo)}</span>}
+            estado={<span className="whitespace-nowrap text-xs text-fg-secondary">{t('listado.venceEl', { fecha: formatDate(f.vencimiento) })}</span>}
             acciones={accionesDe(f)}
             onClick={() => router.push(rutas.detalle(f.id))}
             seleccionable={ctx.modoSeleccion}
             seleccionado={ctx.seleccionado}
             onSeleccionChange={ctx.alternar}
+            pie={
+              !ctx.modoSeleccion && f.saldo > 0 ? (
+                <>
+                  {puedeCobrar && (
+                    <button type="button" onClick={() => setCobrarId(f.id)} className={clasesBoton({ variante: 'primario', tamano: 'sm' })}>
+                      <CircleDollarSign aria-hidden="true" className="size-4" strokeWidth={1.5} />
+                      {t('listado.acciones.registrarAbono')}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void recordar([f])}
+                    disabled={!f.cliente_email || enviando}
+                    title={!f.cliente_email ? t('recordatorio.clienteSinCorreo') : undefined}
+                    className={clasesBoton({ variante: 'secundario', tamano: 'sm' })}
+                  >
+                    <Bell aria-hidden="true" className="size-4" strokeWidth={1.5} />
+                    {t('listado.acciones.recordatorio')}
+                  </button>
+                </>
+              ) : undefined
+            }
           />
         )}
         vacio={{ titulo: t('listado.vacio.titulo'), descripcion: t('listado.vacio.descripcion'), icono: WalletCards }}

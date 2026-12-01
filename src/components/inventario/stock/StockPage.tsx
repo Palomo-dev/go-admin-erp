@@ -20,7 +20,6 @@ import {
 } from 'lucide-react';
 import {
   AvisoTonal,
-  BranchBadgeActiva,
   BulkActionBar,
   CampoNumero,
   DataTable,
@@ -498,7 +497,6 @@ export function StockPage() {
       icono={Boxes}
       cargando={cargando && !alcance.sinSucursal && estadoError === null}
       migas={[{ etiqueta: t('migas.inventario'), href: '/app/inventario' }, { etiqueta: t('migas.existencias') }]}
-      debajo={<BranchBadgeActiva />}
       acciones={
         alcance.sinSucursal || estadoError === 'sinPermiso' ? undefined : (
           <>

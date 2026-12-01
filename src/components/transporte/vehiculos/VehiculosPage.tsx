@@ -34,7 +34,6 @@ import {
   Users,
 } from 'lucide-react';
 import {
-  BranchBadgeActiva,
   BulkActionBar,
   DataTable,
   EmptyState,
@@ -414,7 +413,6 @@ export function VehiculosPage() {
         subtitulo={subtitulo}
         cargando={cargando && filas.length === 0}
         migas={[{ etiqueta: tc(`migas.${modulo}`), href: rutas.inicio }, { etiqueta: t('titulo') }]}
-        debajo={<BranchBadgeActiva tamano="sm" />}
         acciones={
           <>
             {!sinNada && (

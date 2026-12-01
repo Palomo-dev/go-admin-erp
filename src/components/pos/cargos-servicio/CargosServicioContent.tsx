@@ -18,7 +18,6 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
-  BranchBadgeActiva,
   ChipsOpcion,
   DataTable,
   FilterChips,
@@ -72,7 +71,7 @@ const TONO_ESTADO: Record<EstadoCargo, 'exito' | 'neutro' | 'advertencia'> = {
  * Cargos de servicio v2 (Figma 1088:714506: listo, cargando, vacío, sin
  * resultados, error, sin permiso, menú ⋯, tableta y móvil).
  *
- * - La sucursal sale del header (`BranchBadgeActiva`): la lista trae los cargos
+ * - La sucursal sale del header global (selector de sucursal): la lista trae los cargos
  *   de esa sucursal más los globales. Esta página no tiene selector propio.
  * - «Archivar» reemplaza al borrado físico; «Activar / Desactivar» vive en el ⋯.
  * - Escribir exige `billing_management`, resuelto en la base (RLS); aquí solo
@@ -357,7 +356,6 @@ export function CargosServicioContent({ embedded = false }: { embedded?: boolean
         icono={Coins}
         migas={embedded ? undefined : [migaVentas, { etiqueta: t('titulo') }]}
         subtitulo={t('subtitulo')}
-        debajo={embedded ? undefined : <BranchBadgeActiva />}
         acciones={
           <>
             <button

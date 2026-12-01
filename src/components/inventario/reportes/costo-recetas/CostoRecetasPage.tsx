@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { AlertTriangle, ArrowDown, Calculator, ChefHat, ChevronDown, ChevronRight, Download, Package, RefreshCw, TrendingUp } from 'lucide-react';
 import {
-  BranchBadgeActiva,
   EmptyState,
   FilterChips,
   FilterPanel,
@@ -205,7 +204,6 @@ export function CostoRecetasPage() {
       migas={[{ etiqueta: tc('inventario'), href: '/app/inventario' }, { etiqueta: t('reportes'), href: '/app/inventario/reportes' }, { etiqueta: t('titulo') }]}
       debajo={
         <div className="flex flex-wrap items-center gap-2">
-          <BranchBadgeActiva />
           <span className="text-xs text-fg-secondary">{t('lemaFuente')}</span>
         </div>
       }

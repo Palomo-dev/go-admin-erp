@@ -17,7 +17,6 @@ import { useTranslations } from 'next-intl';
 import { Bell, Eye, MapPin, MessageCircle, Navigation, RefreshCw, RotateCcw, Search, ShieldAlert } from 'lucide-react';
 import {
   AccionRapida,
-  BranchBadgeActiva,
   BulkActionBar,
   ChipsOpcion,
   DataTable,
@@ -355,7 +354,6 @@ export function SeguimientoPage() {
         icono={Navigation}
         subtitulo={t('subtitulo')}
         migas={[{ etiqueta: t('migas.logistica'), href: RUTAS_LOGISTICA.porDespachar }, { etiqueta: t('titulo') }]}
-        debajo={<BranchBadgeActiva tamano="sm" />}
         acciones={
           <>
             <button type="button" className={clasesBoton({ variante: 'secundario', className: 'w-10 px-0' })} onClick={recargar} aria-label={t('actualizar')} title={t('actualizar')}>

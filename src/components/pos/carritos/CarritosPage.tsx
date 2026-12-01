@@ -18,7 +18,6 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { ArrowRight, Globe, ShoppingCart } from 'lucide-react';
 import {
-  BranchBadgeActiva,
   CampoFecha,
   EmptyState,
   FilterChips,
@@ -253,7 +252,6 @@ export function CarritosPage() {
         migas={[migaVentas, { etiqueta: t('titulo') }]}
         acciones={sinTienda ? undefined : pildora}
         movil={{ subtitulo: sinTienda ? undefined : datos ? textoActivos : undefined }}
-        debajo={<BranchBadgeActiva tamano="sm" />}
       />
 
       {sinTienda ? (

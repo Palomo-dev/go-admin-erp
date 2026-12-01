@@ -20,7 +20,11 @@ import { useKitT } from './useIdiomaKit';
  *
  * En móvil (< lg) no se dibuja: publica título, subtítulo y la acción
  * contextual en el `MobileHeader Mode=page` del shell con `useCabeceraMovil`.
- * Lo que va en `debajo` (el `BranchBadge`, pestañas) sí se ve en móvil.
+ * Lo que va en `debajo` (pestañas, controles de vista) sí se ve en móvil.
+ *
+ * La sucursal activa NO va debajo del título: ya está en el header global
+ * (escritorio: «Org / Sucursal»). El dueño lo pidió el 2026-12-01; lo fija
+ * `src/__tests__/kit/sinSucursalBajoTitulo.test.ts`.
  *
  * Se mantiene en «cargando»: solo el subtítulo gira el `Loader`.
  */
@@ -81,7 +85,7 @@ export interface PageHeaderProps {
    * Se oculta sola cuando `actual >= total`.
    */
   progreso?: { actual: number; total: number; etiqueta?: string } | null;
-  /** Fila bajo la cabecera (BranchBadge, pestañas): se ve también en móvil. */
+  /** Fila bajo la cabecera (pestañas, vista): se ve también en móvil. Nunca la sucursal activa. */
   debajo?: ReactNode;
   /** `false` para páginas fuera del shell: se dibuja también en móvil. */
   movil?: PageHeaderMovil | false;

@@ -6,7 +6,6 @@ import { useTranslations } from 'next-intl';
 import { Archive, ArchiveRestore, Copy, Eye, Layers, Pause, Pencil, Play, Plus, RefreshCw, Ticket, TriangleAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import {
-  BranchBadgeActiva,
   ChipsOpcion,
   DataTable,
   FilterChips,
@@ -313,7 +312,6 @@ export function CuponesPage() {
         icono={Ticket}
         migas={[migaVentas, { etiqueta: t('titulo') }]}
         subtitulo={subtitulo}
-        debajo={<BranchBadgeActiva />}
         acciones={
           <>
             <button

@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { AlertTriangle, ArrowLeftRight, Download, Plus, Printer, RefreshCw, ScanBarcode, ShieldCheck } from 'lucide-react';
 import {
-  BranchBadgeActiva,
   BulkActionBar,
   DataTable,
   EmptyState,
@@ -338,7 +337,6 @@ export function SerialesPage() {
       icono={ScanBarcode}
       cargando={cargando && !sinSucursal}
       migas={[{ etiqueta: tc('inventario'), href: '/app/inventario' }, { etiqueta: tc('existencias') }]}
-      debajo={<BranchBadgeActiva />}
       acciones={
         sinSucursal ? undefined : (
           <>

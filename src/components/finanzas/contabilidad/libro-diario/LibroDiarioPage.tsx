@@ -10,7 +10,6 @@ import { ReportesContablesService, LineaLibroDiario } from '../ReportesContables
 import { useFormatDate, useOrgTimezone } from '@/lib/context/OrganizationTimezoneContext';
 import { primerDiaDelMesDe } from '@/lib/services/fiscalCalendar';
 import { PageHeaderSkeleton, TableSkeleton } from '@/components/common/PageSkeletons';
-import { BranchBadge } from '@/components/inventario/BranchBadge';
 import { useVisorInforme } from '@/components/reportes/especiales/contextoVisor';
 import { useMonedaOrganizacion } from '@/lib/hooks/useOrgCurrency';
 import { formatNumeroMoneda, type ContextoMoneda } from '@/lib/utils/moneda';
@@ -110,7 +109,6 @@ export function LibroDiarioPage() {
       </div>
       {!visor && (
         <>
-          <BranchBadge className="mb-3" />
           <Card className="dark:bg-gray-800 dark:border-gray-700">
             <CardContent className="py-4">
               <div className="flex flex-col md:flex-row gap-4 items-end">

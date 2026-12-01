@@ -12,7 +12,6 @@ import { useTranslations } from 'next-intl';
 import { Boxes, Building2, CheckCircle2, ClipboardPlus, Package, PackageX, RefreshCw, ScanBarcode } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
-  BranchBadgeActiva,
   DataTable,
   KpiStrip,
   ListCard,
@@ -103,7 +102,6 @@ export function StockSinSerialesPage() {
         icono={PackageX}
         cargando={cargando}
         migas={[{ etiqueta: t('migasInventario'), href: '/app/inventario' }, { etiqueta: t('migasInformes') }]}
-        debajo={<BranchBadgeActiva />}
         acciones={
           <Button variant="outline" size="icon" className="size-10" onClick={recargar} disabled={cargando} aria-label={t('actualizar')} title={t('actualizar')}>
             <RefreshCw className={cargando ? 'size-4 animate-spin' : 'size-4'} aria-hidden />

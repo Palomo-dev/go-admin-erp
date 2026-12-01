@@ -34,7 +34,6 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import {
-  BranchBadgeActiva,
   BulkActionBar,
   DataTable,
   EmptyState,
@@ -443,7 +442,6 @@ export function PorDespacharPage() {
         icono={Truck}
         subtitulo={sede ? t('subtituloSede', { sede }) : t('subtitulo')}
         migas={[{ etiqueta: t('migas.logistica'), href: RUTAS_LOGISTICA.porDespachar }, { etiqueta: t('titulo') }]}
-        debajo={<BranchBadgeActiva tamano="sm" />}
         acciones={
           <>
             <button type="button" className={clasesBoton({ variante: 'secundario', className: 'w-10 px-0' })} onClick={recargar} aria-label={t('actualizar')} title={t('actualizar')}>

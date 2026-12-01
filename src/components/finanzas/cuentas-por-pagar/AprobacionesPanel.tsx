@@ -33,9 +33,11 @@ export interface AprobacionesPanelProps {
   /** En el detalle de una CxP no hace falta repetir proveedor y factura. */
   mostrarCuenta?: boolean;
   id?: string;
+  /** Sin la tarjeta (título y descripción los pone quien lo envuelve: el panel del listado). */
+  sinMarco?: boolean;
 }
 
-export function AprobacionesPanel({ programaciones, moneda, puedeAprobar, onCambio, mostrarCuenta = true, id }: AprobacionesPanelProps) {
+export function AprobacionesPanel({ programaciones, moneda, puedeAprobar, onCambio, mostrarCuenta = true, id, sinMarco = false }: AprobacionesPanelProps) {
   const t = useTranslations('cuentasPorPagar.aprobaciones');
   const te = useTranslations('cuentasPorPagar.errores');
   const { formatPlain, formatDateTime } = useFormatDate();
@@ -91,8 +93,8 @@ export function AprobacionesPanel({ programaciones, moneda, puedeAprobar, onCamb
   const pendientes = programaciones.filter((p) => p.status === 'pending');
   if (pendientes.length === 0) return null;
 
-  return (
-    <Tarjeta id={id} titulo={t('titulo', { n: pendientes.length })} descripcion={t('descripcion')} icono={ShieldCheck} tono="advertencia">
+  const contenido = (
+    <>
       <ul className="flex flex-col divide-y divide-line pb-2">
         {pendientes.map((p) => {
           const propia = !!usuario && p.requested_by === usuario;
@@ -166,6 +168,13 @@ export function AprobacionesPanel({ programaciones, moneda, puedeAprobar, onCamb
         error={errorRechazo}
         onConfirmar={(motivo) => void rechazar(motivo)}
       />
+    </>
+  );
+
+  if (sinMarco) return <div id={id}>{contenido}</div>;
+  return (
+    <Tarjeta id={id} titulo={t('titulo', { n: pendientes.length })} descripcion={t('descripcion')} icono={ShieldCheck} tono="advertencia">
+      {contenido}
     </Tarjeta>
   );
 }

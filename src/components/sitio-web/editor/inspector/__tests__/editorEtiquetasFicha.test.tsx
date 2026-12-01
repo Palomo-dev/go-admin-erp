@@ -61,7 +61,8 @@ describe('Panel «Etiquetas» de la ficha', () => {
     render(<EditorEtiquetasFicha contenido={ENCENDIDO} onCambiar={onCambiar} />);
     const lista = screen.getByRole('list', { name: 'Cuáles' });
     expect(within(lista).getAllByRole('listitem')).toHaveLength(TIPOS_ETIQUETA_FICHA.length);
-    expect(lista.textContent).toMatch(/Envío gratis.*Descuento.*-20 %.*Promociones \(2 X 1, 3 X 2…\).*2 X 1.*Precio por volumen.*Desde 3: −10 %.*776 vendidos/);
+    // Sin promociones en la organización: la muestra genérica, nunca un «2 X 1» inventado (2026-12-01).
+    expect(lista.textContent).toMatch(/Envío gratis.*Descuento.*-20 %.*Promociones \(2 X 1, 3 X 2…\)Promoción.*Precio por volumen.*Desde 3: −10 %.*776 vendidos/);
     fireEvent.click(screen.getByRole('switch', { name: 'Mostrar «Descuento»' }));
     const items = ultimo(onCambiar).labels_items as Array<Record<string, unknown>>;
     expect(items.map((i) => i.id)).toEqual([...TIPOS_ETIQUETA_FICHA]);

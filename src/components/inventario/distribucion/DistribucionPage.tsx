@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { AlertTriangle, ArrowLeftRight, CheckCircle2, Clock, Download, PackageCheck, Plus, Printer, RefreshCw, Send, Truck, Waypoints } from 'lucide-react';
 import {
-  BranchBadgeActiva,
   BulkActionBar,
   DataTable,
   EmptyState,
@@ -322,7 +321,6 @@ export function DistribucionPage() {
       migas={[{ etiqueta: tc('inventario'), href: '/app/inventario' }, { etiqueta: t('titulo') }]}
       debajo={
         <div className="flex flex-wrap items-center gap-2">
-          <BranchBadgeActiva />
           <span className="text-xs text-fg-secondary">{origen ? t('notaOrigen') : t('elegirOrigen')}</span>
         </div>
       }

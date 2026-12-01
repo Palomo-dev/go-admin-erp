@@ -22786,7 +22786,9 @@
         "vencido": "Vencido",
         "alDia": "Al día",
         "proximo": "Próximo vencimiento: {fecha}",
-        "aprobaciones": "Pagos por aprobar"
+        "aprobaciones": "Pagos por aprobar",
+        "proximoVencimiento": "Próximo vencimiento",
+        "enDias": "{n, plural, =0 {Vence hoy} one {En # día} other {En # días}}"
       },
       "filtros": {
         "estado": "Estado",
@@ -37999,7 +38001,9 @@
         "porDefecto": "Usar las secciones recomendadas",
         "arrastrar": "Arrastra para cambiar el orden o usa Alt + flechas",
         "noMover": "Esta sección viene del sitio principal",
-        "soloEstaSede": "Solo en esta sede"
+        "soloEstaSede": "Solo en esta sede",
+        "enPestanas": "Se muestra dentro de «Pestañas de la ficha»",
+        "repetida": "Repetida: la ficha muestra solo la primera"
       },
       "lienzo": {
         "etiqueta": "Vista del sitio",
@@ -38051,7 +38055,9 @@
         "vacioTitulo": "Elige una sección",
         "vacioDescripcion": "Haz clic en una sección de la lista o del lienzo para editar su diseño, contenido y estilo.",
         "quitarChip": "Quitar {valor}",
-        "anadirAChip": "Añadir a {campo}"
+        "anadirAChip": "Añadir a {campo}",
+        "repetidaTitulo": "Repetida: la ficha muestra solo la primera «{nombre}»",
+        "repetidaDescripcion": "Hay otra sección igual más arriba en la lista. Para ver esta, oculta la otra; si sobra, elimina esta."
       },
       "campo": {
         "elegir": "Elige una opción"
@@ -39616,7 +39622,8 @@
           "comodo": "Cómodo (760 px)",
           "todoAncho": "Todo el ancho",
           "tamanoTexto": "Tamaño del texto",
-          "normal": "Normal"
+          "normal": "Normal",
+          "partesConBloque": "Ya tienen su propio bloque en la ficha, así que la descripción no las repite: {partes}."
         },
         "ocultasPorEstilo": "Con «{estilo}» no se usan: {opciones}. Cambia de estilo para verlas.",
         "enPestanas": {
@@ -39653,7 +39660,7 @@
         "muestras": {
           "free_shipping": "Envío gratis",
           "discount": "-20 %",
-          "promotion": "2 X 1",
+          "promotion": "Promoción",
           "volume": "Desde 3: −10 %",
           "sales_count": "776 vendidos",
           "new": "Nuevo",
@@ -51958,7 +51965,11 @@
       "asientoAyuda": "Un solo asiento entre las dos cuentas de bancos",
       "errorCarga": "No se pudo cargar la transferencia",
       "noEncontrada": "Transferencia no encontrada",
-      "volver": "Volver a transferencias"
+      "volver": "Volver a transferencias",
+      "filtros": {
+        "estado": "Estado",
+        "todosEstados": "Todos los estados"
+      }
     },
     "formulario": {
       "tituloMovimiento": "Nuevo movimiento",

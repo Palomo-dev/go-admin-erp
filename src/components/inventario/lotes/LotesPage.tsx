@@ -6,7 +6,6 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { AlertTriangle, Download, GitBranch, History, Layers, PackageMinus, Pencil, Plus, RefreshCw, SlidersHorizontal, Trash2 } from 'lucide-react';
 import {
-  BranchBadgeActiva,
   BulkActionBar,
   DataTable,
   EmptyState,
@@ -382,7 +381,6 @@ export function LotesPage() {
       icono={Layers}
       cargando={cargando && estadoError === null && !alcance.sinSucursal}
       migas={[{ etiqueta: t('migas.inventario'), href: '/app/inventario' }, { etiqueta: t('migas.existencias') }]}
-      debajo={<BranchBadgeActiva />}
       acciones={
         alcance.sinSucursal || estadoError === 'sinPermiso' ? undefined : (
           <>

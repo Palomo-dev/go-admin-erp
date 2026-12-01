@@ -5,7 +5,6 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { AlertTriangle, ArrowDown, ArrowUp, Check, ChefHat, CircleCheck, Download, Factory, Play, Plus, RefreshCw } from 'lucide-react';
 import {
-  BranchBadgeActiva,
   BulkActionBar,
   CampoFecha,
   DataTable,
@@ -293,7 +292,6 @@ export function ProduccionPage() {
       migas={[{ etiqueta: tc('inventario'), href: '/app/inventario' }, { etiqueta: t('titulo') }]}
       debajo={
         <div className="flex flex-wrap items-center gap-2">
-          <BranchBadgeActiva />
           <span className="text-xs text-fg-secondary">{t('lemaSucursal')}</span>
         </div>
       }

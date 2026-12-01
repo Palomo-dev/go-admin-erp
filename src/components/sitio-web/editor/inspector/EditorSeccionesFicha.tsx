@@ -52,6 +52,7 @@ import {
   TITULOS_PARTES_POR_DEFECTO,
   TITULO_RELACIONADOS_POR_DEFECTO,
   TONOS_MULTICOLOR,
+  bloquesFichaRepetidos,
   conClave,
   espacioBeneficios,
   leerItemsBeneficios,
@@ -129,8 +130,11 @@ export interface SeccionDePagina {
 /**
  * Id del bloque «Pestañas de la ficha» que muestra `tipo` dentro de una pestaña, o `null`. La misma
  * regla de la tienda (`planPestanasFicha`): ambos visibles y `tipo` en las pestañas del bloque.
+ * Con `id`, además, ese bloque tiene que ser el que va a la pestaña: uno repetido
+ * (`bloquesFichaRepetidos`, una segunda «Descripción de Producto») no se pinta en ninguna parte.
  */
-export function bloquePestanasQueMuestra(secciones: readonly SeccionDePagina[] | null | undefined, tipo: string): string | null {
+export function bloquePestanasQueMuestra(secciones: readonly SeccionDePagina[] | null | undefined, tipo: string, id?: string): string | null {
+  if (id !== undefined && bloquesFichaRepetidos(secciones).has(id)) return null;
   const visibles = (secciones ?? []).filter((s) => s.is_visible !== false);
   const nav = visibles.find((s) => s.section_type === 'product_anchor_nav');
   if (!nav || !esDestinoPestanaFicha(tipo) || !visibles.some((s) => s.section_type === tipo)) return null;
@@ -911,7 +915,7 @@ export interface DescripcionEnPestanas {
 /** Las cuatro formas de la descripción: siempre las cuatro, con o sin «Pestañas de la ficha». */
 const ESTILOS_EDITOR_DESCRIPCION = ['ver_mas', 'pestanas', 'acordeon', 'tabla'] as const;
 
-function PanelDescripcion({ pestana, contenido, onCambiar, enPestanas }: { pestana: PestanaPanelFicha; contenido: Record<string, unknown>; onCambiar: Cambiar; enPestanas?: DescripcionEnPestanas | null }) {
+function PanelDescripcion({ pestana, contenido, onCambiar, enPestanas, partesConBloque = [] }: { pestana: PestanaPanelFicha; contenido: Record<string, unknown>; onCambiar: Cambiar; enPestanas?: DescripcionEnPestanas | null; partesConBloque?: readonly ParteDescripcion[] }) {
   const t = useT();
   const o = useMemo(() => leerOpcionesDescripcion(contenido), [contenido]);
   const k = CLAVES_DESCRIPCION;
@@ -928,6 +932,9 @@ function PanelDescripcion({ pestana, contenido, onCambiar, enPestanas }: { pesta
   // Partes: con pestañas, las pestañas del bloque (una sola fuente de verdad).
   const pestanas: ItemPestanaFicha[] = enPestanas ? (enPestanas.items ?? normalizarPestanasAncla({}).items.map((i) => ({ ...i }))) : [];
   const partesVigentes: ParteDescripcion[] = enPestanas ? partesDePestanas(pestanas) : o.partes;
+  // Sin pestañas: las partes marcadas que ya pinta su propio bloque en la ficha (la tienda no las
+  // repite en la descripción; `partesConBloquePropio`). Se dice aquí en vez de esconder el chip.
+  const conBloquePropio = enPestanas ? [] : o.partes.filter((p) => partesConBloque.includes(p));
   const nombrePestana = (target: string) => {
     const parte = parteDePestana(target);
     return parte ? o.titulos[parte] : t('enPestanas.resenas');
@@ -971,7 +978,15 @@ function PanelDescripcion({ pestana, contenido, onCambiar, enPestanas }: { pesta
             opciones={PARTES_DESCRIPCION.map((p) => ({ valor: p, etiqueta: nombreParte(p) }))}
             valores={o.partes}
             onCambiar={(v) => ponerNueva(k.partes, v.length ? v : ['descripcion'])}
-            ayuda={t('descripcion.ayudaPartes')}
+            ayuda={
+              conBloquePropio.length > 0 ? (
+                <>
+                  {t('descripcion.ayudaPartes')} {t('descripcion.partesConBloque', { partes: conBloquePropio.map(nombreParte).join(', ') })}
+                </>
+              ) : (
+                t('descripcion.ayudaPartes')
+              )
+            }
           />
         )}
         {usa('abierta', t('descripcion.abierta')) && partesVigentes.length > 0 && (
@@ -1085,6 +1100,8 @@ export interface PanelSeccionFichaProps {
   onCambiar: Cambiar;
   /** Descripción: va dentro de «Pestañas de la ficha» (aviso; estilo y partes cambian ese bloque). */
   enPestanas?: DescripcionEnPestanas | null;
+  /** Descripción: partes que ya pinta su propio bloque visible en la ficha (no se repiten). */
+  partesConBloque?: readonly ParteDescripcion[];
   /**
    * Reseñas: `website_settings.reviews_default_source` si los ajustes del sitio ya lo traen (puede
    * ser `null`); `undefined` = no se sabe y el panel lo pide a la ruta de ajustes de reseñas.
@@ -1093,12 +1110,12 @@ export interface PanelSeccionFichaProps {
 }
 
 /** Panel de la pestaña dada para una de las cuatro secciones de la ficha. */
-export function PanelSeccionFicha({ tipo, pestana, contenido, onCambiar, origenTiendaResenas, enPestanas }: PanelSeccionFichaProps) {
+export function PanelSeccionFicha({ tipo, pestana, contenido, onCambiar, origenTiendaResenas, enPestanas, partesConBloque }: PanelSeccionFichaProps) {
   const cuerpo =
     tipo === 'product_benefits' ? <PanelBeneficios pestana={pestana} contenido={contenido} onCambiar={onCambiar} />
       : tipo === 'product_reviews' ? <PanelResenas pestana={pestana} contenido={contenido} onCambiar={onCambiar} origenTiendaInicial={origenTiendaResenas} />
         : tipo === 'related_products' ? <PanelRelacionados pestana={pestana} contenido={contenido} onCambiar={onCambiar} />
-          : <PanelDescripcion pestana={pestana} contenido={contenido} onCambiar={onCambiar} enPestanas={enPestanas} />;
+          : <PanelDescripcion pestana={pestana} contenido={contenido} onCambiar={onCambiar} enPestanas={enPestanas} partesConBloque={partesConBloque} />;
   return (
     <div className="flex flex-col gap-4" data-panel-seccion-ficha={`${tipo}:${pestana}`}>
       {cuerpo}

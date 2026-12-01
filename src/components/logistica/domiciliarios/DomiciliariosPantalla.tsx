@@ -14,7 +14,6 @@ import { useTranslations } from 'next-intl';
 import { textoVehiculoPersona } from './textoVehiculo';
 import { Bike, Eye, HandCoins, Phone, Plus, Power, RefreshCw, Users } from 'lucide-react';
 import {
-  BranchBadgeActiva,
   DataTable,
   KpiStrip,
   ListCard,
@@ -228,7 +227,6 @@ export function DomiciliariosPantalla() {
         icono={Bike}
         migas={[{ etiqueta: t('migaLogistica') }, { etiqueta: t('titulo') }]}
         cargando={estado === 'cargando'}
-        debajo={<BranchBadgeActiva />}
         acciones={
           <>
             <button type="button" onClick={recargar} aria-label={t('acciones.recargar')} className={clasesBoton({ variante: 'secundario' })}>

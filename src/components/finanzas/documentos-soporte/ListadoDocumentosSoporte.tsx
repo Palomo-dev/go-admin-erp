@@ -21,7 +21,6 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { AlertTriangle, ArrowDown, ArrowUp, Download, Eye, FileCheck, FileText, Pencil, Plus, Printer, Send, Trash2 } from 'lucide-react';
 import {
-  BranchBadgeActiva,
   ChipDocumento,
   ConfirmDialog,
   DataTable,
@@ -338,7 +337,6 @@ export function ListadoDocumentosSoporte() {
         icono={FileCheck}
         cargando={cargando}
         migas={[{ etiqueta: t('migas.finanzas'), href: '/app/finanzas' }, { etiqueta: t('migas.facturacion') }, { etiqueta: t('listado.titulo') }]}
-        debajo={<BranchBadgeActiva />}
         acciones={
           <>
             <button type="button" onClick={() => void exportar()} disabled={exportando || total === 0} className={clasesBoton({ variante: 'secundario' })}>

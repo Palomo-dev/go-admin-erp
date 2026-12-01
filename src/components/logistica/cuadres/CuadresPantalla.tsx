@@ -17,7 +17,6 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Ban, Clock, Download, HandCoins, RefreshCw, Scale, TriangleAlert, Wallet } from 'lucide-react';
 import {
-  BranchBadgeActiva,
   DataTable,
   Dialogo,
   DialogoMotivo,
@@ -356,7 +355,6 @@ export function CuadresPantalla() {
         icono={HandCoins}
         migas={[{ etiqueta: t('migaLogistica') }, { etiqueta: t('titulo') }]}
         cargando={estado === 'cargando'}
-        debajo={<BranchBadgeActiva />}
         acciones={
           <>
             <button type="button" onClick={recargar} aria-label={t('acciones.recargar')} className={clasesBoton({ variante: 'secundario' })}>

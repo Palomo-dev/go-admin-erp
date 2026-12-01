@@ -25,7 +25,7 @@ import { useBranch } from '@/lib/context/BranchContext';
 import { useFormatDate } from '@/lib/context/OrganizationTimezoneContext';
 import { toast } from '@/components/ui/use-toast';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { BranchBadgeActiva, Pagination, calcularRango, useListadoServidor, type AccionFila } from '@/components/kit';
+import { Pagination, calcularRango, useListadoServidor, type AccionFila } from '@/components/kit';
 import { useFormatoEntero } from '@/components/kit/useIdiomaKit';
 import { textosExportacion } from './importar/exportarCatalogoCsv';
 
@@ -746,11 +746,6 @@ const CatalogoProductos: React.FC = () => {
         buscando={backgroundLoading && !loading && busquedaServidor !== ''}
         totalResultados={ordenados.length}
       />
-
-      {/* La sucursal manda en el stock que se ve; en escritorio va en el subtítulo. */}
-      <div className="lg:hidden">
-        <BranchBadgeActiva />
-      </div>
 
       <ProductosTable
         vista={vista}

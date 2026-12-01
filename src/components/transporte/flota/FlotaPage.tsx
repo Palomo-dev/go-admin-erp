@@ -23,7 +23,6 @@ import { useTranslations } from 'next-intl';
 import { AlertTriangle, Archive, Bus, Download, Eye, FileCheck2, FileUp, Paperclip, RefreshCw, User } from 'lucide-react';
 import {
   AvisoTonal,
-  BranchBadgeActiva,
   BulkActionBar,
   DataTable,
   EmptyState,
@@ -294,7 +293,6 @@ export function FlotaPage() {
         icono={Bus}
         subtitulo={t('subtitulo')}
         migas={[{ etiqueta: t('migas.transporte'), href: '/app/transporte/viajes' }, { etiqueta: t('titulo') }]}
-        debajo={<BranchBadgeActiva tamano="sm" />}
         acciones={
           <>
             <button type="button" className={clasesBoton({ variante: 'secundario', className: 'w-10 px-0' })} onClick={recargar} aria-label={t('actualizar')} title={t('actualizar')}>

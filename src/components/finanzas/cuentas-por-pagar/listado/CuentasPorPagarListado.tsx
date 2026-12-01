@@ -13,24 +13,22 @@
  * - «Exportar a banca» reutiliza `ExportarBancaModal` con la selección.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { AlertTriangle, CalendarClock, CheckCircle2, ClipboardList, Download, Eye, FileText, Landmark, ReceiptText, ScrollText, ShieldCheck, Wallet } from 'lucide-react';
 import {
   AccionRapida,
-  BranchBadgeActiva,
   BulkActionBar,
   ChipDocumento,
   DataTable,
   FilterChips,
   FilterPanel,
   FormField,
-  KpiCompacto,
   KpiStrip,
   ListCard,
   ListToolbar,
   PageHeader,
+  PanelAdaptable,
   Pagination,
   RowActionsMenu,
   SearchInput,
@@ -48,6 +46,7 @@ import {
   TRAMOS_ANTIGUEDAD,
 } from '@/components/kit';
 import { useFormatoEntero } from '@/components/kit/useIdiomaKit';
+import { cn } from '@/utils/Utils';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toastError, toastSuccess } from '@/components/ui/use-toast';
@@ -57,6 +56,7 @@ import { useMonedaOrganizacion } from '@/lib/hooks/useOrgCurrency';
 import { getOrganizationId } from '@/lib/hooks/useOrganization';
 import { usePermisosFinanzas } from '@/lib/finanzas/usePermisosFinanzas';
 import { crearFormateadorMoneda } from '@/lib/utils/moneda';
+import { diasEntre } from '@/lib/finanzas/tesoreria/posicionTesoreria';
 import {
   buscarProveedores,
   listarCxp,
@@ -112,6 +112,8 @@ function filtrosServidor(l: ListadoServidor, branch: number | null): Omit<Filtro
 export default function CuentasPorPagarListado() {
   const router = useRouter();
   const t = useTranslations('cuentasPorPagar');
+  const tAprob = useTranslations('cuentasPorPagar.aprobaciones');
+  const tCartera = useTranslations('cartera');
   const entero = useFormatoEntero();
   const moneda = useMonedaOrganizacion();
   const permisos = usePermisosFinanzas();
@@ -151,6 +153,7 @@ export default function CuentasPorPagarListado() {
   const [banca, setBanca] = useState(false);
   const [exportando, setExportando] = useState(false);
   const [proveedorElegido, setProveedorElegido] = useState<ProveedorPicker | null>(null);
+  const [verAprobaciones, setVerAprobaciones] = useState(false);
   const recargar = useCallback(() => setRecarga((n) => n + 1), []);
 
   const filtros = filtrosServidor(l, branchFilter ?? null);
@@ -366,6 +369,11 @@ export default function CuentasPorPagarListado() {
 
   const estadoTabla = cargando ? 'cargando' : error ? 'error' : filas.length === 0 && l.hayCriterios ? 'sinResultados' : 'listo';
   const pendientesAprobar = aprobaciones.filter((p) => p.status === 'pending').length;
+  const diasProximo = resumen?.proximo_vencimiento ? diasEntre(getToday(), resumen.proximo_vencimiento) : null;
+  const accionesMenu: AccionFila[] = [
+    { id: 'facturas', etiqueta: t('listado.facturas'), icono: ReceiptText, onSelect: () => router.push(RUTA_COMPRAS_FINANZAS) },
+    { id: 'csv', etiqueta: t('listado.exportar.csv'), icono: FileText, onSelect: () => void exportarCsv(false), deshabilitada: exportando, motivo: t('listado.exportar.exportando') },
+  ];
 
   return (
     <div className="flex flex-col gap-4 lg:gap-5">
@@ -374,29 +382,33 @@ export default function CuentasPorPagarListado() {
         subtitulo={t('listado.subtitulo', { n: entero(total) })}
         icono={ClipboardList}
         cargando={cargando}
-        migas={[{ etiqueta: t('migas.finanzas'), href: '/app/finanzas' }, { etiqueta: t('titulo') }]}
-        debajo={<BranchBadgeActiva />}
+        migas={[{ etiqueta: t('migas.finanzas'), href: '/app/finanzas' }, { etiqueta: tCartera('migas.cartera') }, { etiqueta: t('titulo') }]}
         acciones={
           <>
             {pendientesAprobar > 0 && (
-              <Link href="#aprobaciones" className={clasesBoton({ variante: 'secundario' })}>
+              <button type="button" onClick={() => setVerAprobaciones(true)} className={clasesBoton({ variante: 'secundario' })}>
                 <ShieldCheck aria-hidden="true" className="size-4" strokeWidth={1.5} />
                 {t('listado.aprobaciones', { n: pendientesAprobar })}
-              </Link>
+              </button>
             )}
-            <Link href={RUTA_COMPRAS_FINANZAS} className={clasesBoton({ variante: 'secundario' })}>
-              <ReceiptText aria-hidden="true" className="size-4" strokeWidth={1.5} />
-              {t('listado.facturas')}
-            </Link>
-            <RowActionsMenu
-              orientacion="horizontal"
-              tamano="md"
-              titulo={t('titulo')}
-              acciones={[{ id: 'csv', etiqueta: t('listado.exportar.csv'), icono: FileText, onSelect: () => void exportarCsv(false), deshabilitada: exportando, motivo: t('listado.exportar.exportando') }]}
-            />
+            {/* Figma 451:220244: «Aprobaciones» y «⋯»; «Facturas de compra» y el CSV van dentro del «⋯». */}
+            <RowActionsMenu orientacion="horizontal" tamano="md" titulo={t('titulo')} acciones={accionesMenu} />
           </>
         }
-        movil={{ accionesEnFila: true, subtitulo: t('listado.subtitulo', { n: entero(total) }) }}
+        // Celular (Figma 452:222283): «N cuentas · total» bajo el título y todo en el «⋯» del MobileHeader.
+        movil={{
+          subtitulo: resumen ? [t('listado.subtitulo', { n: entero(total) }), formatearBase(resumen.total_por_pagar)].join(' · ') : t('listado.subtitulo', { n: entero(total) }),
+          menu: [
+            {
+              id: 'aprobaciones',
+              etiqueta: t('listado.aprobaciones', { n: pendientesAprobar }),
+              icono: ShieldCheck,
+              onSelect: () => setVerAprobaciones(true),
+              oculta: pendientesAprobar === 0,
+            },
+            ...accionesMenu,
+          ],
+        }}
       />
 
       <KpiStrip etiqueta={t('listado.kpis.etiqueta')} className="hidden sm:grid">
@@ -408,6 +420,14 @@ export default function CuentasPorPagarListado() {
           detalle={resumen ? t('listado.kpis.cuentas', { n: entero(resumen.cuentas) }) : undefined}
         />
         <StatCard
+          etiqueta={t('listado.kpis.alDia')}
+          icono={CheckCircle2}
+          cargando={!resumen}
+          valor={formatearBase(resumen?.al_dia ?? 0)}
+          detalle={resumen ? t('listado.kpis.cuentas', { n: entero(Math.max(0, resumen.cuentas - resumen.vencidas)) }) : undefined}
+          onClick={() => l.setFiltro('tramo', 'al_dia')}
+        />
+        <StatCard
           etiqueta={t('listado.kpis.vencido')}
           icono={AlertTriangle}
           cargando={!resumen}
@@ -417,46 +437,15 @@ export default function CuentasPorPagarListado() {
           onClick={() => l.setFiltro('estado', 'vencida')}
         />
         <StatCard
-          etiqueta={t('listado.kpis.alDia')}
-          icono={CheckCircle2}
+          etiqueta={t('listado.kpis.proximoVencimiento')}
+          icono={CalendarClock}
           cargando={!resumen}
-          valor={formatearBase(resumen?.al_dia ?? 0)}
-          detalle={resumen?.proximo_vencimiento ? t('listado.kpis.proximo', { fecha: formatDate(resumen.proximo_vencimiento) }) : undefined}
-        />
-        <StatCard
-          etiqueta={t('listado.kpis.aprobaciones')}
-          icono={ShieldCheck}
-          cargando={!resumen}
-          valor={resumen ? entero(resumen.aprobaciones_pendientes) : '—'}
-          tono={resumen && resumen.aprobaciones_pendientes > 0 ? 'advertencia' : 'neutro'}
-          href={resumen && resumen.aprobaciones_pendientes > 0 ? '#aprobaciones' : undefined}
+          valor={resumen?.proximo_vencimiento ? formatDate(resumen.proximo_vencimiento) : '—'}
+          detalle={diasProximo !== null && !Number.isNaN(diasProximo) ? t('listado.kpis.enDias', { n: diasProximo }) : undefined}
         />
       </KpiStrip>
 
-      {/* Móvil: una franja de cifras en lugar de las cuatro tarjetas (Figma KpiCompacto, patrón Y6). */}
-      <KpiCompacto
-        className="sm:hidden"
-        etiqueta={t('listado.kpis.etiqueta')}
-        cargando={!resumen}
-        cifras={[
-          { id: 'porPagar', etiqueta: t('listado.kpis.porPagar'), valor: formatearBase(resumen?.total_por_pagar ?? 0) },
-          {
-            id: 'vencido',
-            etiqueta: t('listado.kpis.vencido'),
-            valor: formatearBase(resumen?.vencida ?? 0),
-            tono: resumen && resumen.vencidas > 0 ? 'peligro' : 'neutro',
-            onClick: () => l.setFiltro('estado', 'vencida'),
-          },
-          {
-            id: 'aprobaciones',
-            etiqueta: t('listado.kpis.aprobaciones'),
-            valor: resumen ? entero(resumen.aprobaciones_pendientes) : '—',
-            tono: resumen && resumen.aprobaciones_pendientes > 0 ? 'advertencia' : 'neutro',
-            href: resumen && resumen.aprobaciones_pendientes > 0 ? '#aprobaciones' : undefined,
-          },
-        ]}
-      />
-
+      {/* En el celular no van cifras aparte (Figma 452:222283): el total sale en el subtítulo y la banda de antigüedad filtra. */}
       {/* En escritorio la banda sigue arriba. En el celular se usa la de abajo, después de los chips. */}
       <BandaAntiguedad
         className="hidden md:flex"
@@ -465,8 +454,6 @@ export default function CuentasPorPagarListado() {
         seleccionado={l.filtros.tramo ?? null}
         onSeleccionar={(k) => l.setFiltro('tramo', k)}
       />
-
-      <AprobacionesPanel id="aprobaciones" programaciones={aprobaciones} moneda={moneda} puedeAprobar={permisos.aprobar} onCambio={recargar} />
 
       <ListToolbar
         busqueda={
@@ -572,23 +559,48 @@ export default function CuentasPorPagarListado() {
             </>
           );
         }}
+        // Celular (Figma 452:222283): documento · NIT, antigüedad y estado, saldo y vencimiento
+        // a la derecha, y «Registrar pago» + «Programar» en la tarjeta.
         tarjetaMovil={(f, ctx) => (
           <ListCard
             icono={ClipboardList}
             titulo={f.supplier_name}
-            subtitulo={f.number_ext ? t('listado.factura', { numero: f.number_ext }) : undefined}
-            meta={
-              <span className={f.dias_vencida && f.dias_vencida > 0 ? 'text-danger-text' : undefined}>
+            subtitulo={[f.number_ext ?? (f.po_id ? `OC-${f.po_id}` : null), f.supplier_nit].filter(Boolean).join(' · ') || undefined}
+            etiquetas={
+              <>
+                {f.tramo && (
+                  <Badge tono={f.tramo === 'al_dia' || f.tramo === 'd1_30' ? TONO_TRAMO[f.tramo] : 'peligro'} tamano="sm">
+                    {t(`antiguedad.tramos.${f.tramo}`)}
+                  </Badge>
+                )}
+                <StatusBadge estado={estadoBadge(f)} etiqueta={etiquetaEstado(f)} />
+              </>
+            }
+            valor={<span className={f.dias_vencida && f.dias_vencida > 0 ? 'text-danger-text' : undefined}>{formatear(f.balance, f.currency)}</span>}
+            estado={
+              <span className={cn('whitespace-nowrap text-xs', f.dias_vencida && f.dias_vencida > 0 ? 'text-danger-text' : 'text-fg-secondary')}>
                 {f.dias_vencida && f.dias_vencida > 0 ? t('listado.vencidaHace', { dias: entero(f.dias_vencida) }) : t('listado.vence', { fecha: formatDate(f.due_date) })}
               </span>
             }
-            valor={formatear(f.balance, f.currency)}
-            estado={<StatusBadge estado={estadoBadge(f)} etiqueta={etiquetaEstado(f)} />}
             acciones={accionesDe(f)}
             onClick={() => router.push(`${RUTA_CXP}/${f.id}`)}
             seleccionable={ctx.modoSeleccion}
             seleccionado={ctx.seleccionado}
             onSeleccionChange={ctx.alternar}
+            pie={
+              !ctx.modoSeleccion && abierta(f) && permisos.crear ? (
+                <>
+                  <button type="button" onClick={() => setPagando(f)} className={clasesBoton({ variante: 'primario', tamano: 'sm' })}>
+                    <Wallet aria-hidden="true" className="size-4" strokeWidth={1.5} />
+                    {t('listado.acciones.pagar')}
+                  </button>
+                  <button type="button" onClick={() => setProgramando(f)} className={clasesBoton({ variante: 'secundario', tamano: 'sm' })}>
+                    <CalendarClock aria-hidden="true" className="size-4" strokeWidth={1.5} />
+                    {t('listado.acciones.programar')}
+                  </button>
+                </>
+              ) : undefined
+            }
           />
         )}
         vacio={{ titulo: t('listado.vacio.titulo'), descripcion: t('listado.vacio.descripcion'), icono: ClipboardList, accion: { etiqueta: t('listado.facturas'), href: RUTA_COMPRAS_FINANZAS, icono: ReceiptText } }}
@@ -645,6 +657,17 @@ export default function CuentasPorPagarListado() {
           proveedorNombre={estadoCuenta.supplier_name}
         />
       )}
+      {/* Figma no trae el panel: los pagos por aprobar se abren desde «Aprobaciones» del header, no en medio de la lista. */}
+      <PanelAdaptable
+        abierto={verAprobaciones && pendientesAprobar > 0}
+        onAbiertoChange={setVerAprobaciones}
+        titulo={tAprob('titulo', { n: pendientesAprobar })}
+        descripcion={tAprob('descripcion')}
+        icono={ShieldCheck}
+        ancho={672}
+      >
+        <AprobacionesPanel sinMarco programaciones={aprobaciones} moneda={moneda} puedeAprobar={permisos.aprobar} onCambio={recargar} />
+      </PanelAdaptable>
       <ExportarBancaModal
         cuentasSeleccionadas={[...seleccion]}
         isOpen={banca}

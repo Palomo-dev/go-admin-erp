@@ -6,7 +6,6 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Download, FileText, GitBranch, Layers, RefreshCw, ScanBarcode, ScanLine } from 'lucide-react';
 import {
-  BranchBadgeActiva,
   DataTable,
   EmptyState,
   KpiStrip,
@@ -172,7 +171,6 @@ export function TrazabilidadPage() {
       icono={GitBranch}
       cargando={estado === 'cargando'}
       migas={[{ etiqueta: t('migas.inventario'), href: '/app/inventario' }, { etiqueta: t('migas.informes') }]}
-      debajo={<BranchBadgeActiva />}
       acciones={
         <>
           <Button variant="outline" size="icon" className="size-10" onClick={recargar} disabled={!codigo} aria-label={t('actualizar')} title={t('actualizar')}>

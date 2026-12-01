@@ -9,7 +9,6 @@ import { Label } from '@/components/ui/label';
 import { ReportesContablesService, BalanceSheetRow, type ModoBalance } from '../ReportesContablesService';
 import { useFormatDate, useOrgTimezone } from '@/lib/context/OrganizationTimezoneContext';
 import { PageHeaderSkeleton, StatsSkeleton, CardListSkeleton } from '@/components/common/PageSkeletons';
-import { BranchBadge } from '@/components/inventario/BranchBadge';
 import { useVisorInforme } from '@/components/reportes/especiales/contextoVisor';
 import { useMonedaOrganizacion } from '@/lib/hooks/useOrgCurrency';
 import { formatNumeroMoneda, type ContextoMoneda } from '@/lib/utils/moneda';
@@ -157,7 +156,6 @@ export function BalanceGeneralPage() {
             </div>
           </div>
 
-          <BranchBadge className="mb-3" />
         </>
       )}
 

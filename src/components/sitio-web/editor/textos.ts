@@ -74,6 +74,8 @@ export const TEXTOS_EDITOR = {
     encabezado: 'Encabezado',
     pie: 'Pie de página',
     soloEstaSede: 'Solo en esta sede',
+    enPestanas: 'Se muestra dentro de «Pestañas de la ficha»',
+    repetida: 'Repetida: la ficha muestra solo la primera',
     duplicar: 'Duplicar',
     subir: 'Subir',
     bajar: 'Bajar',
@@ -109,6 +111,8 @@ export const TEXTOS_EDITOR = {
     },
   },
   inspector: {
+    repetidaTitulo: 'Repetida: la ficha muestra solo la primera «{nombre}»',
+    repetidaDescripcion: 'Hay otra sección igual más arriba en la lista. Para ver esta, oculta la otra; si sobra, elimina esta.',
     etiqueta: 'Inspector: {nombre}',
     tituloSede: '{nombre} · {sede}',
     tipoVariante: '{tipo} · variante «{variante}»',

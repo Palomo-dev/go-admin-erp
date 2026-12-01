@@ -40,7 +40,6 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import {
-  BranchBadgeActiva,
   BulkActionBar,
   DataTable,
   DateRangeButton,
@@ -551,7 +550,6 @@ export function EnviosPage() {
         subtitulo={sede ? t('subtituloSede', { sede }) : t('subtitulo')}
         cargando={cargando && filas.length === 0}
         migas={[{ etiqueta: t('migas.logistica'), href: RUTAS_LOGISTICA.porDespachar }, { etiqueta: t('titulo') }]}
-        debajo={<BranchBadgeActiva tamano="sm" />}
         acciones={
           <>
             <AtajoConfigurar seccion={SECCION_CONFIGURACION_LOGISTICA} />

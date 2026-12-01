@@ -10,8 +10,15 @@
  * sede»; las que comparte con el sitio principal no llevan etiqueta ni candado (el primer cambio
  * pregunta si va solo a la sede o a todas). El candado queda solo en el encabezado y el pie
  * globales. Arrastrar usa `useArrastreArbol` del kit y, con teclado, Alt + ↑/↓.
+ *
+ * Ficha de producto (2026-12-01): la fila dice dónde sale el bloque si no es en su sitio, con las
+ * mismas reglas de la tienda. «Se muestra dentro de «Pestañas de la ficha»» (`bloquePestanasQueMuestra`,
+ * la regla del aviso del inspector) y «Repetida: la ficha muestra solo la primera» para un segundo
+ * bloque del mismo tipo (`bloquesFichaRepetidos`). Cada fila conserva su ojo: ocultar la primera
+ * pasa el turno a la repetida.
  */
 import { ArrowDown, ArrowUp, Copy, History, Layers, Plus, Trash2, Wand2 } from 'lucide-react';
+import { useMemo } from 'react';
 import { cn } from '@/utils/Utils';
 import { clasesBoton, useArrastreArbol, type AccionFila } from '@/components/kit';
 import type { WebsitePageSection } from '@/lib/services/websitePageBuilderService';
@@ -19,6 +26,8 @@ import { SortableRow } from '@/components/sitio-web/ui/SortableRow';
 import { DeviceVisibilityChip } from '@/components/sitio-web/ui/DeviceVisibilityChip';
 import { visibilidadDeSeccion } from '@/lib/website/v2/estiloSeccion';
 import { iconoDeSeccion, nombreEnLista } from './iconosSeccion';
+import { bloquePestanasQueMuestra } from './inspector/EditorSeccionesFicha';
+import { bloquesFichaRepetidos } from '@/lib/website/v2/seccionesFicha';
 import type { AmbitoSede, ZonaGlobal } from './useEditorSitio';
 import { useTextosEditor } from './textos';
 
@@ -57,6 +66,14 @@ export function ListaSecciones(p: ListaSeccionesProps) {
     ayuda: t('lista.arrastrar'),
   });
 
+  // Bloques de la ficha que la tienda no pinta en su sitio: repetidos o dentro de las pestañas.
+  const repetidos = useMemo(() => bloquesFichaRepetidos(p.secciones), [p.secciones]);
+  const notaFicha = (s: WebsitePageSection): string | null => {
+    if (repetidos.has(s.id)) return t('lista.repetida');
+    if (s.is_visible && bloquePestanasQueMuestra(p.secciones, s.section_type, s.id)) return t('lista.enPestanas');
+    return null;
+  };
+
   return (
     <nav aria-label={t('lista.titulo', { pagina: p.tituloPagina })} className={cn('flex min-h-0 flex-col bg-surface', p.className)}>
       <div className="px-4 pb-2 pt-4">
@@ -78,6 +95,7 @@ export function ListaSecciones(p: ListaSeccionesProps) {
           const soloSede = ambito === 'personalizada' || ambito === 'solo-esta-sede';
           const vis = visibilidadDeSeccion(s);
           const fina = s.is_visible && !(vis.computador && vis.tableta && vis.celular);
+          const nota = notaFicha(s);
           const acciones: AccionFila[] = [
             { id: 'duplicar', etiqueta: t('lista.duplicar'), icono: Copy, onSelect: () => p.onDuplicar(s.id) },
             { id: 'subir', etiqueta: t('lista.subir'), icono: ArrowUp, onSelect: () => p.onMover(i, i - 1), oculta: i === 0 },
@@ -96,9 +114,10 @@ export function ListaSecciones(p: ListaSeccionesProps) {
               etiqueta={nombre}
               icono={iconoDeSeccion(s.section_type)}
               detalle={
-                soloSede || fina ? (
+                soloSede || fina || nota ? (
                   <span className="inline-flex min-w-0 items-center gap-2">
                     {soloSede && <span className="truncate text-fg-secondary">{t('lista.soloEstaSede')}</span>}
+                    {nota && <span className="truncate text-fg-secondary" data-nota-ficha="">{nota}</span>}
                     {fina && <DeviceVisibilityChip visibilidad={vis} />}
                   </span>
                 ) : undefined

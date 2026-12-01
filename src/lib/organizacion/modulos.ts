@@ -9,6 +9,10 @@
  *   (la misma cuenta que `validate_module_activation`: tope del plan menos
  *   los básicos activos).
  * - Sin plan: «Disponible en el plan X», con X el plan activo más barato.
+ * - Los módulos del TIPO de la organización (`organization_type_modules`,
+ *   leídos con `fn_modulos_del_tipo`) no cuentan contra el cupo y se pueden
+ *   encender sin importar el plan: es la misma regla de
+ *   `validate_module_activation` (migración 20261201070000).
  *
  * Los grupos («verticales») salen de la sección del módulo en el catálogo de
  * navegación (`src/lib/navigation/catalog.ts`): no hay otra lista de módulos.
@@ -83,6 +87,16 @@ export interface ContextoModulos {
   activos: ReadonlySet<string>;
   plan: PlanModulos | null;
   planes: readonly PlanModulos[];
+  /**
+   * Módulos del tipo de la organización (`fn_modulos_del_tipo`). No cuentan
+   * contra el cupo y se encienden sin importar el plan. Ausente = ninguno.
+   */
+  delTipo?: ReadonlySet<string>;
+}
+
+/** ¿Es un módulo del tipo de la organización? (fuera del cupo del plan). */
+export function esDelTipo(ctx: Pick<ContextoModulos, 'delTipo'>, codigo: string): boolean {
+  return ctx.delTipo?.has(codigoCanonico(codigo)) === true;
 }
 
 /** Cuántos opcionales caben (tope del plan − básicos activos), `null` = sin tope. */
@@ -93,13 +107,16 @@ export function cupoOpcionales(ctx: Pick<ContextoModulos, 'modulos' | 'plan'>): 
   return Math.max(0, max - basicos);
 }
 
-export function opcionalesActivos(ctx: Pick<ContextoModulos, 'modulos' | 'activos'>): number {
-  return ctx.modulos.filter((m) => !m.is_core && ctx.activos.has(m.code)).length;
+/** Opcionales encendidos que cuentan contra el cupo: ni básicos ni del tipo de la organización. */
+export function opcionalesActivos(ctx: Pick<ContextoModulos, 'modulos' | 'activos' | 'delTipo'>): number {
+  return ctx.modulos.filter((m) => !m.is_core && ctx.activos.has(m.code) && !esDelTipo(ctx, m.code)).length;
 }
 
 export function estadoModulo(m: ModuloBase, ctx: ContextoModulos): EstadoModulo {
   if (m.is_core) return { tipo: 'basico' };
   if (ctx.activos.has(m.code)) return { tipo: 'activo' };
+  // Del tipo de la organización: se enciende siempre, sin importar plan ni cupo.
+  if (esDelTipo(ctx, m.code)) return { tipo: 'disponible' };
   if (!planIncluye(ctx.plan, m.code)) {
     return { tipo: 'otroPlan', plan: planMinimoPara(ctx.planes, m.code)?.name ?? null };
   }

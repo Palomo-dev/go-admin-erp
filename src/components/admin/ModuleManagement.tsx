@@ -133,6 +133,8 @@ export default function ModuleManagement({ organizationId, isAdmin = false }: Mo
     
     if (isCore) return 'core';
     if (isActive) return 'active';
+    // Los módulos del tipo de la organización se encienden sin importar el cupo.
+    if (orgStatus.type_modules.includes(module.code)) return 'available';
     if (!orgStatus.can_activate_more) return 'limit_reached';
     return 'available';
   };
@@ -256,7 +258,7 @@ export default function ModuleManagement({ organizationId, isAdmin = false }: Mo
             {paidModules.map((module) => {
               const status = getModuleStatus(module);
               const isActive = orgStatus.active_modules.includes(module.code);
-              const canToggle = isAdmin && (isActive || orgStatus.can_activate_more);
+              const canToggle = isAdmin && (isActive || orgStatus.can_activate_more || orgStatus.type_modules.includes(module.code));
 
               return (
                 <Card key={module.code} className={`relative ${!canToggle && !isActive ? 'opacity-60' : ''}`}>

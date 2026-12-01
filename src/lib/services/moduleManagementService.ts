@@ -1,6 +1,7 @@
 import { supabase } from '@/lib/supabase/config';
 import { MODULE_PAGES } from '@/lib/config/modulePages';
 import { canonicalModuleCode } from '@/lib/config/moduleAliases';
+import { opcionalesActivos } from '@/lib/organizacion/modulos';
 
 export interface Module {
   code: string;
@@ -54,6 +55,11 @@ export interface OrganizationModuleStatus {
   can_activate_more: boolean;
   active_modules: string[];
   available_modules: Module[];
+  /**
+   * Módulos del tipo de la organización (`fn_modulos_del_tipo`): no cuentan en
+   * `paid_modules_count` y se pueden encender aunque no quede cupo.
+   */
+  type_modules: string[];
 }
 
 export interface LimiteDeModulos {
@@ -140,12 +146,28 @@ export const moduleManagementService = {
   },
 
   /**
+   * Módulos del tipo de la organización (`organization_type_modules`). La regla
+   * vive en la base (`fn_modulos_del_tipo`, la misma que usa
+   * `validate_module_activation`): aquí solo se lee. Si la consulta falla se
+   * devuelve `[]` — la pantalla queda más estricta, nunca más laxa, y la base
+   * sigue siendo la que decide al encender.
+   */
+  async getTypeModules(organizationId: number, supabaseClient = supabase): Promise<string[]> {
+    const { data, error } = await supabaseClient.rpc('fn_modulos_del_tipo', { p_organization_id: organizationId });
+    if (error) {
+      console.warn('[modulos] no se pudieron leer los módulos del tipo', { organizationId, mensaje: error.message });
+      return [];
+    }
+    return Array.isArray(data) ? (data as string[]) : [];
+  },
+
+  /**
    * Obtener el estado de módulos de una organización
    */
   async getOrganizationModuleStatus(organizationId: number, supabaseClient = supabase): Promise<OrganizationModuleStatus> {
     // Consultas paralelas: org data, plan RPC, subscription metadata, active modules, all modules
     const [
-      orgRes, planRes, subscriptionRes, activeModulesRes, allModulesRes
+      orgRes, planRes, subscriptionRes, activeModulesRes, allModulesRes, typeModules
     ] = await Promise.all([
       supabaseClient.from('organizations').select('id, name').eq('id', organizationId).single(),
       supabaseClient.rpc('get_current_plan', { org_id: organizationId }),
@@ -155,6 +177,7 @@ export const moduleManagementService = {
         .eq('organization_id', organizationId)
         .eq('is_active', true),
       supabaseClient.from('modules').select('*').order('rank', { ascending: true }),
+      this.getTypeModules(organizationId, supabaseClient),
     ]);
 
     if (orgRes.error) throw orgRes.error;
@@ -186,16 +209,15 @@ export const moduleManagementService = {
     };
 
     const allModules = allModulesRes.data || [];
-    const coreModules = allModules.filter(m => m.is_core);
-    const paidModules = allModules.filter(m => !m.is_core);
 
-    // Calcular estadísticas
+    // Calcular estadísticas. Los módulos del tipo no cuentan contra el cupo
+    // (misma cuenta que la pantalla Organización › Módulos).
     const activeModuleCodes = activeModulesRes.data?.map(am => am.module_code) || [];
-    const activePaidModules = activeModuleCodes.filter(code => 
-      paidModules.some(m => m.code === code)
-    );
-
-    const paidModulesCount = activePaidModules.length;
+    const paidModulesCount = opcionalesActivos({
+      modulos: allModules,
+      activos: new Set(activeModuleCodes),
+      delTipo: new Set(typeModules),
+    });
     const limite = limiteDeModulos(plan.max_modules, paidModulesCount);
 
     // Módulos disponibles para activar (no activos actualmente)
@@ -213,7 +235,8 @@ export const moduleManagementService = {
       is_unlimited: limite.ilimitado,
       can_activate_more: limite.puedeActivarMas,
       active_modules: activeModuleCodes,
-      available_modules: availableModules
+      available_modules: availableModules,
+      type_modules: typeModules
     };
   },
 
@@ -293,8 +316,9 @@ export const moduleManagementService = {
         };
       }
 
-      // Si es un módulo pagado, verificar límites del plan
-      if (!module.is_core) {
+      // Si es un módulo pagado, verificar límites del plan. Los del tipo de la
+      // organización se encienden sin importar el plan (validate_module_activation).
+      if (!module.is_core && !orgStatus.type_modules.includes(moduleCode)) {
         console.log(`moduleManagementService.activateModule - Checking limits for paid module. Can activate more: ${orgStatus.can_activate_more}`);
         if (!orgStatus.can_activate_more) {
           console.log(`moduleManagementService.activateModule - Module limit reached`);
@@ -304,7 +328,7 @@ export const moduleManagementService = {
           };
         }
       } else {
-        console.log(`moduleManagementService.activateModule - Core module, no limits apply`);
+        console.log(`moduleManagementService.activateModule - Core or type module, no limits apply`);
       }
 
       // Activar el módulo
@@ -562,8 +586,10 @@ export const moduleManagementService = {
           
           const planInfo = planData?.[0];
           if (!planInfo) continue;
+          // Los módulos del tipo de la organización no cuentan contra el cupo.
+          const delTipo = new Set(await this.getTypeModules(org.id, supabaseClient));
           const paidModules = org.organization_modules?.filter(om =>
-            om.modules && !om.modules[0]?.is_core
+            om.modules && !om.modules[0]?.is_core && !delTipo.has(om.module_code)
           ).length || 0;
           const limite = limiteDeModulos(planInfo.max_modules, paidModules);
 
@@ -841,7 +867,11 @@ export const moduleManagementService = {
           .order('activated_at', { ascending: false });
 
         if (paidActiveModules) {
-          const excessModules = paidActiveModules.slice(limite.maxPermitidos);
+          // Los módulos del tipo no ocupan cupo: nunca se apagan por exceso.
+          const delTipo = new Set(orgStatus.type_modules);
+          const excessModules = paidActiveModules
+            .filter((m) => !delTipo.has(m.module_code))
+            .slice(limite.maxPermitidos);
           for (const excessModule of excessModules) {
             await this.deactivateModule(organizationId, excessModule.module_code, supabaseClient);
           }

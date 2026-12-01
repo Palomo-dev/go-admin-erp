@@ -33,6 +33,7 @@ export const RUTAS_MODULOS: readonly RutasModulo[] = [
     paginas: [
       '/app/pos',
       '/app/pos/pedidos-online',
+      '/app/pos/carritos',
       '/app/pos/ventas',
       '/app/pos/devoluciones',
       '/app/pos/cajas',

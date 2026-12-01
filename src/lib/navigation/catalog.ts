@@ -107,6 +107,7 @@ import {
   Shield,
   ShieldCheck,
   ShoppingBag,
+  ShoppingBasket,
   ShoppingCart,
   Sparkles,
   Stamp,
@@ -275,6 +276,9 @@ export const CATALOGO_NAV: ModuloNav[] = [
       // Vender: donde se vende (mostrador, pedidos que entran, cotizaciones).
       { href: '/app/pos', nombre: 'POS', icono: ShoppingCart, grupo: 'Vender', pantallaCompleta: true },
       { href: '/app/pos/pedidos-online', nombre: 'Pedidos online', icono: ShoppingBag, grupo: 'Vender' },
+      // Carritos de la tienda web (Figma «Ventas › Carritos» 3353:212911, aprobado el 2026-11-30):
+      // lista hermana de Pedidos online, mismo módulo y mismo acceso.
+      { href: '/app/pos/carritos', nombre: 'Carritos', icono: ShoppingBasket, grupo: 'Vender' },
       // Ruta de Finanzas (se sigue viendo también allí): solo con el módulo finance activo.
       { href: '/app/finanzas/cotizaciones', nombre: 'Cotizaciones', icono: Calculator, grupo: 'Vender', moduloDueno: 'finance' },
       // Movimientos: revisar lo vendido. «Todas las ventas» es la página de inicio.

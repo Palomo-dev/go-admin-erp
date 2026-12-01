@@ -4398,6 +4398,7 @@
       "inicio": "Accueil",
       "pos": "POS",
       "pos_pedidos-online": "Commandes en ligne",
+      "pos_carritos": "Paniers",
       "pos_ventas": "Toutes les ventes",
       "pos_cajas": "Caisses",
       "pos_devoluciones": "Retours",
@@ -44059,6 +44060,217 @@
       "h": "{n} h",
       "dias": "{n, plural, one {# jour} other {# jours}}"
     }
+  },
+  "carritosVentas": {
+    "titulo": "Paniers",
+    "subtitulo": "Paniers de la boutique en ligne · mis à jour en direct",
+    "subtituloSinTienda": "Paniers de la boutique en ligne",
+    "activosAhora": "{n, plural, one {# actif maintenant} other {# actifs maintenant}}",
+    "buscar": {
+      "placeholder": "Rechercher par produit, nom ou portable…",
+      "etiqueta": "Rechercher des paniers"
+    },
+    "filtros": {
+      "titulo": "Filtres",
+      "estado": "Statut",
+      "paso": "Étape",
+      "periodo": "Période",
+      "desde": "Du",
+      "hasta": "Au",
+      "sucursal": "Agence ou boutique",
+      "sucursalEncabezado": "{nombre} (celle de l’en-tête)",
+      "todasSedes": "Toutes les agences",
+      "contacto": "Avec contact",
+      "contactoAyuda": "« Oui » = a accepté « Rappelez-moi mon panier » et laissé nom et portable.",
+      "todos": "Tous",
+      "si": "Oui",
+      "no": "Non",
+      "verN": "{count, plural, one {Voir # panier} other {Voir # paniers}}"
+    },
+    "chips": {
+      "periodo": "Période : {valor}",
+      "estado": "Statut : {valor}",
+      "paso": "Étape : {valor}",
+      "contacto": "Avec contact : {valor}",
+      "sucursal": "Agence : {valor}"
+    },
+    "estados": {
+      "activo": "Actif",
+      "abandonado": "Abandonné",
+      "recuperado": "Récupéré"
+    },
+    "pasos": {
+      "carrito": "Dans le panier",
+      "datos": "Saisit ses coordonnées",
+      "pago": "Paie"
+    },
+    "pasoN": "étape {n} sur 3",
+    "columnas": {
+      "etiqueta": "Paniers",
+      "cuando": "Quand",
+      "productos": "Produits",
+      "paso": "Étape",
+      "estado": "Statut",
+      "contacto": "Contact"
+    },
+    "cuando": {
+      "ahora": "À l’instant",
+      "min": "Il y a {n} min",
+      "horas": "Il y a {n} h",
+      "ayer": "Hier"
+    },
+    "hace": {
+      "ahora": "à l’instant",
+      "min": "il y a {n} min",
+      "horas": "il y a {n} h",
+      "dias": "{n, plural, one {il y a # jour} other {il y a # jours}}"
+    },
+    "productos": "{n, plural, one {# produit} other {# produits}} · {total}",
+    "masMiniaturas": "+{n}",
+    "anonimo": "Anonyme",
+    "sinNombre": "Sans nom",
+    "whatsapp": "WhatsApp",
+    "whatsappDe": "Écrire à {nombre} sur WhatsApp",
+    "abrir": "Voir le panier de {nombre}",
+    "verPedido": "Voir la commande {numero}",
+    "vacio": {
+      "titulo": "Aucun panier pour l’instant",
+      "descripcion": "Ils apparaissent quand quelqu’un ajoute des produits dans votre boutique.",
+      "abrirTienda": "Ouvrir ma boutique"
+    },
+    "sinResultados": {
+      "titulo": "Aucun panier avec ces filtres",
+      "descripcion": "Essayez une autre période ou retirez un filtre.",
+      "limpiar": "Effacer les filtres"
+    },
+    "sinTienda": {
+      "titulo": "Votre boutique en ligne n’est pas active",
+      "descripcion": "Les paniers viennent de votre boutique en ligne. Une fois publiée, vous verrez ici en direct qui est en train d’acheter.",
+      "ir": "Aller au Site web"
+    },
+    "error": {
+      "titulo": "Impossible de charger les paniers",
+      "reintentar": "Réessayer"
+    },
+    "sustantivo": {
+      "singular": "panier",
+      "plural": "paniers"
+    },
+    "dia": {
+      "hoy": "Aujourd’hui {hora}",
+      "ayer": "Hier {hora}",
+      "fecha": "{fecha} {hora}",
+      "hoyA": "aujourd’hui à {hora}",
+      "ayerA": "hier à {hora}",
+      "fechaA": "le {fecha} à {hora}"
+    },
+    "hoja": {
+      "tituloContacto": "Panier de {nombre}",
+      "tituloAnonimo": "Panier anonyme",
+      "subtitulo": "{inicio} · dernière activité {hora}",
+      "subtituloRecuperado": "{inicio} · devenu commande à {hora}",
+      "celular": "portable {numero}",
+      "paso": "Étape : {paso}",
+      "productos": "Produits ({n})",
+      "linea": "{cantidad} × {precio}",
+      "total": "Total du panier",
+      "notaPrecios": "Prix au moment de l’ajout.",
+      "notaSinEnvio": "Sans livraison : n’a pas eu le temps de choisir la livraison.",
+      "notaRecuperado": "La commande {numero} a été passée aux prix du jour de son retour.",
+      "recorrido": "Parcours",
+      "eventos": {
+        "entro": "Est entré dans la boutique depuis {fuente}",
+        "agrego": "A ajouté « {producto} » · Dans le panier",
+        "agregoMas": "A ajouté « {producto} » et {n, plural, one {# autre produit} other {# autres produits}} · Dans le panier",
+        "agregoSinNombre": "A ajouté des produits · Dans le panier",
+        "datos": "A ouvert le paiement · Saisit ses coordonnées",
+        "pago": "Est arrivé au paiement · Paie",
+        "recordar": "A saisi ses coordonnées et coché « Rappelez-moi mon panier »",
+        "ultimo": "Dernière activité",
+        "abandono": "Est passé à Abandonné (1 h sans activité)",
+        "volvio": "Est revenu par le lien de l’e-mail",
+        "compro": "A payé · la commande {numero} a été créée",
+        "comproSinNumero": "A payé · la commande a été créée"
+      },
+      "visita": "Visite (selon l’analytique de la boutique)",
+      "dispositivo": "Appareil",
+      "ciudad": "Ville",
+      "llegoDesde": "Venu de",
+      "tiposDispositivo": {
+        "celular": "Portable",
+        "tableta": "Tablette",
+        "computador": "Ordinateur"
+      },
+      "sistemas": {
+        "android": "Android",
+        "iphone": "iPhone",
+        "ipad": "iPad",
+        "windows": "Windows",
+        "mac": "Mac",
+        "linux": "Linux"
+      },
+      "fuentes": {
+        "google": "Google",
+        "instagram": "Instagram",
+        "whatsapp": "WhatsApp",
+        "directo": "Direct",
+        "facebook": "Facebook",
+        "tiktok": "TikTok",
+        "otros": "Autre site"
+      },
+      "sinDato": "—",
+      "sinVisita": "L’analytique de la boutique n’a pas cette visite.",
+      "recordatorio": "Rappel « Votre panier vous attend »",
+      "rec": {
+        "noSeEnvia": {
+          "titulo": "Non envoyé",
+          "detalle": "N’a pas coché « Rappelez-moi mon panier » : pas de nom ni de portable, impossible de lui écrire. C’est pourquoi « Écrire sur WhatsApp » n’apparaît pas."
+        },
+        "soloCelular": {
+          "titulo": "Non envoyé par e-mail",
+          "detalle": "N’a laissé que son portable : vous pouvez lui écrire sur WhatsApp."
+        },
+        "apagado": {
+          "titulo": "Désactivé",
+          "detalle": "Le rappel par e-mail est désactivé dans Configuration › Avis au client."
+        },
+        "pendiente": {
+          "titulo": "Pas encore : part à {hora} s’il ne termine pas",
+          "detalle": "Par e-mail à {correo}, après la dernière activité et seulement entre {desde} h et {hasta} h. S’il achète avant, il ne part pas."
+        },
+        "enviado": {
+          "titulo": "Envoyé {cuando} par e-mail",
+          "sinVolver": "À {correo} · n’est pas encore revenu par le lien.",
+          "volvio": "À {correo} · est revenu par le lien à {hora}.",
+          "segundo": "Deuxième rappel envoyé {cuando}."
+        },
+        "cerrado": {
+          "titulo": "Non envoyé",
+          "compro": "A déjà passé une commande avec cet e-mail ou ce portable.",
+          "baja": "S’est désabonné des rappels de la boutique.",
+          "duplicado": "A déjà reçu un rappel de la boutique dans les dernières 24 h.",
+          "vacio": "Le panier a été vidé.",
+          "agotado": "Les produits sont épuisés."
+        },
+        "noSalio": {
+          "titulo": "Non parti",
+          "detalle": "Plus de 24 h sans activité : le rappel ne part plus."
+        },
+        "noHizoFalta": {
+          "titulo": "Pas nécessaire",
+          "detalle": "A acheté avant le départ du rappel."
+        }
+      },
+      "escribirWhatsapp": "Écrire sur WhatsApp",
+      "notaWhatsapp": "Ouvre WhatsApp avec un message prêt à envoyer depuis le numéro de la boutique. N’apparaît que parce qu’il a accepté « Rappelez-moi mon panier ».",
+      "verPedido": "Voir la commande",
+      "notaVerPedido": "« Voir la commande » ouvre {numero} dans Commandes en ligne. Les chiffres des achats récupérés sont dans Rapports.",
+      "error": "Impossible de charger le panier.",
+      "reintentar": "Réessayer"
+    },
+    "mensajeWhatsapp": "Bonjour {nombre}, ici {tienda}. Nous avons vu que vous avez laissé {n, plural, one {# produit} other {# produits}} dans votre panier. Pouvons-nous vous aider à finaliser votre achat ?",
+    "mensajeWhatsappSinNombre": "Bonjour, ici {tienda}. Nous avons vu que vous avez laissé {n, plural, one {# produit} other {# produits}} dans votre panier. Pouvons-nous vous aider à finaliser votre achat ?",
+    "errorWhatsapp": "Impossible d’ouvrir WhatsApp. Réessayez."
   },
   "pmsParking": {
     "passVehiclesDialog": {

@@ -4399,6 +4399,7 @@
       "inicio": "Início",
       "pos": "POS",
       "pos_pedidos-online": "Pedidos online",
+      "pos_carritos": "Carrinhos",
       "pos_ventas": "Todas as vendas",
       "pos_cajas": "Caixas",
       "pos_devoluciones": "Devoluções",
@@ -44069,6 +44070,217 @@
       "h": "{n} h",
       "dias": "{n, plural, one {# dia} other {# dias}}"
     }
+  },
+  "carritosVentas": {
+    "titulo": "Carrinhos",
+    "subtitulo": "Carrinhos da loja online · atualiza ao vivo",
+    "subtituloSinTienda": "Carrinhos da loja online",
+    "activosAhora": "{n, plural, one {# ativo agora} other {# ativos agora}}",
+    "buscar": {
+      "placeholder": "Buscar por produto, nome ou celular…",
+      "etiqueta": "Buscar carrinhos"
+    },
+    "filtros": {
+      "titulo": "Filtros",
+      "estado": "Status",
+      "paso": "Etapa",
+      "periodo": "Período",
+      "desde": "De",
+      "hasta": "Até",
+      "sucursal": "Filial ou loja",
+      "sucursalEncabezado": "{nombre} (a do cabeçalho)",
+      "todasSedes": "Todas as filiais",
+      "contacto": "Com contato",
+      "contactoAyuda": "“Sim” = aceitou “Lembre-me do meu carrinho” e deixou nome e celular.",
+      "todos": "Todos",
+      "si": "Sim",
+      "no": "Não",
+      "verN": "{count, plural, one {Ver # carrinho} other {Ver # carrinhos}}"
+    },
+    "chips": {
+      "periodo": "Período: {valor}",
+      "estado": "Status: {valor}",
+      "paso": "Etapa: {valor}",
+      "contacto": "Com contato: {valor}",
+      "sucursal": "Filial: {valor}"
+    },
+    "estados": {
+      "activo": "Ativo",
+      "abandonado": "Abandonado",
+      "recuperado": "Recuperado"
+    },
+    "pasos": {
+      "carrito": "No carrinho",
+      "datos": "Preenchendo dados",
+      "pago": "Pagando"
+    },
+    "pasoN": "etapa {n} de 3",
+    "columnas": {
+      "etiqueta": "Carrinhos",
+      "cuando": "Quando",
+      "productos": "Produtos",
+      "paso": "Etapa",
+      "estado": "Status",
+      "contacto": "Contato"
+    },
+    "cuando": {
+      "ahora": "Agora mesmo",
+      "min": "Há {n} min",
+      "horas": "Há {n} h",
+      "ayer": "Ontem"
+    },
+    "hace": {
+      "ahora": "agora mesmo",
+      "min": "há {n} min",
+      "horas": "há {n} h",
+      "dias": "{n, plural, one {há # dia} other {há # dias}}"
+    },
+    "productos": "{n, plural, one {# produto} other {# produtos}} · {total}",
+    "masMiniaturas": "+{n}",
+    "anonimo": "Anônimo",
+    "sinNombre": "Sem nome",
+    "whatsapp": "WhatsApp",
+    "whatsappDe": "Escrever para {nombre} no WhatsApp",
+    "abrir": "Ver carrinho de {nombre}",
+    "verPedido": "Ver pedido {numero}",
+    "vacio": {
+      "titulo": "Ainda não há carrinhos",
+      "descripcion": "Aparecem quando alguém adiciona produtos na sua loja.",
+      "abrirTienda": "Abrir minha loja"
+    },
+    "sinResultados": {
+      "titulo": "Nenhum carrinho com estes filtros",
+      "descripcion": "Tente outro período ou remova algum filtro.",
+      "limpiar": "Limpar filtros"
+    },
+    "sinTienda": {
+      "titulo": "Sua loja online não está ativa",
+      "descripcion": "Os carrinhos vêm da sua loja online. Quando publicá-la, aqui você verá ao vivo quem está comprando.",
+      "ir": "Ir para Site"
+    },
+    "error": {
+      "titulo": "Não foi possível carregar os carrinhos",
+      "reintentar": "Tentar de novo"
+    },
+    "sustantivo": {
+      "singular": "carrinho",
+      "plural": "carrinhos"
+    },
+    "dia": {
+      "hoy": "Hoje {hora}",
+      "ayer": "Ontem {hora}",
+      "fecha": "{fecha} {hora}",
+      "hoyA": "hoje às {hora}",
+      "ayerA": "ontem às {hora}",
+      "fechaA": "em {fecha} às {hora}"
+    },
+    "hoja": {
+      "tituloContacto": "Carrinho de {nombre}",
+      "tituloAnonimo": "Carrinho anônimo",
+      "subtitulo": "{inicio} · último movimento {hora}",
+      "subtituloRecuperado": "{inicio} · virou pedido às {hora}",
+      "celular": "celular {numero}",
+      "paso": "Etapa: {paso}",
+      "productos": "Produtos ({n})",
+      "linea": "{cantidad} × {precio}",
+      "total": "Total do carrinho",
+      "notaPrecios": "Preços de quando foram adicionados.",
+      "notaSinEnvio": "Sem frete: não chegou a escolher a entrega.",
+      "notaRecuperado": "O pedido {numero} foi feito com os preços do dia em que voltou.",
+      "recorrido": "Percurso",
+      "eventos": {
+        "entro": "Entrou na loja a partir de {fuente}",
+        "agrego": "Adicionou “{producto}” · No carrinho",
+        "agregoMas": "Adicionou “{producto}” e {n, plural, one {mais # produto} other {mais # produtos}} · No carrinho",
+        "agregoSinNombre": "Adicionou produtos · No carrinho",
+        "datos": "Abriu o pagamento · Preenchendo dados",
+        "pago": "Chegou ao pagamento · Pagando",
+        "recordar": "Preencheu seus dados e marcou “Lembre-me do meu carrinho”",
+        "ultimo": "Último movimento",
+        "abandono": "Passou a Abandonado (1 h sem movimento)",
+        "volvio": "Voltou pelo link do e-mail",
+        "compro": "Pagou · o pedido {numero} foi criado",
+        "comproSinNumero": "Pagou · o pedido foi criado"
+      },
+      "visita": "Visita (da análise da loja)",
+      "dispositivo": "Dispositivo",
+      "ciudad": "Cidade",
+      "llegoDesde": "Veio de",
+      "tiposDispositivo": {
+        "celular": "Celular",
+        "tableta": "Tablet",
+        "computador": "Computador"
+      },
+      "sistemas": {
+        "android": "Android",
+        "iphone": "iPhone",
+        "ipad": "iPad",
+        "windows": "Windows",
+        "mac": "Mac",
+        "linux": "Linux"
+      },
+      "fuentes": {
+        "google": "Google",
+        "instagram": "Instagram",
+        "whatsapp": "WhatsApp",
+        "directo": "Direto",
+        "facebook": "Facebook",
+        "tiktok": "TikTok",
+        "otros": "Outro site"
+      },
+      "sinDato": "—",
+      "sinVisita": "A análise da loja não tem esta visita.",
+      "recordatorio": "Lembrete “Seu carrinho espera por você”",
+      "rec": {
+        "noSeEnvia": {
+          "titulo": "Não é enviado",
+          "detalle": "Não marcou “Lembre-me do meu carrinho”: não há nome nem celular, e não é possível escrever. Por isso “Escrever no WhatsApp” não aparece."
+        },
+        "soloCelular": {
+          "titulo": "Não é enviado por e-mail",
+          "detalle": "Deixou só o celular: você pode escrever pelo WhatsApp."
+        },
+        "apagado": {
+          "titulo": "Desligado",
+          "detalle": "O lembrete por e-mail está desligado em Configuração › Avisos ao cliente."
+        },
+        "pendiente": {
+          "titulo": "Ainda não: sai às {hora} se não terminar",
+          "detalle": "Por e-mail para {correo}, depois do último movimento e só entre {desde}h e {hasta}h. Se comprar antes, não sai."
+        },
+        "enviado": {
+          "titulo": "Enviado {cuando} por e-mail",
+          "sinVolver": "Para {correo} · ainda não voltou pelo link.",
+          "volvio": "Para {correo} · voltou pelo link às {hora}.",
+          "segundo": "Segundo lembrete enviado {cuando}."
+        },
+        "cerrado": {
+          "titulo": "Não foi enviado",
+          "compro": "Já fez um pedido com esse e-mail ou celular.",
+          "baja": "Cancelou os lembretes da loja.",
+          "duplicado": "Já recebeu um lembrete da loja nas últimas 24 h.",
+          "vacio": "O carrinho ficou vazio.",
+          "agotado": "Os produtos esgotaram."
+        },
+        "noSalio": {
+          "titulo": "Não saiu",
+          "detalle": "Passaram mais de 24 h sem movimento: o lembrete já não sai."
+        },
+        "noHizoFalta": {
+          "titulo": "Não foi necessário",
+          "detalle": "Comprou antes de o lembrete sair."
+        }
+      },
+      "escribirWhatsapp": "Escrever no WhatsApp",
+      "notaWhatsapp": "Abre o WhatsApp com uma mensagem pronta para enviar do número da loja. Só aparece porque aceitou “Lembre-me do meu carrinho”.",
+      "verPedido": "Ver pedido",
+      "notaVerPedido": "“Ver pedido” abre {numero} em Pedidos online. Os números de compras recuperadas estão em Relatórios.",
+      "error": "Não foi possível carregar o carrinho.",
+      "reintentar": "Tentar de novo"
+    },
+    "mensajeWhatsapp": "Olá {nombre}, aqui é da {tienda}. Vimos que você deixou {n, plural, one {# produto} other {# produtos}} no seu carrinho. Podemos ajudar a terminar sua compra?",
+    "mensajeWhatsappSinNombre": "Olá, aqui é da {tienda}. Vimos que você deixou {n, plural, one {# produto} other {# produtos}} no seu carrinho. Podemos ajudar a terminar sua compra?",
+    "errorWhatsapp": "Não foi possível abrir o WhatsApp. Tente de novo."
   },
   "pmsParking": {
     "passVehiclesDialog": {

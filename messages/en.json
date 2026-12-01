@@ -4401,6 +4401,7 @@
       "inicio": "Home",
       "pos": "POS",
       "pos_pedidos-online": "Online orders",
+      "pos_carritos": "Carts",
       "pos_ventas": "All sales",
       "pos_cajas": "Cash registers",
       "pos_devoluciones": "Returns",
@@ -44059,6 +44060,217 @@
       "h": "{n} h",
       "dias": "{n, plural, one {# day} other {# days}}"
     }
+  },
+  "carritosVentas": {
+    "titulo": "Carts",
+    "subtitulo": "Online store carts · updates live",
+    "subtituloSinTienda": "Online store carts",
+    "activosAhora": "{n, plural, one {# active now} other {# active now}}",
+    "buscar": {
+      "placeholder": "Search by product, name or mobile…",
+      "etiqueta": "Search carts"
+    },
+    "filtros": {
+      "titulo": "Filters",
+      "estado": "Status",
+      "paso": "Step",
+      "periodo": "Period",
+      "desde": "From",
+      "hasta": "To",
+      "sucursal": "Branch or store",
+      "sucursalEncabezado": "{nombre} (the one in the header)",
+      "todasSedes": "All branches",
+      "contacto": "With contact",
+      "contactoAyuda": "“Yes” = accepted “Remind me about my cart” and left a name and mobile.",
+      "todos": "All",
+      "si": "Yes",
+      "no": "No",
+      "verN": "{count, plural, one {See # cart} other {See # carts}}"
+    },
+    "chips": {
+      "periodo": "Period: {valor}",
+      "estado": "Status: {valor}",
+      "paso": "Step: {valor}",
+      "contacto": "With contact: {valor}",
+      "sucursal": "Branch: {valor}"
+    },
+    "estados": {
+      "activo": "Active",
+      "abandonado": "Abandoned",
+      "recuperado": "Recovered"
+    },
+    "pasos": {
+      "carrito": "In cart",
+      "datos": "Filling in details",
+      "pago": "Paying"
+    },
+    "pasoN": "step {n} of 3",
+    "columnas": {
+      "etiqueta": "Carts",
+      "cuando": "When",
+      "productos": "Products",
+      "paso": "Step",
+      "estado": "Status",
+      "contacto": "Contact"
+    },
+    "cuando": {
+      "ahora": "Just now",
+      "min": "{n} min ago",
+      "horas": "{n} h ago",
+      "ayer": "Yesterday"
+    },
+    "hace": {
+      "ahora": "just now",
+      "min": "{n} min ago",
+      "horas": "{n} h ago",
+      "dias": "{n, plural, one {# day ago} other {# days ago}}"
+    },
+    "productos": "{n, plural, one {# product} other {# products}} · {total}",
+    "masMiniaturas": "+{n}",
+    "anonimo": "Anonymous",
+    "sinNombre": "No name",
+    "whatsapp": "WhatsApp",
+    "whatsappDe": "Message {nombre} on WhatsApp",
+    "abrir": "View cart of {nombre}",
+    "verPedido": "View order {numero}",
+    "vacio": {
+      "titulo": "No carts yet",
+      "descripcion": "They show up when someone adds products in your store.",
+      "abrirTienda": "Open my store"
+    },
+    "sinResultados": {
+      "titulo": "No carts match these filters",
+      "descripcion": "Try another period or remove a filter.",
+      "limpiar": "Clear filters"
+    },
+    "sinTienda": {
+      "titulo": "Your online store is not active",
+      "descripcion": "Carts come from your online store. Once you publish it, you will see here who is shopping, live.",
+      "ir": "Go to Website"
+    },
+    "error": {
+      "titulo": "Carts could not be loaded",
+      "reintentar": "Try again"
+    },
+    "sustantivo": {
+      "singular": "cart",
+      "plural": "carts"
+    },
+    "dia": {
+      "hoy": "Today {hora}",
+      "ayer": "Yesterday {hora}",
+      "fecha": "{fecha} {hora}",
+      "hoyA": "today at {hora}",
+      "ayerA": "yesterday at {hora}",
+      "fechaA": "on {fecha} at {hora}"
+    },
+    "hoja": {
+      "tituloContacto": "{nombre}’s cart",
+      "tituloAnonimo": "Anonymous cart",
+      "subtitulo": "{inicio} · last activity {hora}",
+      "subtituloRecuperado": "{inicio} · became an order at {hora}",
+      "celular": "mobile {numero}",
+      "paso": "Step: {paso}",
+      "productos": "Products ({n})",
+      "linea": "{cantidad} × {precio}",
+      "total": "Cart total",
+      "notaPrecios": "Prices from when they were added.",
+      "notaSinEnvio": "No shipping: they did not get to choose delivery.",
+      "notaRecuperado": "Order {numero} used the prices of the day they came back.",
+      "recorrido": "Journey",
+      "eventos": {
+        "entro": "Entered the store from {fuente}",
+        "agrego": "Added “{producto}” · In cart",
+        "agregoMas": "Added “{producto}” and {n, plural, one {# more product} other {# more products}} · In cart",
+        "agregoSinNombre": "Added products · In cart",
+        "datos": "Opened checkout · Filling in details",
+        "pago": "Reached payment · Paying",
+        "recordar": "Entered their details and ticked “Remind me about my cart”",
+        "ultimo": "Last activity",
+        "abandono": "Became Abandoned (1 h without activity)",
+        "volvio": "Came back through the email link",
+        "compro": "Paid · order {numero} was created",
+        "comproSinNumero": "Paid · the order was created"
+      },
+      "visita": "Visit (from the store analytics)",
+      "dispositivo": "Device",
+      "ciudad": "City",
+      "llegoDesde": "Came from",
+      "tiposDispositivo": {
+        "celular": "Mobile",
+        "tableta": "Tablet",
+        "computador": "Computer"
+      },
+      "sistemas": {
+        "android": "Android",
+        "iphone": "iPhone",
+        "ipad": "iPad",
+        "windows": "Windows",
+        "mac": "Mac",
+        "linux": "Linux"
+      },
+      "fuentes": {
+        "google": "Google",
+        "instagram": "Instagram",
+        "whatsapp": "WhatsApp",
+        "directo": "Direct",
+        "facebook": "Facebook",
+        "tiktok": "TikTok",
+        "otros": "Another site"
+      },
+      "sinDato": "—",
+      "sinVisita": "The store analytics does not have this visit.",
+      "recordatorio": "“Your cart is waiting” reminder",
+      "rec": {
+        "noSeEnvia": {
+          "titulo": "Not sent",
+          "detalle": "They did not tick “Remind me about my cart”: there is no name or mobile and they cannot be contacted. That is why “Message on WhatsApp” does not appear."
+        },
+        "soloCelular": {
+          "titulo": "Not sent by email",
+          "detalle": "They only left a mobile number: you can message them on WhatsApp."
+        },
+        "apagado": {
+          "titulo": "Off",
+          "detalle": "The email reminder is turned off in Settings › Customer notices."
+        },
+        "pendiente": {
+          "titulo": "Not yet: goes out at {hora} if they do not finish",
+          "detalle": "By email to {correo}, after the last activity and only between {desde}:00 and {hasta}:00. If they buy first, it is not sent."
+        },
+        "enviado": {
+          "titulo": "Sent {cuando} by email",
+          "sinVolver": "To {correo} · has not come back through the link yet.",
+          "volvio": "To {correo} · came back through the link at {hora}.",
+          "segundo": "Second reminder sent {cuando}."
+        },
+        "cerrado": {
+          "titulo": "Not sent",
+          "compro": "They already placed an order with that email or mobile.",
+          "baja": "They unsubscribed from the store reminders.",
+          "duplicado": "They already got a reminder from the store in the last 24 h.",
+          "vacio": "The cart was emptied.",
+          "agotado": "The products sold out."
+        },
+        "noSalio": {
+          "titulo": "Not sent",
+          "detalle": "More than 24 h passed without activity: the reminder no longer goes out."
+        },
+        "noHizoFalta": {
+          "titulo": "Not needed",
+          "detalle": "They bought before the reminder went out."
+        }
+      },
+      "escribirWhatsapp": "Message on WhatsApp",
+      "notaWhatsapp": "Opens WhatsApp with a ready message to send from the store number. It only appears because they accepted “Remind me about my cart”.",
+      "verPedido": "View order",
+      "notaVerPedido": "“View order” opens {numero} in Online orders. Recovered purchase figures are in Reports.",
+      "error": "The cart could not be loaded.",
+      "reintentar": "Try again"
+    },
+    "mensajeWhatsapp": "Hi {nombre}, this is {tienda}. We saw you left {n, plural, one {# product} other {# products}} in your cart. Can we help you finish your purchase?",
+    "mensajeWhatsappSinNombre": "Hi, this is {tienda}. We saw you left {n, plural, one {# product} other {# products}} in your cart. Can we help you finish your purchase?",
+    "errorWhatsapp": "WhatsApp could not be opened. Please try again."
   },
   "pmsParking": {
     "passVehiclesDialog": {

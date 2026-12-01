@@ -47506,6 +47506,33 @@
       "cobroEnTienda": {
         "titulo": "Cobrar dentro da loja",
         "ayuda": "{pasarela} abre em uma janela sobre a sua loja: o comprador paga sem sair da sua página. Vem ativado. Desativado: a cobrança é feita como antes, na página de {pasarela}."
+      },
+      "cobroEnTiendaMp": {
+        "ayuda": "O comprador escolhe o meio no seu checkout e paga sem sair da sua loja. Vem desativado: ative quando quiser testar. Desativado: a cobrança funciona como hoje, na página do Mercado Pago.",
+        "sinLlave": "Falta a chave pública (public key) do Mercado Pago em Integrações. Sem ela não é possível cobrar dentro da loja.",
+        "lista": "Como paga cada meio",
+        "medios": {
+          "tarjeta": {
+            "nombre": "Cartão",
+            "como": "Dentro da página, no formulário seguro do Mercado Pago"
+          },
+          "pse": {
+            "nombre": "PSE",
+            "como": "Vai ao banco e volta sozinho"
+          },
+          "bancolombia": {
+            "nombre": "Bancolombia",
+            "como": "Vai ao Bancolombia para aprovar e volta sozinho"
+          },
+          "efecty": {
+            "nombre": "Efecty",
+            "como": "Recebe um código e paga em dinheiro"
+          },
+          "nequi": {
+            "nombre": "Nequi",
+            "como": "Não é um meio próprio: aparece como banco dentro do PSE"
+          }
+        }
       }
     },
     "qr": {

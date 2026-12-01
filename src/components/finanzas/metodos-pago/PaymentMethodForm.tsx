@@ -19,7 +19,7 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RichTextEditor } from "@/components/shared/RichTextEditor";
 import { PaymentMethod, OrganizationPaymentMethod } from "./PaymentMethodsPage";
-import { CLAVE_COBRAR_EN_TIENDA, USOS_TIENDA, admiteCobroEnTienda, claveErrorMetodoPago, cobrarEnTienda, marcaCobroEnTienda, requiereReferenciaMetodo, usoTienda, type UsoTienda } from "@/lib/finanzas/metodosPagoOrganizacion";
+import { CLAVE_COBRAR_EN_TIENDA, MEDIOS_MERCADOPAGO_EN_TIENDA, USOS_TIENDA, admiteCobroEnTienda, claveErrorMetodoPago, cobrarEnTienda, esMercadoPagoCobroEnTienda, marcaCobroEnTienda, requiereReferenciaMetodo, usoTienda, type UsoTienda } from "@/lib/finanzas/metodosPagoOrganizacion";
 import { SelectorSucursalesMetodoPago } from "./SucursalesMetodoPago";
 import { normalizarSucursales, esColumnaAusente } from "@/lib/finanzas/metodosPagoAlcance";
 import { rutaConectar } from '@/lib/services/integrations/conexiones/rutaAsistente';
@@ -98,7 +98,7 @@ function valoresDe(m: OrganizationPaymentMethod | null): Valores {
     website_description: m?.website_description || "",
     website_icon: m?.website_icon || "",
     website_usage: usoTienda(m?.website_usage),
-    cobrar_en_tienda: cobrarEnTienda(m?.settings),
+    cobrar_en_tienda: cobrarEnTienda(m?.settings, m?.payment_method_code),
   };
 }
 
@@ -137,6 +137,9 @@ export default function PaymentMethodForm({
   const [cuentasBancarias, setCuentasBancarias] = useState<CuentaBancaria[]>([]);
   // Conectores con conexión activa: el buscador dice «Conectada» o «Sin conectar» en cada pasarela.
   const [conectoresConectados, setConectoresConectados] = useState<string[]>([]);
+  // Mercado Pago: ¿la conexión tiene la llave pública? Sin ella la tienda no puede pintar el
+  // formulario de pago y el interruptor queda bloqueado. null = aún no se sabe.
+  const [llavePublicaMp, setLlavePublicaMp] = useState<boolean | null>(null);
 
   const currentMethod = globalMethods.find((m) => m.code === valores.payment_method_code);
   // Pasarela = vínculo con una conexión de Integraciones (lo mismo que mira la tienda).
@@ -169,7 +172,7 @@ export default function PaymentMethodForm({
     const inicial = !selectedMethod && codigoInicial ? globalMethods.find((m) => m.code === codigoInicial) : undefined;
     setValores(
       inicial
-        ? { ...valoresDe(null), payment_method_code: inicial.code, name: inicial.name, code: inicial.code, requires_reference: inicial.requires_reference }
+        ? { ...valoresDe(null), payment_method_code: inicial.code, name: inicial.name, code: inicial.code, requires_reference: inicial.requires_reference, cobrar_en_tienda: cobrarEnTienda(null, inicial.code) }
         : valoresDe(selectedMethod),
     );
     setGatewayConfig(selectedMethod?.settings?.gateway_config || {});
@@ -228,6 +231,33 @@ export default function PaymentMethodForm({
     };
   }, [abierto, organizationId, selectedMethod]);
 
+  // Llave pública de Mercado Pago en la conexión del método (solo el id: el valor no se lee aquí).
+  const conexionMetodo = selectedMethod?.integration_connection_id ?? null;
+  const metodoEsMp = esMercadoPagoCobroEnTienda(valores.payment_method_code);
+  useEffect(() => {
+    if (!abierto || !metodoEsMp) return;
+    if (!conexionMetodo) {
+      setLlavePublicaMp(false);
+      return;
+    }
+    let vigente = true;
+    setLlavePublicaMp(null);
+    void supabase
+      .from("integration_credentials")
+      .select("id")
+      .eq("connection_id", conexionMetodo)
+      .eq("status", "active")
+      .or("purpose.eq.public_key,credential_type.eq.public_key")
+      .limit(1)
+      .then(({ data, error }) => {
+        if (error) console.error("Error al revisar la llave pública de Mercado Pago:", error);
+        if (vigente) setLlavePublicaMp(!error && (data ?? []).length > 0);
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [abierto, metodoEsMp, conexionMetodo]);
+
   const opcionesMetodo = construirOpcionesMetodoPago({
     manuales: globalMethods.filter((m) => MANUAL_METHODS.includes(m.code)),
     integraciones: PAYMENT_INTEGRATIONS,
@@ -239,7 +269,13 @@ export default function PaymentMethodForm({
     : opcionesMetodo.find((o) => o.valor === valores.payment_method_code) ?? null;
 
   const poner = <K extends keyof Valores>(campo: K, valor: Valores[K]) => {
-    setValores((v) => ({ ...v, [campo]: valor }));
+    // Método nuevo: «Cobrar dentro de la tienda» toma el valor por defecto del método elegido
+    // (Mercado Pago apagado; Bold y Wompi prendido).
+    setValores((v) => ({
+      ...v,
+      [campo]: valor,
+      ...(campo === "payment_method_code" && !editando ? { cobrar_en_tienda: cobrarEnTienda(null, String(valor)) } : {}),
+    }));
     if (campo === "name" || campo === "code" || campo === "payment_method_code") setErrores((e) => ({ ...e, [campo]: undefined }));
   };
 
@@ -345,7 +381,10 @@ export default function PaymentMethodForm({
         gateway_config: Object.keys(gatewayConfig).length > 0 ? gatewayConfig : undefined,
         account_mapping: Object.keys(accountMapping).length > 0 ? accountMapping : undefined,
         // «Cobrar dentro de la tienda»: solo las pasarelas que lo admiten; el resto conserva lo guardado.
-        ...(admiteCobroEnTienda(values.payment_method_code) ? { [CLAVE_COBRAR_EN_TIENDA]: values.cobrar_en_tienda } : {}),
+        // Mercado Pago sin llave pública: el interruptor está bloqueado y se conserva lo guardado.
+        ...(admiteCobroEnTienda(values.payment_method_code) && !(esMercadoPagoCobroEnTienda(values.payment_method_code) && llavePublicaMp !== true)
+          ? { [CLAVE_COBRAR_EN_TIENDA]: values.cobrar_en_tienda }
+          : {}),
       };
 
       // `branch_ids` solo viaja si hay restricción o si ya la había (la columna
@@ -708,7 +747,7 @@ export default function PaymentMethodForm({
                   />
                 )}
               </FormField>
-              {admiteCobroEnTienda(valores.payment_method_code) && (
+              {admiteCobroEnTienda(valores.payment_method_code) && !metodoEsMp && (
                 <div className="flex items-start justify-between gap-4 border-t border-line pt-4">
                   <div className="min-w-0">
                     <label htmlFor="metodo-cobrar-en-tienda" className="text-sm font-medium text-fg">
@@ -724,6 +763,42 @@ export default function PaymentMethodForm({
                     checked={valores.cobrar_en_tienda}
                     onCheckedChange={(v) => poner("cobrar_en_tienda", v)}
                   />
+                </div>
+              )}
+              {/* Mercado Pago (Figma «16 Sitio web» 12b): el mismo interruptor, APAGADO por defecto, con
+                  cómo paga cada medio. Sin llave pública, bloqueado con una línea que lo explica. */}
+              {metodoEsMp && (
+                <div className="space-y-3 border-t border-line pt-4">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <label htmlFor="metodo-cobrar-en-tienda" className="text-sm font-medium text-fg">
+                        {t("metodo.cobroEnTienda.titulo")}
+                      </label>
+                      <p id="metodo-cobrar-en-tienda-ayuda" className="text-[13px] leading-[18px] text-fg-secondary">
+                        {t("metodo.cobroEnTiendaMp.ayuda")}
+                      </p>
+                      {llavePublicaMp === false && (
+                        <p id="metodo-cobrar-en-tienda-sin-llave" className="mt-1 text-[13px] leading-[18px] text-warning">
+                          {t("metodo.cobroEnTiendaMp.sinLlave")}
+                        </p>
+                      )}
+                    </div>
+                    <Switch
+                      id="metodo-cobrar-en-tienda"
+                      aria-describedby={llavePublicaMp === false ? "metodo-cobrar-en-tienda-ayuda metodo-cobrar-en-tienda-sin-llave" : "metodo-cobrar-en-tienda-ayuda"}
+                      checked={llavePublicaMp === true && valores.cobrar_en_tienda}
+                      disabled={llavePublicaMp !== true}
+                      onCheckedChange={(v) => poner("cobrar_en_tienda", v)}
+                    />
+                  </div>
+                  <dl className="grid grid-cols-[minmax(0,8rem)_1fr] gap-x-4 gap-y-2 text-[13px] leading-[18px]" aria-label={t("metodo.cobroEnTiendaMp.lista")}>
+                    {MEDIOS_MERCADOPAGO_EN_TIENDA.map((m) => (
+                      <div key={m} className="contents">
+                        <dt className="font-medium text-fg">{t(`metodo.cobroEnTiendaMp.medios.${m}.nombre`)}</dt>
+                        <dd className="text-fg-secondary">{t(`metodo.cobroEnTiendaMp.medios.${m}.como`)}</dd>
+                      </div>
+                    ))}
+                  </dl>
                 </div>
               )}
             </section>

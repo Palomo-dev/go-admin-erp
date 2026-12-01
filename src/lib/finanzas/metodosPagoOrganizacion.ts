@@ -84,9 +84,32 @@ export const CLAVE_COBRAR_EN_TIENDA = 'cobrar_en_tienda';
 
 /**
  * Métodos con el interruptor y la marca que ve el comercio: el Botón de pagos de Bold (ventana encima
- * de la tienda) y Wompi (su Widget encima de la tienda; códigos `wompi` y `wompi_co`).
+ * de la tienda), Wompi (su Widget encima de la tienda; códigos `wompi` y `wompi_co`) y Mercado Pago
+ * (Payment Brick DENTRO de la página; Figma «16 Sitio web» 12b 3349:100363, aprobado 2026-11-30).
  */
-export const PASARELAS_COBRO_EN_TIENDA: Readonly<Record<string, string>> = { bold_link: 'Bold', wompi: 'Wompi', wompi_co: 'Wompi' };
+export const PASARELAS_COBRO_EN_TIENDA: Readonly<Record<string, string>> = {
+  bold_link: 'Bold',
+  wompi: 'Wompi',
+  wompi_co: 'Wompi',
+  mp: 'Mercado Pago',
+  mercadopago: 'Mercado Pago',
+  mp_checkout: 'Mercado Pago',
+};
+
+/**
+ * Mercado Pago viene APAGADO por defecto (decisión del dueño, 2026-11-30): el comercio lo prende y lo
+ * prueba. Solo `true` lo prende; sin la clave, la tienda redirige a Mercado Pago como siempre. La
+ * tienda lee la misma regla (goadmin-websites, lib/payments/mercadoPagoEnTienda.ts).
+ */
+export const COBRO_EN_TIENDA_APAGADO_POR_DEFECTO: ReadonlySet<string> = new Set(['mp', 'mercadopago', 'mp_checkout']);
+
+/** ¿Es Mercado Pago? (interruptor apagado por defecto, lista de medios y llave pública obligatoria). */
+export function esMercadoPagoCobroEnTienda(codigo: string | null | undefined): boolean {
+  return COBRO_EN_TIENDA_APAGADO_POR_DEFECTO.has(String(codigo ?? ''));
+}
+
+/** Cómo paga cada medio con Mercado Pago dentro de la tienda (filas del diseño 12b, en este orden). */
+export const MEDIOS_MERCADOPAGO_EN_TIENDA = ['tarjeta', 'pse', 'bancolombia', 'efecty', 'nequi'] as const;
 
 export function admiteCobroEnTienda(codigo: string | null | undefined): boolean {
   return Object.prototype.hasOwnProperty.call(PASARELAS_COBRO_EN_TIENDA, String(codigo ?? ''));
@@ -97,7 +120,11 @@ export function marcaCobroEnTienda(codigo: string | null | undefined): string {
   return admiteCobroEnTienda(codigo) ? PASARELAS_COBRO_EN_TIENDA[String(codigo)] : '';
 }
 
-/** El interruptor guardado: prendido salvo `false` explícito. */
-export function cobrarEnTienda(settings: unknown): boolean {
-  return comoAjustes(settings)[CLAVE_COBRAR_EN_TIENDA] !== false;
+/**
+ * El interruptor guardado. Bold y Wompi: prendido salvo `false` explícito. Mercado Pago (con su
+ * código): apagado salvo `true` explícito.
+ */
+export function cobrarEnTienda(settings: unknown, codigo?: string | null): boolean {
+  const valor = comoAjustes(settings)[CLAVE_COBRAR_EN_TIENDA];
+  return esMercadoPagoCobroEnTienda(codigo) ? valor === true : valor !== false;
 }

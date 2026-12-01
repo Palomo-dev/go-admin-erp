@@ -47494,6 +47494,33 @@
       "cobroEnTienda": {
         "titulo": "Cobrar dentro de la tienda",
         "ayuda": "{pasarela} se abre en una ventana encima de tu tienda: el comprador paga sin salir de tu página. Viene prendido. Apagado: se cobra como antes, en la página de {pasarela}."
+      },
+      "cobroEnTiendaMp": {
+        "ayuda": "El comprador escoge el medio en tu checkout y paga sin salir de tu tienda. Viene apagado: préndelo cuando quieras probarlo. Apagado: se cobra como hoy, en la página de Mercado Pago.",
+        "sinLlave": "Falta la llave pública (public key) de Mercado Pago en Integraciones. Sin ella no se puede cobrar dentro de la tienda.",
+        "lista": "Cómo paga cada medio",
+        "medios": {
+          "tarjeta": {
+            "nombre": "Tarjeta",
+            "como": "Dentro de la página, en el formulario seguro de Mercado Pago"
+          },
+          "pse": {
+            "nombre": "PSE",
+            "como": "Va a su banco y vuelve solo"
+          },
+          "bancolombia": {
+            "nombre": "Bancolombia",
+            "como": "Va a Bancolombia a aprobar y vuelve solo"
+          },
+          "efecty": {
+            "nombre": "Efecty",
+            "como": "Recibe un código y paga en efectivo"
+          },
+          "nequi": {
+            "nombre": "Nequi",
+            "como": "No viene como medio propio: queda como banco dentro de PSE"
+          }
+        }
       }
     },
     "qr": {

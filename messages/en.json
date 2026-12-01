@@ -47496,6 +47496,33 @@
       "cobroEnTienda": {
         "titulo": "Charge inside the store",
         "ayuda": "{pasarela} opens in a window on top of your store: the buyer pays without leaving your page. On by default. Off: payment works as before, on the {pasarela} page."
+      },
+      "cobroEnTiendaMp": {
+        "ayuda": "The buyer picks the payment option in your checkout and pays without leaving your store. Off by default: turn it on when you want to try it. Off: payment works as today, on the Mercado Pago page.",
+        "sinLlave": "The Mercado Pago public key is missing in Integrations. Without it, payments inside the store are not possible.",
+        "lista": "How each option pays",
+        "medios": {
+          "tarjeta": {
+            "nombre": "Card",
+            "como": "Inside the page, in the secure Mercado Pago form"
+          },
+          "pse": {
+            "nombre": "PSE",
+            "como": "Goes to their bank and comes back on their own"
+          },
+          "bancolombia": {
+            "nombre": "Bancolombia",
+            "como": "Goes to Bancolombia to approve and comes back on their own"
+          },
+          "efecty": {
+            "nombre": "Efecty",
+            "como": "Gets a code and pays in cash"
+          },
+          "nequi": {
+            "nombre": "Nequi",
+            "como": "Not a separate option: it shows up as a bank inside PSE"
+          }
+        }
       }
     },
     "qr": {

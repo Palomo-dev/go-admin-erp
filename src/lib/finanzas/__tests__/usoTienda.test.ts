@@ -1,4 +1,4 @@
-import { CLAVE_COBRAR_EN_TIENDA, USOS_TIENDA, admiteCobroEnTienda, claveErrorMetodoPago, cobrarEnTienda, marcaCobroEnTienda, usoTienda } from '@/lib/finanzas/metodosPagoOrganizacion';
+import { CLAVE_COBRAR_EN_TIENDA, MEDIOS_MERCADOPAGO_EN_TIENDA, USOS_TIENDA, admiteCobroEnTienda, claveErrorMetodoPago, cobrarEnTienda, esMercadoPagoCobroEnTienda, marcaCobroEnTienda, usoTienda } from '@/lib/finanzas/metodosPagoOrganizacion';
 
 describe('«Usar en la tienda para» (website_usage, 20261126120000)', () => {
   test('sin valor o desconocido = ambos (lo de siempre)', () => {
@@ -42,5 +42,23 @@ describe('«Cobrar dentro de la tienda» (settings.cobrar_en_tienda, sin migraci
       expect(admiteCobroEnTienda(c)).toBe(false);
       expect(marcaCobroEnTienda(c)).toBe('');
     }
+  });
+
+  test('Mercado Pago (mp, mercadopago, mp_checkout): lo muestra y viene APAGADO por defecto', () => {
+    for (const c of ['mp', 'mercadopago', 'mp_checkout']) {
+      expect(admiteCobroEnTienda(c)).toBe(true);
+      expect(marcaCobroEnTienda(c)).toBe('Mercado Pago');
+      expect(esMercadoPagoCobroEnTienda(c)).toBe(true);
+      expect(cobrarEnTienda(undefined, c)).toBe(false);
+      expect(cobrarEnTienda({ gateway: 'MP' }, c)).toBe(false);
+      expect(cobrarEnTienda({ cobrar_en_tienda: 'true' }, c)).toBe(false);
+      expect(cobrarEnTienda({ cobrar_en_tienda: false }, c)).toBe(false);
+      expect(cobrarEnTienda({ cobrar_en_tienda: true }, c)).toBe(true);
+    }
+    // Bold y Wompi siguen prendidos por defecto aunque se pase su código.
+    expect(cobrarEnTienda(undefined, 'bold_link')).toBe(true);
+    expect(cobrarEnTienda({}, 'wompi')).toBe(true);
+    expect(esMercadoPagoCobroEnTienda('bold_link')).toBe(false);
+    expect(MEDIOS_MERCADOPAGO_EN_TIENDA).toEqual(['tarjeta', 'pse', 'bancolombia', 'efecty', 'nequi']);
   });
 });

@@ -19,14 +19,12 @@ import { useTranslations } from 'next-intl';
 import { AlertTriangle, CalendarClock, CheckCircle2, ClipboardList, Download, Eye, FileText, Landmark, ReceiptText, ScrollText, ShieldCheck, Wallet } from 'lucide-react';
 import {
   AccionRapida,
-  BranchBadgeActiva,
   BulkActionBar,
   ChipDocumento,
   DataTable,
   FilterChips,
   FilterPanel,
   FormField,
-  KpiCompacto,
   KpiStrip,
   ListCard,
   ListToolbar,
@@ -366,6 +364,10 @@ export default function CuentasPorPagarListado() {
 
   const estadoTabla = cargando ? 'cargando' : error ? 'error' : filas.length === 0 && l.hayCriterios ? 'sinResultados' : 'listo';
   const pendientesAprobar = aprobaciones.filter((p) => p.status === 'pending').length;
+  const accionesMenu: AccionFila[] = [
+    { id: 'facturas', etiqueta: t('listado.facturas'), icono: ReceiptText, onSelect: () => router.push(RUTA_COMPRAS_FINANZAS) },
+    { id: 'csv', etiqueta: t('listado.exportar.csv'), icono: FileText, onSelect: () => void exportarCsv(false), deshabilitada: exportando, motivo: t('listado.exportar.exportando') },
+  ];
 
   return (
     <div className="flex flex-col gap-4 lg:gap-5">
@@ -375,7 +377,6 @@ export default function CuentasPorPagarListado() {
         icono={ClipboardList}
         cargando={cargando}
         migas={[{ etiqueta: t('migas.finanzas'), href: '/app/finanzas' }, { etiqueta: t('titulo') }]}
-        debajo={<BranchBadgeActiva />}
         acciones={
           <>
             {pendientesAprobar > 0 && (
@@ -384,19 +385,24 @@ export default function CuentasPorPagarListado() {
                 {t('listado.aprobaciones', { n: pendientesAprobar })}
               </Link>
             )}
-            <Link href={RUTA_COMPRAS_FINANZAS} className={clasesBoton({ variante: 'secundario' })}>
-              <ReceiptText aria-hidden="true" className="size-4" strokeWidth={1.5} />
-              {t('listado.facturas')}
-            </Link>
-            <RowActionsMenu
-              orientacion="horizontal"
-              tamano="md"
-              titulo={t('titulo')}
-              acciones={[{ id: 'csv', etiqueta: t('listado.exportar.csv'), icono: FileText, onSelect: () => void exportarCsv(false), deshabilitada: exportando, motivo: t('listado.exportar.exportando') }]}
-            />
+            {/* Figma 451:220244: «Aprobaciones» y «⋯»; «Facturas de compra» y el CSV van dentro del «⋯». */}
+            <RowActionsMenu orientacion="horizontal" tamano="md" titulo={t('titulo')} acciones={accionesMenu} />
           </>
         }
-        movil={{ accionesEnFila: true, subtitulo: t('listado.subtitulo', { n: entero(total) }) }}
+        // Celular (Figma 452:222283): «N cuentas · total» bajo el título y todo en el «⋯» del MobileHeader.
+        movil={{
+          subtitulo: resumen ? [t('listado.subtitulo', { n: entero(total) }), formatearBase(resumen.total_por_pagar)].join(' · ') : t('listado.subtitulo', { n: entero(total) }),
+          menu: [
+            {
+              id: 'aprobaciones',
+              etiqueta: t('listado.aprobaciones', { n: pendientesAprobar }),
+              icono: ShieldCheck,
+              onSelect: () => document.getElementById('aprobaciones')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+              oculta: pendientesAprobar === 0,
+            },
+            ...accionesMenu,
+          ],
+        }}
       />
 
       <KpiStrip etiqueta={t('listado.kpis.etiqueta')} className="hidden sm:grid">
@@ -433,30 +439,7 @@ export default function CuentasPorPagarListado() {
         />
       </KpiStrip>
 
-      {/* Móvil: una franja de cifras en lugar de las cuatro tarjetas (Figma KpiCompacto, patrón Y6). */}
-      <KpiCompacto
-        className="sm:hidden"
-        etiqueta={t('listado.kpis.etiqueta')}
-        cargando={!resumen}
-        cifras={[
-          { id: 'porPagar', etiqueta: t('listado.kpis.porPagar'), valor: formatearBase(resumen?.total_por_pagar ?? 0) },
-          {
-            id: 'vencido',
-            etiqueta: t('listado.kpis.vencido'),
-            valor: formatearBase(resumen?.vencida ?? 0),
-            tono: resumen && resumen.vencidas > 0 ? 'peligro' : 'neutro',
-            onClick: () => l.setFiltro('estado', 'vencida'),
-          },
-          {
-            id: 'aprobaciones',
-            etiqueta: t('listado.kpis.aprobaciones'),
-            valor: resumen ? entero(resumen.aprobaciones_pendientes) : '—',
-            tono: resumen && resumen.aprobaciones_pendientes > 0 ? 'advertencia' : 'neutro',
-            href: resumen && resumen.aprobaciones_pendientes > 0 ? '#aprobaciones' : undefined,
-          },
-        ]}
-      />
-
+      {/* En el celular no van cifras aparte (Figma 452:222283): el total sale en el subtítulo y la banda de antigüedad filtra. */}
       {/* En escritorio la banda sigue arriba. En el celular se usa la de abajo, después de los chips. */}
       <BandaAntiguedad
         className="hidden md:flex"

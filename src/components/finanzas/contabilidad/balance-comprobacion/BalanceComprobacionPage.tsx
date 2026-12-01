@@ -10,7 +10,6 @@ import { ReportesContablesService, TrialBalanceRow } from '../ReportesContablesS
 import { useFormatDate, useOrgTimezone } from '@/lib/context/OrganizationTimezoneContext';
 import { primerDiaDelMesDe } from '@/lib/services/fiscalCalendar';
 import { PageHeaderSkeleton, StatsSkeleton, CardListSkeleton } from '@/components/common/PageSkeletons';
-import { BranchBadge } from '@/components/inventario/BranchBadge';
 import { useMonedaOrganizacion } from '@/lib/hooks/useOrgCurrency';
 import { formatNumeroMoneda, type ContextoMoneda } from '@/lib/utils/moneda';
 import { NIVEL_DETALLE, agruparPorNivel, type NivelPuc } from '@/lib/finanzas/reportes/nivelesPuc';
@@ -158,8 +157,6 @@ export function BalanceComprobacionPage() {
           />
         </div>
       </div>
-
-      <BranchBadge className="mb-3" />
 
       <Card className="dark:bg-gray-800 dark:border-gray-700">
         <CardContent className="py-4">

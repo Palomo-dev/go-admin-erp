@@ -19,7 +19,6 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { AlertTriangle, Ban, ClipboardList, Download, Eye, FileMinus, Mail, Percent, Plus, Printer, Receipt, RefreshCw, Tag, Undo2, Wallet } from 'lucide-react';
 import {
-  BranchBadgeActiva,
   DataTable,
   DateRangeButton,
   FilterChips,
@@ -425,7 +424,6 @@ export function DevolucionesPage() {
             </Button>
           ) : undefined,
         }}
-        debajo={<BranchBadgeActiva />}
       />
 
       <div className="hidden md:block">

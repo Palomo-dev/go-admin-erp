@@ -17,7 +17,6 @@ import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { ArrowLeftRight, Download, Eye, Plus, RefreshCw, XCircle } from 'lucide-react';
 import {
-  BranchBadgeActiva,
   DataTable,
   DialogoMotivo,
   KpiStrip,
@@ -128,7 +127,14 @@ export function TransferenciasLista() {
         subtitulo={t('subtitulo')}
         icono={ArrowLeftRight}
         migas={[{ etiqueta: tc('migas.finanzas'), href: '/app/finanzas' }, { etiqueta: tc('migas.tesoreria'), href: RUTAS_TESORERIA.movimientos }, { etiqueta: t('titulo') }]}
-        movil={{ accionesEnFila: true }}
+        // Celular: las acciones en el «⋯» del MobileHeader, no en una fila bajo el título.
+        movil={{
+          menu: [
+            { id: 'nueva', etiqueta: t('nueva'), icono: Plus, onSelect: () => setNueva(true) },
+            { id: 'exportar', etiqueta: tc('exportar'), icono: Download, onSelect: exportar, oculta: visibles.length === 0, separadorAntes: true },
+            { id: 'actualizar', etiqueta: tc('actualizar'), icono: RefreshCw, onSelect: () => void cargar() },
+          ],
+        }}
         acciones={
           <>
             <button type="button" onClick={exportar} disabled={visibles.length === 0} className={clasesBoton({ variante: 'secundario' })}>
@@ -147,7 +153,6 @@ export function TransferenciasLista() {
             />
           </>
         }
-        debajo={<BranchBadgeActiva />}
       />
 
       <SearchInput value={termino} onChange={setTermino} placeholder={t('buscar')} etiqueta={t('buscar')} />

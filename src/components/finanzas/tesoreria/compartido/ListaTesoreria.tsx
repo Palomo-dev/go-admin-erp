@@ -44,7 +44,6 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
-  BranchBadgeActiva,
   DataTable,
   DialogoMotivo,
   KpiStrip,
@@ -536,7 +535,16 @@ export function ListaTesoreria({ vista }: { vista: VistaTesoreria }) {
           { etiqueta: tc('migas.tesoreria'), href: vista === 'movimientos' ? undefined : RUTAS_TESORERIA.movimientos },
           { etiqueta: titulo },
         ]}
-        movil={{ accionesEnFila: true }}
+        // Celular: crear, exportar y actualizar en el «⋯» del MobileHeader, no en una fila bajo el título.
+        movil={{
+          menu: [
+            ...(vista === 'movimientos'
+              ? accionesNuevo
+              : [{ id: 'nuevo', etiqueta: t(`${vista}.nuevo`), icono: Plus, onSelect: () => setAlta(vista === 'ingresos' ? 'ingreso' : 'egreso') }]),
+            { id: 'exportar', etiqueta: tc('exportar'), icono: Download, onSelect: exportar, oculta: visibles.length === 0, separadorAntes: true },
+            { id: 'actualizar', etiqueta: tc('actualizar'), icono: RefreshCw, onSelect: recargarTodo },
+          ],
+        }}
         acciones={
           <>
             <button type="button" onClick={exportar} disabled={visibles.length === 0} className={clasesBoton({ variante: 'secundario' })}>
@@ -560,18 +568,15 @@ export function ListaTesoreria({ vista }: { vista: VistaTesoreria }) {
           </>
         }
         debajo={
-          <div className="space-y-3">
-            <BranchBadgeActiva />
-            {vista === 'movimientos' && (
-              <TabBar
-                id="tesoreria-movimientos"
-                etiqueta={t('pestanas.etiqueta')}
-                valor={pestana}
-                onValorChange={setPestana}
-                pestanas={FILTROS_TIPO.map((v) => ({ valor: v, etiqueta: t(`pestanas.${v}`), contador: estado === 'listo' ? conteos[v] : undefined }))}
-              />
-            )}
-          </div>
+          vista === 'movimientos' ? (
+            <TabBar
+              id="tesoreria-movimientos"
+              etiqueta={t('pestanas.etiqueta')}
+              valor={pestana}
+              onValorChange={setPestana}
+              pestanas={FILTROS_TIPO.map((v) => ({ valor: v, etiqueta: t(`pestanas.${v}`), contador: estado === 'listo' ? conteos[v] : undefined }))}
+            />
+          ) : undefined
         }
       />
 

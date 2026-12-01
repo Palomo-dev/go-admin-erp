@@ -19,7 +19,6 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Bus, Copy, Download, ExternalLink, FileCheck2, FileUp, History, IdCard, Pencil, Plus, Power, RefreshCw, Trash2, Upload, UserRound } from 'lucide-react';
 import {
-  BranchBadgeActiva,
   BulkActionBar,
   DataTable,
   EmptyState,
@@ -382,7 +381,6 @@ export function ConductoresPage() {
         subtitulo={subtitulo}
         cargando={cargando && filas.length === 0}
         migas={[{ etiqueta: tc(`migas.${modulo}`), href: rutas.inicio }, { etiqueta: t('titulo') }]}
-        debajo={<BranchBadgeActiva tamano="sm" />}
         acciones={
           <>
             {!sinNada && (

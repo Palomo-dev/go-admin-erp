@@ -49,7 +49,6 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
   AvisoTonal,
-  BranchBadgeActiva,
   BulkActionBar,
   CampoFecha,
   FilterChips,
@@ -906,7 +905,6 @@ export default function PedidosOnlinePage() {
         }}
         debajo={
           <div className="flex w-full items-center justify-between gap-3">
-            <BranchBadgeActiva tamano="sm" />
             <SegmentedControl
               etiqueta={t('vista.etiqueta')}
               tamano="sm"

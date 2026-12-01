@@ -24,7 +24,6 @@ import { useTranslations } from 'next-intl';
 import { ArrowDown, ArrowUp, Calculator, Copy, Download, Eye, FileCheck2, FileText, MailCheck, Pencil, Plus, Printer, Send, Trash2, TriangleAlert, XCircle } from 'lucide-react';
 import {
   AccionRapida,
-  BranchBadgeActiva,
   CampoNumero,
   CustomerPicker,
   DataTable,
@@ -388,7 +387,6 @@ export function ListadoCotizaciones() {
         icono={Calculator}
         cargando={cargando}
         migas={[{ etiqueta: t('migas.finanzas'), href: '/app/finanzas' }, { etiqueta: t('migas.ventas') }, { etiqueta: t('titulo') }]}
-        debajo={<BranchBadgeActiva />}
         acciones={
           <>
             <button type="button" onClick={() => void exportar()} disabled={exportando} className={clasesBoton({ variante: 'secundario' })}>

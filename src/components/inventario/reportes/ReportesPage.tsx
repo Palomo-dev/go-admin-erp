@@ -51,7 +51,6 @@ import { useFormatDate, useOrgTimezone } from '@/lib/context/OrganizationTimezon
 import { todayInTz, toPlainDate } from '@/lib/utils/timezone';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useBranch, ALL_BRANCHES } from '@/lib/context/BranchContext';
-import { BranchBadge } from '@/components/inventario/BranchBadge';
 
 export function ReportesPage() {
   const { toast } = useToast();
@@ -199,8 +198,6 @@ export function ReportesPage() {
           </div>
         </div>
       </div>
-
-      <BranchBadge />
 
       {/* Filtros generales */}
       <Card className="bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700">

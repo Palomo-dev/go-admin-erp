@@ -12,7 +12,6 @@ import { useTranslations } from 'next-intl';
 import { AlertTriangle, Bell, CircleDollarSign, Clock, Download, Eye, RefreshCw, User, WalletCards } from 'lucide-react';
 import {
   AccionRapida,
-  BranchBadgeActiva,
   BulkActionBar,
   CampoFecha,
   ChipDocumento,
@@ -354,6 +353,12 @@ export function ListadoCartera({ origen }: ListadoCarteraProps) {
     { id: 'estado', encabezado: t('listado.columnas.estado'), celda: badge },
   ];
 
+  // Las de la cabecera: en escritorio «Actualizar» va como botón y el resto en «⋯»; en el celular, todas en «⋯».
+  const accionesCabecera: AccionFila[] = [
+    { id: 'actualizar', etiqueta: t('listado.actualizar'), icono: RefreshCw, onSelect: recargar },
+    { id: 'exportar', etiqueta: t('listado.exportar'), icono: Download, onSelect: () => void exportar(), deshabilitada: exportando, motivo: t('listado.exportando') },
+  ];
+
   const estadoTabla =
     error === 'sin_permiso' ? 'sinPermiso' : cargando && !datos ? 'cargando' : error ? 'error' : filas.length === 0 ? (l.hayCriterios ? 'sinResultados' : 'vacio') : 'listo';
 
@@ -371,8 +376,14 @@ export function ListadoCartera({ origen }: ListadoCarteraProps) {
             ? [migaVentas, { etiqueta: t('titulo') }]
             : [{ etiqueta: t('migas.finanzas'), href: '/app/finanzas' }, { etiqueta: t('migas.cartera') }, { etiqueta: t('titulo') }]
         }
-        debajo={<BranchBadgeActiva />}
-        movil={{ accionesEnFila: true }}
+        // Celular (Figma 449:214437): «N cuentas · total» bajo el título y las
+        // acciones en el «⋯» del MobileHeader, no en una fila aparte.
+        movil={{
+          subtitulo: resumen
+            ? [t('listado.subtitulo', { count: resumen.cuentas_abiertas, n: entero(resumen.cuentas_abiertas) }), fmt(resumen.por_cobrar)].join(' · ')
+            : undefined,
+          menu: accionesCabecera,
+        }}
         acciones={
           <>
             <button type="button" onClick={recargar} className={clasesBoton({ variante: 'secundario' })}>
@@ -383,13 +394,14 @@ export function ListadoCartera({ origen }: ListadoCarteraProps) {
               orientacion="horizontal"
               tamano="md"
               titulo={t('titulo')}
-              acciones={[{ id: 'exportar', etiqueta: t('listado.exportar'), icono: Download, onSelect: () => void exportar(), deshabilitada: exportando, motivo: t('listado.exportando') }]}
+              acciones={accionesCabecera.filter((a) => a.id !== 'actualizar')}
             />
           </>
         }
       />
 
-      <KpiStrip etiqueta={t('listado.kpis.etiqueta')}>
+      {/* En el celular no van tarjetas (Figma 449:214437): el total sale en el subtítulo y la banda de antigüedad filtra. */}
+      <KpiStrip etiqueta={t('listado.kpis.etiqueta')} className="hidden sm:grid">
         <StatCard
           etiqueta={corteAplicado ? t('listado.kpis.porCobrarAl', { fecha: formatPlain(corteAplicado) }) : t('listado.kpis.porCobrar')}
           icono={WalletCards}

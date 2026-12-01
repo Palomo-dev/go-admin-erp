@@ -23,7 +23,6 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Banknote, DollarSign, Eye, FileText, History, ListChecks, Lock, Plus, Printer, RefreshCw } from 'lucide-react';
 import {
-  BranchBadgeActiva,
   EmptyState,
   Kbd,
   KpiStrip,
@@ -372,7 +371,6 @@ export function CajasPage() {
         }}
         debajo={
           <>
-            <BranchBadgeActiva />
             <Badge tono={miCaja ? 'exito' : 'neutro'} apariencia="suave" tamano="sm" punto>
               {etiquetaEstado}
             </Badge>

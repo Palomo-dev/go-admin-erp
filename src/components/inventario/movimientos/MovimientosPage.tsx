@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { AlertTriangle, Download, History, RefreshCw } from 'lucide-react';
 import {
-  BranchBadgeActiva,
   DataTable,
   DateRangeButton,
   EmptyState,
@@ -284,7 +283,6 @@ export function MovimientosPage() {
       icono={History}
       cargando={cargando && estadoError === null && !alcance.sinSucursal}
       migas={[{ etiqueta: t('migas.inventario'), href: '/app/inventario' }, { etiqueta: t('migas.existencias') }]}
-      debajo={<BranchBadgeActiva />}
       acciones={
         alcance.sinSucursal || estadoError === 'sinPermiso' ? undefined : (
           <>

@@ -22,7 +22,6 @@ import { toast } from 'sonner';
 import { Download, Landmark, Plus, RefreshCw, ShieldAlert, TrendingUp, Wallet } from 'lucide-react';
 import {
   AvisoTonal,
-  BranchBadgeActiva,
   EmptyState,
   KpiStrip,
   PageHeader,
@@ -194,7 +193,15 @@ export function CuentasDineroPage() {
         }
         icono={Wallet}
         migas={[{ etiqueta: tc('migas.finanzas'), href: '/app/finanzas' }, { etiqueta: tc('migas.tesoreria'), href: RUTAS_TESORERIA.movimientos }, { etiqueta: t('titulo') }]}
-        movil={{ accionesEnFila: true }}
+        // Celular: las acciones en el «⋯» del MobileHeader, no en una fila bajo el título.
+        movil={{
+          menu: [
+            { id: 'nueva', etiqueta: t('nuevaCuenta'), icono: Plus, onSelect: () => fijar({ nueva: '1' }) },
+            { id: 'exportar', etiqueta: t('exportar'), icono: Download, onSelect: exportar, oculta: cargando || vacio, separadorAntes: true },
+            { id: 'actualizar', etiqueta: tc('actualizar'), icono: RefreshCw, onSelect: () => void actualizar() },
+            { id: 'conciliacion', etiqueta: t('irConciliacion'), icono: TrendingUp, onSelect: () => router.push(RUTAS_TESORERIA.conciliacion) },
+          ],
+        }}
         acciones={
           <>
             <button type="button" onClick={exportar} disabled={cargando || vacio} className={clasesBoton({ variante: 'secundario' })}>
@@ -218,7 +225,6 @@ export function CuentasDineroPage() {
         }
         debajo={
           <div className="space-y-3">
-            <BranchBadgeActiva />
             <TabBar
               id={ID}
               etiqueta={t('pestanas.etiqueta')}

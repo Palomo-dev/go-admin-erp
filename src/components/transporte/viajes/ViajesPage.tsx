@@ -13,7 +13,7 @@
  */
 import { useTranslations } from 'next-intl';
 import { AlertTriangle, RefreshCw, Route } from 'lucide-react';
-import { BranchBadgeActiva, KpiStrip, PageHeader, StatCard, clasesBoton } from '@/components/kit';
+import { KpiStrip, PageHeader, StatCard, clasesBoton } from '@/components/kit';
 import { useFormatoEntero } from '@/components/kit/useIdiomaKit';
 import { AtajoConfigurar } from '@/components/configuracion/AtajoConfigurar';
 import { useFormatDate } from '@/lib/context/OrganizationTimezoneContext';
@@ -42,7 +42,6 @@ export function ViajesPage() {
         icono={Route}
         subtitulo={t('subtitulo', { fecha: formatPlain(d.fecha), n: k.total })}
         migas={[{ etiqueta: t('migas.transporte'), href: '/app/transporte/viajes' }, { etiqueta: t('titulo') }]}
-        debajo={<BranchBadgeActiva tamano="sm" />}
         acciones={
           <>
             <button type="button" className={clasesBoton({ variante: 'secundario', className: 'w-10 px-0' })} onClick={d.recargar} aria-label={t('actualizar')} title={t('actualizar')}>

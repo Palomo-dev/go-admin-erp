@@ -31,7 +31,6 @@ import {
 } from 'lucide-react';
 import {
   AccionRapida,
-  BranchBadgeActiva,
   BulkActionBar,
   ChipDocumento,
   DataTable,
@@ -412,7 +411,6 @@ export default function FacturasCompraListado() {
         icono={ReceiptText}
         cargando={cargando}
         migas={[{ etiqueta: t('migas.finanzas'), href: '/app/finanzas' }, { etiqueta: t('titulo') }]}
-        debajo={<BranchBadgeActiva />}
         acciones={
           <>
             <Link href={RUTA_PROVEEDORES} className={clasesBoton({ variante: 'secundario' })}>

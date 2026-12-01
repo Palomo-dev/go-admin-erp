@@ -5,7 +5,6 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { AlertTriangle, BookOpen, CheckCircle2, Download, FileDown, History, RefreshCw, Scale } from 'lucide-react';
 import {
-  BranchBadgeActiva,
   DataTable,
   DateRangeButton,
   Dialogo,
@@ -350,7 +349,6 @@ export function KardexPage() {
       icono={BookOpen}
       cargando={cargando && estadoError === null && !alcance.sinSucursal}
       migas={[{ etiqueta: t('migas.inventario'), href: '/app/inventario' }, { etiqueta: t('migas.movimientos'), href: '/app/inventario/movimientos' }]}
-      debajo={<BranchBadgeActiva />}
       acciones={
         alcance.sinSucursal || estadoError === 'sinPermiso' ? undefined : (
           <>

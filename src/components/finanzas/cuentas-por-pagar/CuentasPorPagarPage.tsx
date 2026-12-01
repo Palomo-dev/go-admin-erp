@@ -16,7 +16,6 @@ import {
 import Link from 'next/link';
 import { useToast } from '@/components/ui/use-toast';
 import { useBranch } from '@/lib/context/BranchContext';
-import { BranchBadge } from '@/components/inventario/BranchBadge';
 import { useOrgTimezone } from '@/lib/context/OrganizationTimezoneContext';
 import { getToday, plainDateToInstant } from '@/lib/utils/timezone';
 
@@ -256,8 +255,6 @@ export function CuentasPorPagarPage() {
           </Button>
         </div>
       </div>
-
-      <BranchBadge className="mb-3" />
 
       {/* Resumen */}
       {resumen && (

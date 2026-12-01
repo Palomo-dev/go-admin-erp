@@ -32,7 +32,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { useOrganization } from '@/lib/hooks/useOrganization';
 import { cuentaInventarioPorTipo } from '@/lib/inventario/cargaInicial';
 import { supabase } from '@/lib/supabase/config';
-import { PageHeader, BranchBadgeActiva, EmptyState, RowActionsMenu, clasesBoton, useEsEscritorio, type AccionFila } from '@/components/kit';
+import { PageHeader, EmptyState, RowActionsMenu, clasesBoton, useEsEscritorio, type AccionFila } from '@/components/kit';
 import { useBranch } from '@/lib/context/BranchContext';
 import { usePermissionContext } from '@/hooks/usePermissionContext';
 import { veePanelCompleto } from '@/lib/dashboard/accesoPanel';
@@ -399,7 +399,6 @@ function InicioContent() {
         }
         debajo={
           <>
-            <BranchBadgeActiva />
             <span className="flex-1" />
             {canSeeFinancialDashboard && (
               <SelectorPeriodoInicio

@@ -15,7 +15,6 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Eye, ListChecks, Plus, RefreshCw } from 'lucide-react';
 import {
-  BranchBadgeActiva,
   DataTable,
   KpiStrip,
   PageHeader,
@@ -125,7 +124,13 @@ export function ConciliacionesLista() {
         subtitulo={t('subtitulo')}
         icono={ListChecks}
         migas={[{ etiqueta: tc('migas.finanzas'), href: '/app/finanzas' }, { etiqueta: tc('migas.tesoreria'), href: RUTAS_TESORERIA.movimientos }, { etiqueta: t('titulo') }]}
-        movil={{ accionesEnFila: true }}
+        // Celular: las acciones en el «⋯» del MobileHeader, no en una fila bajo el título.
+        movil={{
+          menu: [
+            { id: 'nueva', etiqueta: t('nueva'), icono: Plus, onSelect: () => router.push(RUTA_NUEVA_CONCILIACION) },
+            { id: 'actualizar', etiqueta: tc('actualizar'), icono: RefreshCw, onSelect: () => void cargar() },
+          ],
+        }}
         acciones={
           <>
             <Link href={RUTA_NUEVA_CONCILIACION} className={clasesBoton({ variante: 'primario' })}>
@@ -140,7 +145,6 @@ export function ConciliacionesLista() {
             />
           </>
         }
-        debajo={<BranchBadgeActiva />}
       />
 
       <div className="flex flex-col gap-3 lg:flex-row">

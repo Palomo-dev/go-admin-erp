@@ -42,7 +42,6 @@ import {
 } from 'lucide-react';
 import {
   AccionRapida,
-  BranchBadgeActiva,
   BulkActionBar,
   CampoNumero,
   CustomerPicker,
@@ -613,7 +612,6 @@ export function ListadoFacturasVenta() {
         icono={Receipt}
         cargando={cargando}
         migas={[{ etiqueta: t('migas.finanzas'), href: '/app/finanzas' }, { etiqueta: t('migas.facturacion') }, { etiqueta: t('migas.facturasVenta') }]}
-        debajo={<BranchBadgeActiva />}
         acciones={
           <>
             {permisos.crear && (

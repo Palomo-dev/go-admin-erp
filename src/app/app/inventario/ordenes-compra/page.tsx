@@ -26,7 +26,6 @@ import {
   OrdenesCompraFilters,
   OrdenesCompraTable
 } from '@/components/inventario/ordenes-compra';
-import { BranchBadge } from '@/components/inventario/BranchBadge';
 import { PageHeaderSkeleton, DetailSkeleton } from '@/components/common/PageSkeletons';
 
 export default function OrdenesCompraPage() {
@@ -211,8 +210,6 @@ export default function OrdenesCompraPage() {
   return (
     <div className="p-4 sm:p-6 space-y-4 sm:space-y-6 bg-gray-50 dark:bg-gray-900 min-h-screen">
       <OrdenesCompraHeader />
-
-      <BranchBadge />
 
       <OrdenesCompraStats stats={stats} />
 

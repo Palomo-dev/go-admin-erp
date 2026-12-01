@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { AlertTriangle, CheckCircle2, ClipboardCheck, Download, Plus, Printer, RefreshCw, Trash2 } from 'lucide-react';
 import {
-  BranchBadgeActiva,
   BulkActionBar,
   CampoFecha,
   DataTable,
@@ -304,7 +303,6 @@ export function AjustesPage() {
       icono={ClipboardCheck}
       cargando={cargando && !sinSucursal}
       migas={[{ etiqueta: tc('inventario'), href: '/app/inventario' }, { etiqueta: tc('existencias') }]}
-      debajo={<BranchBadgeActiva />}
       acciones={
         sinSucursal ? undefined : (
           <>

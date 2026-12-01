@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { AlertTriangle, ArrowDown, Calculator, ChefHat, Download, Factory, Plus, RefreshCw } from 'lucide-react';
 import {
-  BranchBadgeActiva,
   BulkActionBar,
   DataTable,
   EmptyState,
@@ -228,7 +227,6 @@ export function RecetasPage() {
       icono={ChefHat}
       cargando={cargando && !sinSucursal}
       migas={[{ etiqueta: tc('inventario'), href: '/app/inventario' }, { etiqueta: t('titulo') }]}
-      debajo={<BranchBadgeActiva />}
       acciones={
         sinSucursal ? undefined : (
           <>

@@ -19,7 +19,6 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { AlertTriangle, ArrowUpRight, Ban, Banknote, Download, Eye, FileText, HandCoins, PiggyBank, Plus, ScrollText, Undo2, Users, Wallet } from 'lucide-react';
 import {
-  BranchBadgeActiva,
   ChipDocumento,
   CustomerPicker,
   DataTable,
@@ -392,7 +391,6 @@ export function ListadoSaldosAFavor() {
         icono={PiggyBank}
         cargando={cargando}
         migas={[{ etiqueta: t('migas.finanzas'), href: '/app/finanzas' }, { etiqueta: t('migas.cartera') }, { etiqueta: t('titulo') }]}
-        debajo={<BranchBadgeActiva />}
         acciones={
           <>
             <button type="button" onClick={() => void exportar()} disabled={exportando || total === 0} className={clasesBoton({ variante: 'secundario' })}>

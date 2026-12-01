@@ -1,6 +1,6 @@
 /**
  * GO Assistant — consultar_metodos_pago, consultar_promociones, consultar_pedido,
- * consultar_tiempos_despacho, consultar_avisos_cliente y consultar_ubicacion_tienda
+ * consultar_tiempos_despacho, consultar_avisos_cliente, consultar_ubicacion_tienda y consultar_carritos
  * (tools/atencionPedidos.ts). Cliente de Supabase falso: sin red ni base.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -20,7 +20,9 @@ import {
   RUTA_CANALES_WHATSAPP,
   RUTA_INFO_ORGANIZACION,
   RUTA_SUCURSALES,
+  RUTA_CARRITOS,
   consultarAvisosCliente,
+  consultarCarritos,
   consultarUbicacionTienda,
   consultarMetodosPago,
   consultarPedido,
@@ -148,6 +150,8 @@ describe('registro y permisos', () => {
     expect(consultarAvisosCliente).toMatchObject({ requiredModule: 'pos', permissions: [] });
     // Como listar_sucursales.
     expect(consultarUbicacionTienda).toMatchObject({ requiredModule: null, permissions: [] });
+    // Como la página Ventas › Carritos: módulo Ventas (pos), lectura para cualquier miembro.
+    expect(consultarCarritos).toMatchObject({ requiredModule: 'pos', permissions: [] });
   });
 
   it('sin el permiso o sin el módulo no se le ofrecen al modelo', () => {
@@ -162,7 +166,7 @@ describe('registro y permisos', () => {
     for (const r of [RUTA_METODOS_PAGO, RUTA_PROMOCIONES, '/app/logistica/envios/[id]', '/app/pos/pedidos-online/[id]']) expect(existePagina(r)).toBe(true);
     expect(RUTA_TIEMPOS_PEDIDOS).toBe(rutaSeccion('pos.pedidos-online'));
     expect(RUTA_AVISOS_CLIENTE).toBe(rutaSeccion('pos.avisos-cliente'));
-    for (const r of [RUTA_CANALES_WHATSAPP, RUTA_SUCURSALES, RUTA_INFO_ORGANIZACION]) expect(existePagina(r)).toBe(true);
+    for (const r of [RUTA_CANALES_WHATSAPP, RUTA_SUCURSALES, RUTA_INFO_ORGANIZACION, RUTA_CARRITOS]) expect(existePagina(r)).toBe(true);
   });
 });
 
@@ -280,5 +284,20 @@ describe('ampliación 29-nov: avisos al cliente y ubicación (siempre la organiz
     expect(d.ciudadTienda).toBe('Medellín, Antioquia');
     expect(d.avisos).toBe('correo «confirmado» enviado; WhatsApp «confirmado» no salió (la tienda no tiene un canal de WhatsApp conectado); WhatsApp «en camino» no salió (la tienda no tiene un canal de WhatsApp conectado)');
     expect(JSON.stringify(d)).not.toMatch(/cliente@example|3001112233/);
+  });
+});
+
+describe('consultar_carritos', () => {
+  it('lee «activos ahora» de fn_carritos_listar con la organización de la sesión y da el enlace', async () => {
+    const llamadas: [string, Record<string, unknown>][] = [];
+    const ctx = {
+      organizationId: 358,
+      supabase: { rpc: (fn: string, args: Record<string, unknown>) => (llamadas.push([fn, args]), Promise.resolve({ data: { activos: 7, total: 0, filas: [] }, error: null })) },
+    } as unknown as ToolContext;
+    const r = await consultarCarritos.execute(ctx, {});
+    expect(llamadas).toEqual([['fn_carritos_listar', { p_org: 358, p_limite: 1 }]]);
+    expect(r.ok).toBe(true);
+    expect(r.data).toEqual({ activos: 7, ruta: RUTA_CARRITOS });
+    expect(r.message).toContain('7 carritos activos');
   });
 });

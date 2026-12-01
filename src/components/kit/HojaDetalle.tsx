@@ -21,6 +21,8 @@ export interface HojaDetalleProps {
   abierto: boolean;
   onAbiertoChange: (abierto: boolean) => void;
   titulo: string;
+  /** Línea opcional bajo el título, antes de la insignia («Hoy 13:02 · último movimiento 13:24»). */
+  bajada?: ReactNode;
   /** Insignia de estado junto al subtítulo («En proceso», «v3 activa»). */
   insignia?: ReactNode;
   subtitulo?: ReactNode;
@@ -40,7 +42,7 @@ const ANCHO: Record<NonNullable<HojaDetalleProps['ancho']>, string> = {
   640: 'sm:max-w-[640px]',
 };
 
-export function HojaDetalle({ abierto, onAbiertoChange, titulo, insignia, subtitulo, children, pie, ancho = 480, ocupado, className }: HojaDetalleProps) {
+export function HojaDetalle({ abierto, onAbiertoChange, titulo, bajada, insignia, subtitulo, children, pie, ancho = 480, ocupado, className }: HojaDetalleProps) {
   const t = useKitT();
   const escritorio = useEsEscritorio();
   return (
@@ -58,6 +60,7 @@ export function HojaDetalle({ abierto, onAbiertoChange, titulo, insignia, subtit
         <div className="flex items-start gap-3 border-b border-line px-5 pb-4 pt-4">
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             <SheetTitle className="text-lg font-semibold leading-6 text-fg">{titulo}</SheetTitle>
+            {bajada && <p className="text-sm text-fg-secondary">{bajada}</p>}
             {insignia || subtitulo ? (
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 {insignia}

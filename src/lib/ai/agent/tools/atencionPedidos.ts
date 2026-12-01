@@ -16,6 +16,9 @@
  * - `consultar_avisos_cliente`: avisos automáticos al cliente por correo y WhatsApp (momentos,
  *   canal de WhatsApp conectado o no y lo que salió de verdad en los últimos 30 días).
  * - `consultar_ubicacion_tienda`: ciudad de la organización y sede que despacha los pedidos web.
+ * - `consultar_carritos`: cuántos carritos de la tienda están activos ahora y el enlace a Ventas ›
+ *   Carritos (la misma cifra «● N activos ahora» de la página, `fn_carritos_listar`). Solo lectura:
+ *   no escribe por WhatsApp ni manda correos.
  */
 
 import { cargarInfoOrganizacion } from '../../../../../supabase/functions/_shared/ai-chat/promptAtencion';
@@ -67,6 +70,8 @@ export const RUTA_CANALES_WHATSAPP = '/app/chat/canales';
 /** Organización › Sucursales (ciudad de cada sede) e Información (ciudad de la organización). */
 export const RUTA_SUCURSALES = '/app/organizacion/sucursales';
 export const RUTA_INFO_ORGANIZACION = '/app/organizacion/informacion';
+/** Ventas › Carritos (Figma 3353:212911). */
+export const RUTA_CARRITOS = '/app/pos/carritos';
 
 /** Pasos para imprimir la guía (detalle del envío: botón «Imprimir guía», 10×15 o A4). */
 export const PASOS_IMPRIMIR_GUIA = [
@@ -391,6 +396,42 @@ export const consultarUbicacionTienda: ToolDefinition<Record<string, never>> = {
   },
 };
 
+// ─── consultar_carritos ───────────────────────────────────────────────────────────────────────
+
+export const consultarCarritos: ToolDefinition<Record<string, never>> = {
+  name: 'consultar_carritos',
+  description:
+    'Carritos de la tienda web: cuántos están activos ahora (movimiento en la última hora; a la hora sin movimiento pasan a «Abandonado») y el enlace a Ventas › Carritos para verlos. Úsala ante «¿cuántos carritos activos hay?», «¿hay alguien comprando?». Solo lectura: no escribe a nadie.',
+  parameters: { type: 'object', properties: {}, additionalProperties: false },
+  risk: 'low',
+  permissions: [],
+  minLevel: 'read',
+  requiredModule: 'pos',
+  availableInVoice: true,
+
+  parseArgs(): Record<string, never> {
+    return {};
+  },
+
+  async preview(): Promise<ToolPreview> {
+    return READ_PREVIEW;
+  },
+
+  async execute(ctx: ToolContext): Promise<ToolResult> {
+    const { data, error } = await ctx.supabase.rpc('fn_carritos_listar', { p_org: ctx.organizationId, p_limite: 1 });
+    if (error) return falla(`No pude leer los carritos ahora. Revísalos en Ventas › Carritos (${RUTA_CARRITOS}).`);
+    const activos = Number((data as { activos?: unknown } | null)?.activos ?? 0) || 0;
+    return {
+      ok: true,
+      message:
+        activos === 0
+          ? `Ahora no hay carritos activos en la tienda. Los ves en Ventas › Carritos (${RUTA_CARRITOS}).`
+          : `${activos === 1 ? 'Hay 1 carrito activo' : `Hay ${activos} carritos activos`} ahora en la tienda. Míralos en Ventas › Carritos (${RUTA_CARRITOS}).`,
+      data: { activos, ruta: RUTA_CARRITOS },
+    };
+  },
+};
+
 export const ATENCION_PEDIDOS_TOOLS = [
   consultarMetodosPago,
   consultarPromociones,
@@ -398,4 +439,5 @@ export const ATENCION_PEDIDOS_TOOLS = [
   consultarTiemposDespacho,
   consultarAvisosCliente,
   consultarUbicacionTienda,
+  consultarCarritos,
 ];

@@ -251,8 +251,9 @@ describe('Ventas (Figma 24, 2026-11-23): el POS es una página del módulo', () 
     const m = moduloPorCodigo('pos')!;
     expect([...new Set(m.paginas.map((p) => p.grupo))]).toEqual(['Vender', 'Movimientos', 'Restaurante', 'Promociones']);
     // 2026-11-24: + «Listas de precios» (Promociones; Figma «05 POS y ventas» 3018:198730).
-    expect(paginasPropias(m)).toHaveLength(14);
-    expect(m.paginas).toHaveLength(15);
+    // 2026-11-30: + «Carritos» (Vender; Figma «Ventas › Carritos» 3353:212911).
+    expect(paginasPropias(m)).toHaveLength(15);
+    expect(m.paginas).toHaveLength(16);
   });
 
   test('abre en «Todas las ventas», no en la pantalla del POS', () => {

@@ -77,16 +77,36 @@ export function claveErrorMetodoPago(error: unknown): ClaveErrorMetodoPago | nul
  * «Cobrar dentro de la tienda» (Figma «16 Sitio web» › «Pagar sin salir de la tienda», pantalla 12;
  * aprobado 2026-11-30): la pasarela se abre encima del checkout de la tienda en vez de llevar al
  * comprador a su página. Se guarda en `settings.cobrar_en_tienda` de la fila de la organización (sin
- * migración) y lo lee la tienda (goadmin-websites, lib/payments/cobroEnTiendaServidor.ts). Prendido por
- * defecto: solo `false` lo apaga (y se cobra como antes, redirigiendo).
+ * migración) y lo lee la tienda (goadmin-websites, lib/payments/cobroEnTiendaServidor.ts). APAGADO por
+ * defecto en todas las pasarelas (el dueño, 2026-11-30): solo `true` lo prende; si no, se cobra como
+ * hoy, redirigiendo.
  */
 export const CLAVE_COBRAR_EN_TIENDA = 'cobrar_en_tienda';
 
 /**
  * Métodos con el interruptor y la marca que ve el comercio: el Botón de pagos de Bold (ventana encima
- * de la tienda) y Wompi (su Widget encima de la tienda; códigos `wompi` y `wompi_co`).
+ * de la tienda), Wompi (su Widget encima de la tienda; códigos `wompi` y `wompi_co`) y Mercado Pago
+ * (Payment Brick DENTRO de la página; Figma «16 Sitio web» 12b 3349:100363, aprobado 2026-11-30).
  */
-export const PASARELAS_COBRO_EN_TIENDA: Readonly<Record<string, string>> = { bold_link: 'Bold', wompi: 'Wompi', wompi_co: 'Wompi' };
+export const PASARELAS_COBRO_EN_TIENDA: Readonly<Record<string, string>> = {
+  bold_link: 'Bold',
+  wompi: 'Wompi',
+  wompi_co: 'Wompi',
+  mp: 'Mercado Pago',
+  mercadopago: 'Mercado Pago',
+  mp_checkout: 'Mercado Pago',
+};
+
+/** Códigos de Mercado Pago: su interruptor lleva la lista de medios y exige la llave pública. */
+export const CODIGOS_MERCADOPAGO_COBRO_EN_TIENDA: ReadonlySet<string> = new Set(['mp', 'mercadopago', 'mp_checkout']);
+
+/** ¿Es Mercado Pago? (lista de medios y llave pública obligatoria). */
+export function esMercadoPagoCobroEnTienda(codigo: string | null | undefined): boolean {
+  return CODIGOS_MERCADOPAGO_COBRO_EN_TIENDA.has(String(codigo ?? ''));
+}
+
+/** Cómo paga cada medio con Mercado Pago dentro de la tienda (filas del diseño 12b, en este orden). */
+export const MEDIOS_MERCADOPAGO_EN_TIENDA = ['tarjeta', 'pse', 'bancolombia', 'efecty', 'nequi'] as const;
 
 export function admiteCobroEnTienda(codigo: string | null | undefined): boolean {
   return Object.prototype.hasOwnProperty.call(PASARELAS_COBRO_EN_TIENDA, String(codigo ?? ''));
@@ -97,7 +117,11 @@ export function marcaCobroEnTienda(codigo: string | null | undefined): string {
   return admiteCobroEnTienda(codigo) ? PASARELAS_COBRO_EN_TIENDA[String(codigo)] : '';
 }
 
-/** El interruptor guardado: prendido salvo `false` explícito. */
+/**
+ * El interruptor guardado: APAGADO por defecto en TODAS las pasarelas (decisión del dueño,
+ * 2026-11-30: la ventana de Bold encima del checkout no se parecía al diseño). Solo `true` lo prende;
+ * sin la clave, la tienda redirige a la pasarela como siempre.
+ */
 export function cobrarEnTienda(settings: unknown): boolean {
-  return comoAjustes(settings)[CLAVE_COBRAR_EN_TIENDA] !== false;
+  return comoAjustes(settings)[CLAVE_COBRAR_EN_TIENDA] === true;
 }

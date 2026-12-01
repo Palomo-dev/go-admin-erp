@@ -277,7 +277,7 @@ export function AnaliticaWeb({ a, host, pixeles }: AnaliticaWebProps) {
 
         {escritorio && (
           <Tarjeta>
-            <GraficoVisitas serie={d.serie} titulo={t('grafico.titulo')} />
+            <GraficoVisitas serie={d.serie} titulo={t('grafico.titulo')} zona={d.zona || undefined} />
           </Tarjeta>
         )}
       </div>
@@ -311,7 +311,7 @@ export function AnaliticaWeb({ a, host, pixeles }: AnaliticaWebProps) {
       {!escritorio && (
         <>
           <Tarjeta>
-            <GraficoVisitas serie={d.serie} titulo={t('grafico.titulo')} />
+            <GraficoVisitas serie={d.serie} titulo={t('grafico.titulo')} zona={d.zona || undefined} />
           </Tarjeta>
           <DeDondeLlegan trafico={a.trafico} />
           <PaginasMasVistas trafico={a.trafico} enVivo={a.enVivo.datos} host={host} />

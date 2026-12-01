@@ -35299,7 +35299,9 @@
         "mas": "More",
         "leyendaAria": "Color scale: from fewer visitors (light blue) to more visitors (deep blue); gray, no visits.",
         "cargando": "Loading map…",
-        "error": "The map could not be loaded. The data is still in the table."
+        "error": "The map could not be loaded. The data is still in the table.",
+        "puntoEnVivo": "{n, plural, one {● {v} person live now} other {● {v} people live now}}",
+        "puntoUltimos": "Last 5 minutes"
       }
     },
     "csv": {

@@ -35299,7 +35299,9 @@
         "mas": "Plus",
         "leyendaAria": "Échelle de couleur : de moins de visiteurs (bleu clair) à plus de visiteurs (bleu profond) ; gris, aucune visite.",
         "cargando": "Chargement de la carte…",
-        "error": "Impossible de charger la carte. Les données restent dans le tableau."
+        "error": "Impossible de charger la carte. Les données restent dans le tableau.",
+        "puntoEnVivo": "{n, plural, one {● {v} personne en direct maintenant} other {● {v} personnes en direct maintenant}}",
+        "puntoUltimos": "5 dernières minutes"
       }
     },
     "csv": {

@@ -20,13 +20,17 @@ import { useTextosSeoAnalitica } from '@/components/sitio-web/seoanalitica/texto
 import type { FormaDibujada, Recuadro } from './proyeccion';
 
 /**
- * Punto por ciudad ya proyectado (Figma 16 Sitio web › 3336:98648): azul «en el
- * periodo» y verde con anillo que late «ahora». Decorativo (`aria-hidden`) y
- * sin eventos: las regiones siguen siendo lo que se toca y las tablas traen
- * los mismos datos.
+ * Punto por ciudad ya proyectado (Figma 16 Sitio web › 3336:98648 y «en vivo como
+ * radar» 3360:100316): azul suave «en el periodo» y verde con onda de radar «ahora».
+ * Los del periodo son decorativos; los «ahora» se pueden apuntar (mouse, toque o
+ * teclado) y muestran dónde y cuántas personas hay en vivo.
  */
 export interface PuntoDibujado {
   clave: string;
+  /** Ciudad del catálogo (para el tooltip del punto en vivo). */
+  nombre?: string;
+  /** País ISO-2 de la ciudad. */
+  pais?: string;
   x: number;
   y: number;
   r: number;
@@ -51,6 +55,16 @@ export interface MapaCoropleticoProps {
   testId?: string;
   /** Puntos por ciudad; sin ellos (o vacíos) el mapa es la coropleta de siempre. */
   puntos?: PuntoDibujado[];
+  /** Mapa del mundo: el tooltip del punto dice «Ciudad, País». */
+  puntosConPais?: boolean;
+}
+
+interface TooltipPunto {
+  clave: string;
+  x: number;
+  y: number;
+  titulo: string;
+  ahora: number;
 }
 
 interface Tooltip {
@@ -59,7 +73,7 @@ interface Tooltip {
   y: number;
 }
 
-export function MapaCoropletico({ formas, ancho, alto, valores, nombreDe, seleccionado = null, onElegir, etiqueta, recuadro, testId, puntos }: MapaCoropleticoProps) {
+export function MapaCoropletico({ formas, ancho, alto, valores, nombreDe, seleccionado = null, onElegir, etiqueta, recuadro, testId, puntos, puntosConPais = false }: MapaCoropleticoProps) {
   const t = useTranslations('analiticaWeb.geo.mapa');
   const locale = useLocale();
   const nf = useMemo(() => new Intl.NumberFormat(locale), [locale]);
@@ -90,6 +104,24 @@ export function MapaCoropletico({ formas, ancho, alto, valores, nombreDe, selecc
 
   const [activo, setActivo] = useState<string | null>(null);
   const [tooltip, setTooltip] = useState<Tooltip | null>(null);
+  const [tooltipPunto, setTooltipPunto] = useState<TooltipPunto | null>(null);
+  const nombresPais = useMemo(() => {
+    try {
+      return new Intl.DisplayNames([locale], { type: 'region' });
+    } catch {
+      return null;
+    }
+  }, [locale]);
+  const tituloPunto = (p: PuntoDibujado): string => {
+    const ciudad = p.nombre ?? '';
+    if (!puntosConPais || !p.pais) return ciudad;
+    const pais = nombresPais?.of(p.pais) ?? p.pais;
+    return ciudad ? `${ciudad}, ${pais}` : pais;
+  };
+  const mostrarPunto = (p: PuntoDibujado) => {
+    setTooltip(null);
+    setTooltipPunto({ clave: p.clave, x: p.x, y: p.y, titulo: tituloPunto(p), ahora: p.ahora });
+  };
   const enfocable = activo && orden.includes(activo) ? activo : seleccionado && orden.includes(seleccionado) ? seleccionado : orden[0] ?? null;
 
   const etiquetaRegion = (f: FormaDibujada): string => {
@@ -161,7 +193,10 @@ export function MapaCoropletico({ formas, ancho, alto, valores, nombreDe, selecc
           aria-label={etiqueta}
           aria-describedby={idAyuda}
           className="block h-auto w-full"
-          onMouseLeave={() => setTooltip(null)}
+          onMouseLeave={() => {
+            setTooltip(null);
+            setTooltipPunto(null);
+          }}
         >
           {recuadro && (
             <rect
@@ -215,9 +250,29 @@ export function MapaCoropletico({ formas, ancho, alto, valores, nombreDe, selecc
               />
             );
           })}
-          {puntos && puntos.length > 0 && <PuntosCiudad puntos={puntos} />}
+          {puntos && puntos.length > 0 && (
+            <PuntosCiudad
+              puntos={puntos}
+              etiquetaPunto={(p) => `${tituloPunto(p)}: ${t('puntoEnVivo', { n: p.ahora, v: nf.format(p.ahora) })}`}
+              onMostrar={mostrarPunto}
+              onOcultar={() => setTooltipPunto(null)}
+              activo={tooltipPunto?.clave ?? null}
+            />
+          )}
         </svg>
-        {tooltip && formaTooltip && (
+        {tooltipPunto && (
+          <div
+            aria-hidden="true"
+            data-testid="mapa-tooltip-punto"
+            className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-[calc(100%+14px)] whitespace-nowrap rounded-md bg-tooltip px-2 py-1 text-xs text-fg-on-brand shadow-md"
+            style={{ left: `${(tooltipPunto.x / ancho) * 100}%`, top: `${(tooltipPunto.y / alto) * 100}%` }}
+          >
+            <p className="font-semibold">{tooltipPunto.titulo}</p>
+            <p className="tabular-nums" style={{ color: 'rgb(var(--state-success))' }}>{t('puntoEnVivo', { n: tooltipPunto.ahora, v: nf.format(tooltipPunto.ahora) })}</p>
+            <p className="opacity-80">{t('puntoUltimos')}</p>
+          </div>
+        )}
+        {!tooltipPunto && tooltip && formaTooltip && (
           <div
             aria-hidden="true"
             data-testid="mapa-tooltip"
@@ -242,55 +297,118 @@ export function MapaCoropletico({ formas, ancho, alto, valores, nombreDe, selecc
 }
 
 /**
- * Onda de radar de los puntos «ahora»: tres anillos que salen del punto y se desvanecen,
- * escalonados, mientras haya alguien en línea. Sin movimiento si el sistema lo pide.
+ * Onda de radar de los puntos «ahora» (Figma 3360:100316): tres ondas que salen del punto
+ * y se desvanecen en un ciclo de 2 s, escalonadas, mientras haya alguien en línea. Sin
+ * movimiento si el sistema lo pide (queda el punto verde con su halo).
  */
 const ESTILO_RADAR = `
 @keyframes analitica-radar {
-  0% { transform: scale(1); opacity: 0.7; }
-  100% { transform: scale(3.2); opacity: 0; }
+  0% { transform: scale(1); opacity: 0.85; }
+  100% { transform: scale(4); opacity: 0; }
 }
 .analitica-radar {
   transform-box: fill-box;
   transform-origin: center;
-  animation: analitica-radar 2.4s cubic-bezier(0.2, 0.6, 0.4, 1) infinite;
+  animation: analitica-radar 2s cubic-bezier(0.2, 0.6, 0.4, 1) infinite;
 }
 @media (prefers-reduced-motion: reduce) {
   .analitica-radar { animation: none; opacity: 0; }
 }
 `;
 
-const RETRASOS_RADAR = ['0s', '0.8s', '1.6s'];
+const RETRASOS_RADAR = ['0s', '0.66s', '1.33s'];
+const VERDE = 'rgb(var(--state-success))';
 
-/** Azul = en el periodo; verde con onda de radar = ahora. Los grandes primero (quedan debajo). */
-function PuntosCiudad({ puntos }: { puntos: PuntoDibujado[] }) {
-  const ordenados = [...puntos].sort((a, b) => b.r - a.r || a.clave.localeCompare(b.clave));
+/**
+ * Azul suave = en el periodo (debajo, decorativo); verde con radar = ahora (encima de todo).
+ * Cada punto «ahora» tiene un área para apuntar más grande que el punto: al pasar el mouse,
+ * al tocarlo o al enfocarlo con el teclado muestra dónde y cuántas personas hay en vivo.
+ */
+function PuntosCiudad({
+  puntos,
+  etiquetaPunto,
+  onMostrar,
+  onOcultar,
+  activo,
+}: {
+  puntos: PuntoDibujado[];
+  etiquetaPunto: (p: PuntoDibujado) => string;
+  onMostrar: (p: PuntoDibujado) => void;
+  onOcultar: () => void;
+  activo: string | null;
+}) {
+  const orden = (a: PuntoDibujado, b: PuntoDibujado) => b.r - a.r || a.clave.localeCompare(b.clave);
+  const periodo = puntos.filter((p) => p.ahora <= 0).sort(orden);
+  const enVivo = puntos.filter((p) => p.ahora > 0).sort(orden);
   return (
-    <g aria-hidden="true" pointerEvents="none" data-testid="puntos-ciudad">
+    <g data-testid="puntos-ciudad">
       <style>{ESTILO_RADAR}</style>
-      {ordenados.map((p) =>
-        p.ahora > 0 ? (
-          <g key={p.clave} data-punto="ahora">
-            {RETRASOS_RADAR.map((retraso) => (
-              <circle
-                key={retraso}
-                cx={p.x}
-                cy={p.y}
-                r={p.r + 2}
-                fill="rgb(var(--state-success) / 0.18)"
-                stroke="rgb(var(--state-success))"
-                strokeWidth={1.25}
-                className="analitica-radar"
-                style={{ animationDelay: retraso }}
-              />
-            ))}
-            <circle cx={p.x} cy={p.y} r={p.r + 3} fill="none" stroke="rgb(var(--state-success))" strokeWidth={1.5} />
-            <circle cx={p.x} cy={p.y} r={p.r} fill={p.periodo ? 'rgb(var(--brand-deep))' : 'rgb(var(--state-success))'} stroke="rgb(var(--bg-surface))" strokeWidth={1} />
-          </g>
-        ) : (
-          <circle key={p.clave} data-punto="periodo" cx={p.x} cy={p.y} r={p.r} fill="rgb(var(--brand-deep))" fillOpacity={0.85} stroke="rgb(var(--bg-surface))" strokeWidth={1} />
-        ),
-      )}
+      <g aria-hidden="true" pointerEvents="none">
+        {periodo.map((p) => (
+          <circle
+            key={p.clave}
+            data-punto="periodo"
+            cx={p.x}
+            cy={p.y}
+            r={Math.max(2, p.r * 0.8)}
+            fill="rgb(var(--brand-deep))"
+            fillOpacity={0.45}
+            stroke="rgb(var(--bg-surface))"
+            strokeWidth={0.75}
+            strokeOpacity={0.7}
+          />
+        ))}
+        {enVivo.map((p) => {
+          const r = Math.max(3.5, Math.min(p.r, 6));
+          return (
+            <g key={p.clave} data-punto="ahora">
+              {RETRASOS_RADAR.map((retraso) => (
+                <circle
+                  key={retraso}
+                  cx={p.x}
+                  cy={p.y}
+                  r={r + 1}
+                  fill="rgb(var(--state-success) / 0.22)"
+                  stroke={VERDE}
+                  strokeWidth={1.25}
+                  className="analitica-radar"
+                  style={{ animationDelay: retraso }}
+                />
+              ))}
+              <circle cx={p.x} cy={p.y} r={r + 2.5} fill="rgb(var(--state-success) / 0.25)" />
+              <circle cx={p.x} cy={p.y} r={r} fill={VERDE} stroke="rgb(var(--bg-surface))" strokeWidth={1.25} />
+            </g>
+          );
+        })}
+      </g>
+      {enVivo.map((p) => (
+        <circle
+          key={`zona-${p.clave}`}
+          data-zona-punto={p.clave}
+          cx={p.x}
+          cy={p.y}
+          r={Math.max(12, p.r + 8)}
+          fill="transparent"
+          pointerEvents="all"
+          role="img"
+          tabIndex={0}
+          aria-label={etiquetaPunto(p)}
+          className="cursor-pointer outline-none"
+          onMouseEnter={() => onMostrar(p)}
+          onMouseMove={() => onMostrar(p)}
+          onMouseLeave={onOcultar}
+          onFocus={() => onMostrar(p)}
+          onBlur={onOcultar}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (activo === p.clave) onOcultar();
+            else onMostrar(p);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') onOcultar();
+          }}
+        />
+      ))}
     </g>
   );
 }

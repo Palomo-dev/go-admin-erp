@@ -281,6 +281,37 @@ test('en vivo: un punto por ciudad (azul periodo, verde ahora), «● N ahora» 
   expect(filas[1].textContent).not.toContain('ahora');
 });
 
+test('en vivo como radar: el punto «ahora» va encima, late y al pasar el mouse dice dónde y cuántos', () => {
+  const enVivo = {
+    minutos: 5,
+    total: 8,
+    paginas: [],
+    pasos: { carrito: 0, datos: 0, pago: 0 },
+    ciudades: [{ pais: 'CO', region: 'DC', ciudad: 'Bogotá', sesiones: 8 }],
+    ciudadesPeriodo: [
+      { pais: 'CO', region: 'DC', ciudad: 'Bogotá', visitantes: 1042 },
+      { pais: 'MX', region: null, ciudad: 'Guadalajara', visitantes: 20 },
+    ],
+  };
+  const { container } = renderConIdioma(<DeDondeEntran datos={DATOS} cargandoPais={false} onElegirPais={jest.fn()} enVivo={enVivo} />);
+  const mundo = container.querySelector('[data-testid="mapa-mundo"]')!;
+  // Tres ondas de radar en el punto «ahora».
+  expect(mundo.querySelectorAll('[data-punto="ahora"] .analitica-radar')).toHaveLength(3);
+  // El punto «ahora» se dibuja después (encima) de los del periodo.
+  const capas = [...mundo.querySelectorAll('[data-punto]')].map((n) => n.getAttribute('data-punto'));
+  expect(capas.indexOf('ahora')).toBeGreaterThan(capas.lastIndexOf('periodo'));
+  const zona = mundo.querySelector('[data-zona-punto]')!;
+  expect(zona.getAttribute('aria-label')).toContain('8 personas en vivo ahora');
+  fireEvent.mouseEnter(zona);
+  const tip = container.querySelector('[data-testid="mapa-tooltip-punto"]')!;
+  expect(tip.textContent).toContain('Bogotá');
+  expect(tip.textContent).toContain('Colombia');
+  expect(tip.textContent).toContain('8 personas en vivo ahora');
+  expect(tip.textContent).toContain('Últimos 5 minutos');
+  fireEvent.mouseLeave(zona);
+  expect(container.querySelector('[data-testid="mapa-tooltip-punto"]')).toBeNull();
+});
+
 test('sin datos en vivo: sin puntos ni leyenda de puntos (como antes)', () => {
   const { container } = renderConIdioma(<DeDondeEntran datos={DATOS} cargandoPais={false} onElegirPais={jest.fn()} />);
   expect(container.querySelector('[data-testid="puntos-ciudad"]')).toBeNull();

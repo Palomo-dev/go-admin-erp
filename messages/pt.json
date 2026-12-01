@@ -35300,7 +35300,9 @@
         "mas": "Mais",
         "leyendaAria": "Escala de cor: de menos visitantes (azul-claro) a mais visitantes (azul-profundo); cinza, sem visitas.",
         "cargando": "Carregando mapa…",
-        "error": "Não foi possível carregar o mapa. Os dados continuam na tabela."
+        "error": "Não foi possível carregar o mapa. Os dados continuam na tabela.",
+        "puntoEnVivo": "{n, plural, one {● {v} pessoa ao vivo agora} other {● {v} pessoas ao vivo agora}}",
+        "puntoUltimos": "Últimos 5 minutos"
       }
     },
     "csv": {

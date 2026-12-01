@@ -72,5 +72,5 @@ export function MapaVisitas({ tipo, puntos, ...resto }: MapaVisitasProps) {
       </div>
     );
   }
-  return <MapaCoropletico {...resto} formas={estado.formas} recuadro={estado.recuadro} ancho={lienzo.ancho} alto={lienzo.alto} puntos={puntosDibujados} />;
+  return <MapaCoropletico {...resto} formas={estado.formas} recuadro={estado.recuadro} ancho={lienzo.ancho} alto={lienzo.alto} puntos={puntosDibujados} puntosConPais={tipo === 'mundo'} />;
 }

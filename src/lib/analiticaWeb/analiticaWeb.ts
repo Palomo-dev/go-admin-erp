@@ -112,6 +112,8 @@ export interface TotalesAnalitica {
 
 export interface PuntoSerie {
   fecha: string;
+  /** Hora del día (0–23) cuando el periodo es de un solo día; `null` en la serie diaria. */
+  hora?: number | null;
   visitantes: number;
   pedidos: number;
   visitantesAnterior: number;
@@ -220,6 +222,7 @@ export function mapearRespuestaRpc(crudo: unknown): DatosAnalitica {
     anterior: totales(o.anterior),
     serie: lista(o.serie).map((p) => ({
       fecha: String(p.fecha ?? ''),
+      ...(p.hora === null || p.hora === undefined ? {} : { hora: num(p.hora) }),
       visitantes: num(p.visitantes),
       pedidos: num(p.pedidos),
       visitantesAnterior: num(p.visitantes_anterior),

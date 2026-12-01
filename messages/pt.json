@@ -35565,7 +35565,8 @@
       "sinExportar": "Você não tem permissão para exportar.",
       "bloqueado": "Você não pode abrir este relatório",
       "bloqueadoPlan": "Este relatório se ativa ao contratar o módulo.",
-      "bloqueadoAlcance": "Exige acesso a todas as filiais."
+      "bloqueadoAlcance": "Exige acesso a todas as filiais.",
+      "detalleRecuperadas": "{monto} · {pct} de {n, plural, one {# lembrete} other {# lembretes}}"
     },
     "favoritos": {
       "titulo": "{n} favoritos",
@@ -40973,9 +40974,13 @@
         },
         "paginas": {
           "titulo": "Páginas mais vistas",
-          "descripcion": "Visitas e quantas sessões terminam em pedido ou reserva",
+          "descripcion": "Visitas, quem está agora e quantas terminam em pedido ou reserva. Toque em uma página para abri-la na loja.",
           "pagina": "Página",
           "visitas": "Visitas",
+          "enVivo": "Ao vivo",
+          "enVivoAria": "{n} nesta página agora (últimos 5 minutos)",
+          "abrir": "Abrir {ruta} na loja (nova aba)",
+          "pestanaNueva": "(abre na loja, em uma nova aba)",
           "conversion": "Conversão",
           "inicio": "/ (início)",
           "vacio": "Ainda não há visitas no período."
@@ -40987,7 +40992,10 @@
           "pago": "Iniciaram o pagamento",
           "pagados": "Pedido pago",
           "fuente": "Fonte: visitas do site e pedidos web pagos.",
-          "verPedidos": "Ver pedidos em PDV › Pedidos online"
+          "verPedidos": "Ver pedidos em PDV › Pedidos online",
+          "ahora": "Agora:",
+          "ahoraLinea": "{carrito} no carrinho · {datos} preenchendo dados · {pago} pagando",
+          "ahoraNota": "«Agora» = pessoas ativas nos últimos 5 minutos, pela última etapa."
         },
         "reserva": {
           "titulo": "Conversão em reserva",
@@ -41069,7 +41077,13 @@
           "mundo": "Mundo",
           "colombia": "Colômbia",
           "verColombia": "Ver Colômbia por cidade",
-          "filaPais": "{sesiones} sessões"
+          "filaPais": "{sesiones} sessões",
+          "ahora": "{n} agora",
+          "ahoraAria": "{n} pessoas agora (últimos 5 minutos)",
+          "leyendaAhora": "Agora (últimos 5 min)",
+          "leyendaPeriodo": "No período",
+          "leyendaTamano": "o tamanho = visitantes",
+          "notaPuntos": "Um ponto por cidade, no centro da cidade (lista fixa de cidades). Nunca a localização do visitante: latitude e longitude não são salvas."
         }
       }
     },
@@ -43669,7 +43683,8 @@
         "sent": "Enviado",
         "delivered": "Entregue",
         "failed": "Falhou",
-        "no_data": "Sem dados"
+        "no_data": "Sem dados",
+        "retrying": "Tentando de novo"
       },
       "momento": {
         "recibido": "Recebido",
@@ -43677,7 +43692,8 @@
         "listo": "Pronto",
         "en_camino": "A caminho",
         "entregado": "Entregue",
-        "rechazado": "Recusado"
+        "rechazado": "Recusado",
+        "novedad": "Não foi possível entregar"
       },
       "detalle": {
         "sin_correo": "o pedido não tem e-mail",
@@ -43687,16 +43703,89 @@
         "WINDOW_CLOSED": "o cliente não escreveu nas últimas 24 h",
         "NO_CHANNEL": "não há canal de WhatsApp conectado",
         "OPTED_OUT": "o cliente pediu para não receber mensagens",
-        "NOT_FOUND": "o número não tem WhatsApp"
+        "NOT_FOUND": "o número não tem WhatsApp",
+        "agotado": "5 tentativas sem sucesso. Já avisamos no sino.",
+        "rate_limit_exceeded": "o provedor pediu para esperar (muitos envios seguidos)",
+        "sin_plantilla": "não foi possível montar o e-mail",
+        "sin_pedido": "o pedido não existe mais"
       },
       "ayuda": {
         "queued": "esperando na fila",
         "sent": "aceito pelo provedor",
         "delivered": "confirmado pelo provedor",
         "failed": "recusado pelo provedor",
-        "no_data": "falta o dado de contato"
+        "no_data": "falta o dado de contato",
+        "retrying": "o provedor pediu para esperar"
       },
-      "historialPedido": "Histórico do pedido"
+      "historialPedido": "Histórico do pedido",
+      "reintento": "tentativa {n} de {total} · próxima às {hora}",
+      "noSalio": "Não enviado"
+    },
+    "campana": {
+      "titulo": "Um aviso ao cliente não foi enviado · {numero}",
+      "contenido": "“{aviso}” não chegou a {correo} depois de 5 tentativas. Abra o pedido e use “Reenviar”.",
+      "avisos": {
+        "confirmado": "Pedido confirmado",
+        "listo": "Pedido pronto",
+        "en_camino": "A caminho",
+        "entregado": "Entregue",
+        "rechazado": "Recusado ou cancelado",
+        "novedad": "Não foi possível entregar"
+      }
+    },
+    "recordatorios": {
+      "ajustar": "Ajustar",
+      "plantilla": "Modelo único com a marca da sua loja",
+      "sinCanal": "Sem canal de WhatsApp",
+      "listo": "Pronto",
+      "enviar": "Enviar",
+      "horario": "Horário",
+      "horarioAyuda": "Horário da loja. Se cair fora, sai na hora de abrir.",
+      "horarioOpcion": "{desde} às {hasta} (horário da loja)",
+      "segundo": "Segundo lembrete após 24 h",
+      "segundoAyuda": "Desligado por padrão. Nunca mais de dois.",
+      "vistaPrevia": "Pré-visualização:",
+      "vistaPreviaNota": "É assim que sai, com dados de exemplo e a marca da sua loja.",
+      "canal": {
+        "email": "e-mail",
+        "whatsapp": "WhatsApp"
+      },
+      "esperaCorta": {
+        "minutos": "{n} min",
+        "horas": "{n} h"
+      },
+      "espera": {
+        "compra_pendiente": {
+          "minutos": "{n} minutos depois de vencer",
+          "horas": "{n, plural, one {# hora} other {# horas}} depois de vencer"
+        },
+        "carrito": {
+          "minutos": "{n} minutos depois de sair do checkout",
+          "horas": "{n, plural, one {# hora} other {# horas}} depois de sair do checkout"
+        }
+      },
+      "compra_pendiente": {
+        "nombre": "Sua compra ficou pendente",
+        "insignia": "Antes sem interruptor",
+        "cuando": "{espera} depois de vencer um pedido sem pagamento. {veces, select, dos {Até duas vezes} other {Uma vez}}, das {desde} às {hasta}. Promoção só com data de fim real.",
+        "descripcion": "Um lembrete para quem deixou vencer sem pagar um pedido com pagamento online.",
+        "enviarAyuda": "Dá para escolher 1 ou 2 horas."
+      },
+      "carrito": {
+        "nombre": "Carrinho não finalizado",
+        "insignia": "Novo",
+        "cuando": "{espera} depois de sair do checkout, se marcou «Lembre-me do meu carrinho». {veces, select, dos {Até duas vezes} other {Uma vez}}, das {desde} às {hasta}.",
+        "descripcion": "Um lembrete para quem deixou e-mail ou celular no checkout e marcou «Lembre-me do meu carrinho».",
+        "enviarAyuda": "Dá para escolher 30 minutos, 1 hora ou 3 horas."
+      },
+      "ejemplo": {
+        "tienda": "Sua loja",
+        "cliente": "Laura Gómez",
+        "producto1": "Tênis Urbano Branco",
+        "variante1": "Tamanho 40 · Branco",
+        "producto2": "Meias esportivas x3",
+        "variante2": "Tamanho único · Preto"
+      }
     }
   },
   "posNumeroPedido": {
@@ -47413,6 +47502,10 @@
         "solo_anticipo": "Somente sinal do pagamento na entrega",
         "solo_pago_completo": "Somente pagamento completo",
         "avisoSinPagoCompleto": "Nenhum gateway fica para o pagamento completo: o checkout não oferecerá pagamento online."
+      },
+      "cobroEnTienda": {
+        "titulo": "Cobrar dentro da loja",
+        "ayuda": "{pasarela} abre em uma janela sobre a sua loja: o comprador paga sem sair da sua página. Vem ativado. Desativado: a cobrança é feita como antes, na página de {pasarela}."
       }
     },
     "qr": {

@@ -61,15 +61,19 @@ describe('correo', () => {
       urlSeguimiento: 'https://mi-tienda.co/pedido/WO-000412?t=abc',
       envio: { domiciliario: 'Andrés', codigo: '4821', pagaAlRecibir: '$ 128.900' },
     });
-    expect(c.html).toContain('Pagas al recibir: $ 128.900');
+    // Plantilla única (Figma C5): bloque «Pagas al recibir» con el saldo y el código en grande.
+    expect(c.html).toContain('Pagas al recibir');
+    expect(c.html).toContain('$128.900');
     expect(c.html).toContain('Código de entrega');
+    expect(c.text).toContain('Pagas al recibir: $128.900');
+    expect(c.text).toContain('Dale el código 4821 a Andrés cuando lo recibas.');
     expect(c.text).toContain('Te lo lleva: Andrés');
-    expect(c.text).toContain('Seguimiento: https://mi-tienda.co/pedido/WO-000412?t=abc');
+    expect(c.text).toContain('Seguir mi pedido: https://mi-tienda.co/pedido/WO-000412?t=abc');
   });
 
   it('novedad con botón para cambiar dirección u hora', () => {
     const c = armarCorreoNovedad({ numeroPedido: 'WO-1', nombreCliente: 'Laura Gómez', nombreNegocio: 'Mi tienda', motivo: 'wrong_address', nuevoIntento: null, urlSeguimiento: 'https://x.co/p' });
-    expect(c.asunto).toBe('No pudimos entregar tu pedido WO-1 · Mi tienda');
+    expect(c.asunto).toBe('No pudimos entregar tu pedido WO-1');
     expect(c.html).toContain('Cambiar dirección u hora');
     expect(c.text).toContain('la dirección no corresponde');
   });

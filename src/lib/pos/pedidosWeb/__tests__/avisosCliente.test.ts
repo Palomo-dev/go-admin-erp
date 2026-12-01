@@ -19,7 +19,8 @@ describe('Avisos al cliente de pedidos web', () => {
   });
 
   it('los valores por defecto son los del Figma y lo guardado se completa', () => {
-    expect(MOMENTOS_POR_DEFECTO.en_camino).toEqual({ email: false, whatsapp: true });
+    // Decisión 1 (2026-11-25): «En camino» por correo prendido para quien nunca guardó sus avisos.
+    expect(MOMENTOS_POR_DEFECTO.en_camino).toEqual({ email: true, whatsapp: true });
     const m = normalizarMomentos({ listo: { email: false }, extraño: { email: true } });
     expect(m.listo).toEqual({ email: false, whatsapp: true });
     expect(Object.keys(m)).toHaveLength(6);

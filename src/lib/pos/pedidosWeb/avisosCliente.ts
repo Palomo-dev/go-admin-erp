@@ -7,6 +7,12 @@
  */
 import { z } from 'zod';
 import type { EstimacionEnZona } from '@/lib/utils/dateDisplay';
+import {
+  RECORDATORIOS_POR_DEFECTO,
+  TIPOS_RECORDATORIO,
+  ajusteRecordatorioValido,
+  type AjustesRecordatorios,
+} from '@/lib/correo/recordatoriosComprador';
 
 export const MOMENTOS_AVISO = ['recibido', 'confirmado', 'listo', 'en_camino', 'entregado', 'rechazado'] as const;
 export type MomentoAviso = (typeof MOMENTOS_AVISO)[number];
@@ -14,7 +20,7 @@ export type MomentoAviso = (typeof MOMENTOS_AVISO)[number];
 export const CANALES_AVISO = ['email', 'whatsapp'] as const;
 export type CanalAviso = (typeof CANALES_AVISO)[number];
 
-export const ESTADOS_REGISTRO_AVISO = ['queued', 'sent', 'delivered', 'failed', 'no_data'] as const;
+export const ESTADOS_REGISTRO_AVISO = ['queued', 'sent', 'delivered', 'failed', 'no_data', 'retrying'] as const;
 export type EstadoRegistroAviso = (typeof ESTADOS_REGISTRO_AVISO)[number];
 
 export type MomentosAviso = Record<MomentoAviso, Record<CanalAviso, boolean>>;
@@ -24,6 +30,11 @@ export interface AjustesAvisos {
   nombreVisible: string | null;
   responderA: string | null;
   whatsapp: string | null;
+  /**
+   * «Tu compra quedó pendiente» y «Carrito sin terminar» (Figma 3336:98648, D1 y D2): interruptor
+   * propio por canal, espera, horario y segundo recordatorio. `web_order_notice_settings.reminders`.
+   */
+  recordatorios: AjustesRecordatorios;
 }
 
 /** Los valores del Figma (464:241318) cuando la organización no ha guardado nada. */
@@ -31,7 +42,7 @@ export const MOMENTOS_POR_DEFECTO: MomentosAviso = {
   recibido: { email: true, whatsapp: false },
   confirmado: { email: true, whatsapp: true },
   listo: { email: true, whatsapp: true },
-  en_camino: { email: false, whatsapp: true },
+  en_camino: { email: true, whatsapp: true },
   entregado: { email: true, whatsapp: false },
   rechazado: { email: true, whatsapp: true },
 };
@@ -41,6 +52,7 @@ export const AJUSTES_POR_DEFECTO: AjustesAvisos = {
   nombreVisible: null,
   responderA: null,
   whatsapp: null,
+  recordatorios: RECORDATORIOS_POR_DEFECTO,
 };
 
 /**
@@ -83,12 +95,29 @@ export function normalizarMomentos(valor: unknown): MomentosAviso {
 
 const canales = z.object({ email: z.boolean(), whatsapp: z.boolean() }).strict();
 
+const ajusteRecordatorioSchema = z
+  .object({
+    email: z.boolean(),
+    whatsapp: z.boolean(),
+    esperaMin: z.number().int(),
+    desde: z.number().int(),
+    hasta: z.number().int(),
+    segundo24h: z.boolean(),
+  })
+  .strict();
+
 export const ajustesAvisosSchema = z
   .object({
     momentos: z.object(Object.fromEntries(MOMENTOS_AVISO.map((m) => [m, canales])) as Record<MomentoAviso, typeof canales>).strict(),
     nombreVisible: z.string().trim().min(1).max(80).nullable(),
     responderA: z.string().trim().email().max(200).nullable(),
     whatsapp: z.string().trim().regex(/^\+?[0-9 ()-]{7,30}$/).nullable(),
+    // Opcional: sin él, PUT no toca los recordatorios guardados.
+    recordatorios: z
+      .object(Object.fromEntries(TIPOS_RECORDATORIO.map((t) => [t, ajusteRecordatorioSchema])) as Record<(typeof TIPOS_RECORDATORIO)[number], typeof ajusteRecordatorioSchema>)
+      .strict()
+      .refine((r) => TIPOS_RECORDATORIO.every((t) => ajusteRecordatorioValido(t, r[t])))
+      .optional(),
   })
   .strict();
 

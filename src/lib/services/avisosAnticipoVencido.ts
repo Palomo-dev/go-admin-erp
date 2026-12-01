@@ -15,6 +15,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { enviarAvisoEstado, logoPublico, marcaDelNegocio, normalizarColor, urlSeguimiento } from '@/lib/services/orderStatusEmailService';
 import { leerAjustesAvisos } from '@/lib/services/avisosClienteService';
+import { renderizarCorreoComprador } from '@/lib/correo/plantillaComprador';
 import { hostPublicoOrg } from '@/lib/website/urlPublicaOrg.server';
 import { cobroEnPuerta } from '@/lib/contraentrega/reglaContraentrega';
 import { metodoDePago } from '@/lib/pos/pedidosWeb/metodoDePago';
@@ -26,10 +27,6 @@ import {
 } from '@/lib/pos/pedidosWeb/anticipoVencido';
 
 type Canal = 'email' | 'whatsapp';
-
-function escapar(texto: string): string {
-  return texto.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
 
 const pesos = (n: number) => `$ ${Math.round(n).toLocaleString('es-CO')}`;
 
@@ -101,22 +98,27 @@ export async function avisarAnticipoVencidoCliente(
         await registrar(db, { organizationId, orderId, momento, canal: 'email', estado: 'no_data', detalle: 'sin_correo', actor });
       } else {
         const marca = org ? await marcaDelNegocio(db, organizationId, org) : { logoUrl: null, color: null };
-        const color = normalizarColor(marca.color) ?? '#1E293B';
-        const logo = logoPublico(marca.logoUrl);
         const asunto = asuntoAvisoAnticipo(momento, pedido.order_number);
-        const html = `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;background:#fff;">
-<div style="background:${color}1A;border-top:4px solid ${color};padding:24px;text-align:center;border-radius:8px 8px 0 0;">
-${logo ? `<img src="${escapar(logo)}" alt="${escapar(negocio || 'Logo')}" style="display:block;margin:0 auto 12px;max-height:56px;max-width:200px;height:auto;border:0;">` : ''}
-<h1 style="margin:0;color:#111827;font-size:20px;">${escapar(asunto)}</h1>
-</div>
-<div style="padding:24px;color:#333;font-size:14px;line-height:1.5;">
-${texto.split('\n\n').map((p) => `<p style="margin:0 0 12px;">${escapar(p)}</p>`).join('\n')}
-</div></div>`;
+        // Plantilla única de los avisos al comprador (Figma 3316:304603): los párrafos del texto
+        // (sin el saludo ni la firma, que pone la plantilla) van como bloques.
+        const parrafos = texto.split(/\n\n/).slice(1).filter((p) => p !== negocio);
+        const correo = renderizarCorreoComprador({
+          marca: { nombre: negocio, logoUrl: logoPublico(marca.logoUrl), color: normalizarColor(marca.color) },
+          asunto,
+          preencabezado: parrafos[0] ?? null,
+          icono: momento === 'anticipo_devuelto' ? 'dinero' : momento === 'anticipo_revisando' ? 'reloj' : 'pago',
+          titulo: asunto,
+          nombreCliente: pedido.customer_name ?? null,
+          mensaje: parrafos[0] ?? '',
+          bloques: parrafos.slice(1).map((t) => ({ tipo: 'parrafo' as const, texto: t })),
+          boton: url ? { texto: 'Ver mi pedido', url } : null,
+        });
+        const html = correo.html;
         const r = await enviarAvisoEstado(db, organizationId, { nombreOrg: org?.name ?? '', nombreVisible: ajustes.nombreVisible, responderA: ajustes.responderA }, {
           to: pedido.customer_email,
           subject: asunto,
           html,
-          text: texto,
+          text: correo.text,
         }, { orderId, estado: momento });
         resultado.email = r.ok ? 'sent' : 'failed';
         await registrar(db, { organizationId, orderId, momento, canal: 'email', estado: resultado.email, destinatario: pedido.customer_email, detalle: r.ok ? null : r.error ?? 'proveedor', proveedorId: r.id ?? null, actor });

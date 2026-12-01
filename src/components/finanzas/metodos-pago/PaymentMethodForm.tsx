@@ -15,10 +15,11 @@ import {
   type OpcionMetodoPago,
 } from "@/lib/finanzas/metodosPagoSelector";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RichTextEditor } from "@/components/shared/RichTextEditor";
 import { PaymentMethod, OrganizationPaymentMethod } from "./PaymentMethodsPage";
-import { USOS_TIENDA, claveErrorMetodoPago, requiereReferenciaMetodo, usoTienda, type UsoTienda } from "@/lib/finanzas/metodosPagoOrganizacion";
+import { CLAVE_COBRAR_EN_TIENDA, USOS_TIENDA, admiteCobroEnTienda, claveErrorMetodoPago, cobrarEnTienda, marcaCobroEnTienda, requiereReferenciaMetodo, usoTienda, type UsoTienda } from "@/lib/finanzas/metodosPagoOrganizacion";
 import { SelectorSucursalesMetodoPago } from "./SucursalesMetodoPago";
 import { normalizarSucursales, esColumnaAusente } from "@/lib/finanzas/metodosPagoAlcance";
 import { rutaConectar } from '@/lib/services/integrations/conexiones/rutaAsistente';
@@ -76,6 +77,8 @@ interface Valores {
   website_description: string;
   website_icon: string;
   website_usage: UsoTienda;
+  /** «Cobrar dentro de la tienda» (`settings.cobrar_en_tienda`); solo lo muestran las pasarelas que lo admiten. */
+  cobrar_en_tienda: boolean;
 }
 
 const CLASE_CONTROL = "h-10 border-line-strong bg-surface";
@@ -95,6 +98,7 @@ function valoresDe(m: OrganizationPaymentMethod | null): Valores {
     website_description: m?.website_description || "",
     website_icon: m?.website_icon || "",
     website_usage: usoTienda(m?.website_usage),
+    cobrar_en_tienda: cobrarEnTienda(m?.settings),
   };
 }
 
@@ -340,6 +344,8 @@ export default function PaymentMethodForm({
         gateway: values.gateway === "none" ? "" : values.gateway,
         gateway_config: Object.keys(gatewayConfig).length > 0 ? gatewayConfig : undefined,
         account_mapping: Object.keys(accountMapping).length > 0 ? accountMapping : undefined,
+        // «Cobrar dentro de la tienda»: solo las pasarelas que lo admiten; el resto conserva lo guardado.
+        ...(admiteCobroEnTienda(values.payment_method_code) ? { [CLAVE_COBRAR_EN_TIENDA]: values.cobrar_en_tienda } : {}),
       };
 
       // `branch_ids` solo viaja si hay restricción o si ya la había (la columna
@@ -702,6 +708,24 @@ export default function PaymentMethodForm({
                   />
                 )}
               </FormField>
+              {admiteCobroEnTienda(valores.payment_method_code) && (
+                <div className="flex items-start justify-between gap-4 border-t border-line pt-4">
+                  <div className="min-w-0">
+                    <label htmlFor="metodo-cobrar-en-tienda" className="text-sm font-medium text-fg">
+                      {t("metodo.cobroEnTienda.titulo")}
+                    </label>
+                    <p id="metodo-cobrar-en-tienda-ayuda" className="text-[13px] leading-[18px] text-fg-secondary">
+                      {t("metodo.cobroEnTienda.ayuda", { pasarela: marcaCobroEnTienda(valores.payment_method_code) })}
+                    </p>
+                  </div>
+                  <Switch
+                    id="metodo-cobrar-en-tienda"
+                    aria-describedby="metodo-cobrar-en-tienda-ayuda"
+                    checked={valores.cobrar_en_tienda}
+                    onCheckedChange={(v) => poner("cobrar_en_tienda", v)}
+                  />
+                </div>
+              )}
             </section>
 
             <p className="flex items-center gap-2 text-[13px] leading-[18px] text-fg-secondary">

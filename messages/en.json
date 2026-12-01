@@ -35564,7 +35564,8 @@
       "sinExportar": "You do not have permission to export.",
       "bloqueado": "You cannot open this report",
       "bloqueadoPlan": "This report turns on when the module is contracted.",
-      "bloqueadoAlcance": "It requires access to every branch."
+      "bloqueadoAlcance": "It requires access to every branch.",
+      "detalleRecuperadas": "{monto} · {pct} of {n, plural, one {# reminder} other {# reminders}}"
     },
     "favoritos": {
       "titulo": "{n} favorites",
@@ -40963,9 +40964,13 @@
         },
         "paginas": {
           "titulo": "Most viewed pages",
-          "descripcion": "Visits and how many sessions end in an order or booking",
+          "descripcion": "Visits, who is here now and how many end in an order or booking. Tap a page to open it in the store.",
           "pagina": "Page",
           "visitas": "Visits",
+          "enVivo": "Live",
+          "enVivoAria": "{n} on this page now (last 5 minutes)",
+          "abrir": "Open {ruta} in the store (new tab)",
+          "pestanaNueva": "(opens in the store, in a new tab)",
           "conversion": "Conversion",
           "inicio": "/ (home)",
           "vacio": "No visits in the period yet."
@@ -40977,7 +40982,10 @@
           "pago": "Started checkout",
           "pagados": "Paid order",
           "fuente": "Source: site visits and paid web orders.",
-          "verPedidos": "View orders in POS › Online orders"
+          "verPedidos": "View orders in POS › Online orders",
+          "ahora": "Now:",
+          "ahoraLinea": "{carrito} in cart · {datos} filling in details · {pago} paying",
+          "ahoraNota": "“Now” = people active in the last 5 minutes, by their last step."
         },
         "reserva": {
           "titulo": "Booking conversion",
@@ -41059,7 +41067,13 @@
           "mundo": "World",
           "colombia": "Colombia",
           "verColombia": "View Colombia by city",
-          "filaPais": "{sesiones} sessions"
+          "filaPais": "{sesiones} sessions",
+          "ahora": "{n} now",
+          "ahoraAria": "{n} people now (last 5 minutes)",
+          "leyendaAhora": "Now (last 5 min)",
+          "leyendaPeriodo": "In the period",
+          "leyendaTamano": "size = visitors",
+          "notaPuntos": "One dot per city, at the city center (fixed list of cities). Never the visitor’s location: no latitude or longitude is stored."
         }
       }
     },
@@ -43659,7 +43673,8 @@
         "sent": "Sent",
         "delivered": "Delivered",
         "failed": "Failed",
-        "no_data": "No data"
+        "no_data": "No data",
+        "retrying": "Retrying"
       },
       "momento": {
         "recibido": "Received",
@@ -43667,7 +43682,8 @@
         "listo": "Ready",
         "en_camino": "On its way",
         "entregado": "Delivered",
-        "rechazado": "Rejected"
+        "rechazado": "Rejected",
+        "novedad": "Delivery failed"
       },
       "detalle": {
         "sin_correo": "the order has no email",
@@ -43677,16 +43693,89 @@
         "WINDOW_CLOSED": "the customer hasn't written in the last 24 h",
         "NO_CHANNEL": "no WhatsApp channel connected",
         "OPTED_OUT": "the customer opted out of messages",
-        "NOT_FOUND": "the number has no WhatsApp"
+        "NOT_FOUND": "the number has no WhatsApp",
+        "agotado": "5 attempts failed. We posted an alert in the bell.",
+        "rate_limit_exceeded": "the provider asked us to wait (too many emails in a row)",
+        "sin_plantilla": "the email could not be built",
+        "sin_pedido": "the order no longer exists"
       },
       "ayuda": {
         "queued": "waiting in the queue",
         "sent": "accepted by the provider",
         "delivered": "confirmed by the provider",
         "failed": "rejected by the provider",
-        "no_data": "contact data missing"
+        "no_data": "contact data missing",
+        "retrying": "the provider asked us to wait"
       },
-      "historialPedido": "Order history"
+      "historialPedido": "Order history",
+      "reintento": "attempt {n} of {total} · next at {hora}",
+      "noSalio": "Not sent"
+    },
+    "campana": {
+      "titulo": "A customer notice was not sent · {numero}",
+      "contenido": "“{aviso}” did not reach {correo} after 5 attempts. Open the order and use “Resend”.",
+      "avisos": {
+        "confirmado": "Order confirmed",
+        "listo": "Order ready",
+        "en_camino": "On the way",
+        "entregado": "Delivered",
+        "rechazado": "Rejected or cancelled",
+        "novedad": "Delivery failed"
+      }
+    },
+    "recordatorios": {
+      "ajustar": "Adjust",
+      "plantilla": "Single template with your store branding",
+      "sinCanal": "No WhatsApp channel",
+      "listo": "Done",
+      "enviar": "Send",
+      "horario": "Hours",
+      "horarioAyuda": "Store hours. If it falls outside them, it goes out when the store opens.",
+      "horarioOpcion": "{desde} to {hasta} (store hours)",
+      "segundo": "Second reminder after 24 h",
+      "segundoAyuda": "Off by default. Never more than two.",
+      "vistaPrevia": "Preview:",
+      "vistaPreviaNota": "This is how it goes out, with sample data and your store branding.",
+      "canal": {
+        "email": "email",
+        "whatsapp": "WhatsApp"
+      },
+      "esperaCorta": {
+        "minutos": "{n} min",
+        "horas": "{n} h"
+      },
+      "espera": {
+        "compra_pendiente": {
+          "minutos": "{n} minutes after it expires",
+          "horas": "{n, plural, one {# hour} other {# hours}} after it expires"
+        },
+        "carrito": {
+          "minutos": "{n} minutes after leaving checkout",
+          "horas": "{n, plural, one {# hour} other {# hours}} after leaving checkout"
+        }
+      },
+      "compra_pendiente": {
+        "nombre": "Your purchase is pending",
+        "insignia": "Previously no switch",
+        "cuando": "{espera} after an unpaid order expires. {veces, select, dos {Up to twice} other {Once}}, from {desde} to {hasta}. Promotion only with a real end date.",
+        "descripcion": "One reminder to buyers who let an online-payment order expire without paying.",
+        "enviarAyuda": "You can choose 1 or 2 hours."
+      },
+      "carrito": {
+        "nombre": "Unfinished cart",
+        "insignia": "New",
+        "cuando": "{espera} after leaving checkout, if they ticked “Remind me about my cart”. {veces, select, dos {Up to twice} other {Once}}, from {desde} to {hasta}.",
+        "descripcion": "One reminder to buyers who left their email or mobile at checkout and ticked “Remind me about my cart”.",
+        "enviarAyuda": "You can choose 30 minutes, 1 hour or 3 hours."
+      },
+      "ejemplo": {
+        "tienda": "Your store",
+        "cliente": "Laura Gómez",
+        "producto1": "White Urban Sneakers",
+        "variante1": "Size 40 · White",
+        "producto2": "Sports socks x3",
+        "variante2": "One size · Black"
+      }
     }
   },
   "posNumeroPedido": {
@@ -47403,6 +47492,10 @@
         "solo_anticipo": "Cash-on-delivery deposit only",
         "solo_pago_completo": "Full payment only",
         "avisoSinPagoCompleto": "No gateway is left for full payment: the checkout will not offer online payment."
+      },
+      "cobroEnTienda": {
+        "titulo": "Charge inside the store",
+        "ayuda": "{pasarela} opens in a window on top of your store: the buyer pays without leaving your page. On by default. Off: payment works as before, on the {pasarela} page."
       }
     },
     "qr": {

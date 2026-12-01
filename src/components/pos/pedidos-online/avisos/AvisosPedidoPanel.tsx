@@ -10,9 +10,10 @@ import type { CanalAviso, EstadoRegistroAviso } from '@/lib/pos/pedidosWeb/aviso
 import { leerAvisosPedido, reenviarAviso, type AvisoDePedido } from './avisosClienteApi';
 
 /**
- * «Avisos en el historial del pedido» (Figma 465:85608): una línea por aviso
- * con canal, hora y estado (encolado, enviado, entregado, fallido, sin datos)
- * y «Reenviar» cuando falló o faltaba el dato. «Reenviar» vuelve a pedir el
+ * «Avisos en el historial del pedido» (Figma 465:85608 y D3 3320:308198): una línea por aviso
+ * con canal, hora y estado (encolado, enviado, entregado, reintentando, no salió, sin datos)
+ * y «Reenviar» cuando falló o faltaba el dato. «Reintentando · 2 de 5 · próximo 10:38» cuando el
+ * proveedor pidió esperar (exceso de envíos); «No salió» cuando se agotaron los reintentos. «Reenviar» vuelve a pedir el
  * aviso al servidor, nunca lo manda el navegador.
  */
 const TONO: Record<EstadoRegistroAviso, string> = {
@@ -21,7 +22,11 @@ const TONO: Record<EstadoRegistroAviso, string> = {
   delivered: 'border-line-success text-success-text',
   failed: 'border-line-danger text-danger-text',
   no_data: 'border-line-warning text-warning-text',
+  retrying: 'border-line-warning text-warning-text',
 };
+
+/** Reintentos máximos de un correo (1, 2, 5, 15 y 60 min, Figma D3 3320:308198). */
+const MAX_REINTENTOS = 5;
 
 /** Avisos del pedido y «Reenviar» (el servidor decide y registra). */
 export function useAvisosPedido(orderId: string, version?: string | null) {
@@ -69,13 +74,19 @@ export function ChipsAvisos({
             {t('historial.linea', {
               canal: t(`historial.canal.${a.channel}`),
               hora: a.status === 'no_data' ? '—' : formatTimeInTz(a.created_at, timezone),
-              estado: t(`historial.estado.${a.status}`),
+              estado: a.status === 'failed' && a.detail === 'agotado' ? t('historial.noSalio') : t(`historial.estado.${a.status}`),
             })}
           </span>
           <span className="text-[11px] text-fg-muted">
-            {a.status === 'failed' || a.status === 'no_data'
-              ? a.detail && t.has(`historial.detalle.${a.detail}`) ? t(`historial.detalle.${a.detail}`) : t(`historial.ayuda.${a.status}`)
-              : t(`momentos.${a.moment}.plantilla`)}
+            {a.status === 'retrying'
+              ? t('historial.reintento', {
+                  n: Math.min((a.attempts ?? 0) + 1, MAX_REINTENTOS),
+                  total: MAX_REINTENTOS,
+                  hora: a.next_retry_at ? formatTimeInTz(a.next_retry_at, timezone) : '—',
+                })
+              : a.status === 'failed' || a.status === 'no_data'
+                ? a.detail && t.has(`historial.detalle.${a.detail}`) ? t(`historial.detalle.${a.detail}`) : t(`historial.ayuda.${a.status}`)
+                : t.has(`momentos.${a.moment}.plantilla`) ? t(`momentos.${a.moment}.plantilla`) : t.has(`historial.momento.${a.moment}`) ? t(`historial.momento.${a.moment}`) : ''}
           </span>
           {(a.status === 'failed' || a.status === 'no_data') && (
             <button

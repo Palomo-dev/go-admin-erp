@@ -43,8 +43,10 @@ import {
   LINEAS_VER_MAS,
   MAX_BENEFICIOS,
   PARTES_DESCRIPCION,
+  PESTANA_DE_PARTE,
   SOLO_EN_ESTILOS_BENEFICIOS,
   SOLO_EN_ESTILOS_DESCRIPCION,
+  SOLO_EN_ESTILOS_DESCRIPCION_EN_PESTANAS,
   SOLO_EN_ESTILOS_RELACIONADOS,
   SOLO_EN_ESTILOS_RESENAS,
   TITULOS_PARTES_POR_DEFECTO,
@@ -55,6 +57,10 @@ import {
   leerItemsBeneficios,
   leerOpcionesBeneficios,
   leerOpcionesDescripcion,
+  parteDePestana,
+  partesDePestanas,
+  pestanasConElegidas,
+  type ItemPestanaFicha,
   leerOpcionesRelacionados,
   leerOpcionesResenas,
   seUsaEnEstilo,
@@ -130,6 +136,30 @@ export function bloquePestanasQueMuestra(secciones: readonly SeccionDePagina[] |
   if (!nav || !esDestinoPestanaFicha(tipo) || !visibles.some((s) => s.section_type === tipo)) return null;
   const { items } = normalizarPestanasAncla((nav.content ?? {}) as Record<string, unknown>);
   return items.some((i) => i.target === tipo) ? nav.id : null;
+}
+
+/** Título que el comercio le puso al bloque (la misma regla de la tienda, `tituloPropioBloque`). */
+function tituloPropioBloque(tipo: string, contenido: Record<string, unknown>): string | null {
+  const valor = tipo === 'product_description' ? contenido.title_description : contenido.title;
+  return typeof valor === 'string' && valor.trim() ? valor.trim().slice(0, 40) : null;
+}
+
+/**
+ * Pestañas de «Pestañas de la ficha» con el nombre que ve el cliente (la regla de la tienda,
+ * `planPestanasFicha`): las guardadas con su nombre; sin tocar, las de fábrica con el título propio
+ * de cada bloque si lo tiene. Solo los bloques que pueden ser pestaña.
+ */
+export function pestanasEfectivas(secciones: readonly SeccionDePagina[], nav: SeccionDePagina): ItemPestanaFicha[] {
+  const contenido = (nav.content ?? {}) as Record<string, unknown>;
+  const tocadas = Array.isArray(contenido.items) && contenido.items.length > 0;
+  const visibles = secciones.filter((s) => s.is_visible !== false);
+  return normalizarPestanasAncla(contenido).items
+    .filter((i) => esDestinoPestanaFicha(i.target))
+    .map((i) => {
+      const bloque = visibles.find((s) => s.section_type === i.target);
+      const propio = !tocadas && bloque ? tituloPropioBloque(i.target, (bloque.content ?? {}) as Record<string, unknown>) : null;
+      return { label: propio ?? i.label, target: i.target };
+    });
 }
 
 /**
@@ -860,31 +890,59 @@ function PanelRelacionados({ pestana, contenido, onCambiar }: { pestana: Pestana
 
 // ─── Descripción ────────────────────────────────────────────────────────────────────────────
 
-/** La descripción va dentro de «Pestañas de la ficha»: `ir` selecciona ese bloque. */
+/**
+ * La descripción va dentro de «Pestañas de la ficha». Una sola fuente de verdad para qué partes
+ * salen y en qué orden: las pestañas de ese bloque. Aquí se reflejan y se cambian (`cambiarPestanas`
+ * escribe en el bloque de pestañas); el estilo elegido (`tabs_style`) decide cómo se presenta.
+ */
 export interface DescripcionEnPestanas {
+  /** Selecciona el bloque «Pestañas de la ficha». */
   ir?: () => void;
+  /** Pestañas con su nombre (`pestanasEfectivas`). Sin ellas, las de fábrica. */
+  items?: ItemPestanaFicha[];
+  /** ¿La página tiene el bloque de reseñas? (para ofrecer «Reseñas» entre las partes) */
+  conResenas?: boolean;
+  /** «En el celular» del bloque de pestañas. */
+  celular?: 'acordeon' | 'pestanas';
+  /** Cambia el contenido del bloque de pestañas (`items`, `mobile_mode`). */
+  cambiarPestanas?: (cambio: Record<string, unknown>) => void;
 }
+
+/** Las cuatro formas de la descripción: siempre las cuatro, con o sin «Pestañas de la ficha». */
+const ESTILOS_EDITOR_DESCRIPCION = ['ver_mas', 'pestanas', 'acordeon', 'tabla'] as const;
 
 function PanelDescripcion({ pestana, contenido, onCambiar, enPestanas }: { pestana: PestanaPanelFicha; contenido: Record<string, unknown>; onCambiar: Cambiar; enPestanas?: DescripcionEnPestanas | null }) {
   const t = useT();
   const o = useMemo(() => leerOpcionesDescripcion(contenido), [contenido]);
   const k = CLAVES_DESCRIPCION;
-  const poner = (clave: string, v: unknown) => onCambiar(conClave(contenido, clave, v));
   const ponerNueva = (clave: string, v: unknown) => onCambiar(conClave({ ...contenido, [k.estilo]: contenido[k.estilo] ?? o.estilo }, clave, v));
   const nombreParte = (p: ParteDescripcion) => t(`descripcion.partes.${p}`);
-  // Dentro de «Pestañas de la ficha» solo valen «Texto con Ver más» y «Ficha en tabla» (la tienda
-  // pinta «Pestañas» y «Acordeón» como texto con «Ver más»: no hay pestañas dentro de pestañas) y
-  // las partes las da el bloque de pestañas.
-  const estilo = enPestanas && o.estilo !== 'tabla' ? 'ver_mas' : o.estilo;
-  const { usa, ocultas } = soloEnEstilo(SOLO_EN_ESTILOS_DESCRIPCION, estilo);
+  // Dentro de «Pestañas de la ficha» las cuatro formas siguen: el estilo (`tabs_style`, sin él
+  // Pestañas, lo de siempre) decide cómo se presenta todo el bloque de información, y se copia en
+  // `description_style` para que sin el bloque de pestañas se vea igual.
+  const estilo = enPestanas ? o.estiloEnPestanas : o.estilo;
+  const { usa, ocultas } = soloEnEstilo(enPestanas ? SOLO_EN_ESTILOS_DESCRIPCION_EN_PESTANAS : SOLO_EN_ESTILOS_DESCRIPCION, estilo);
   const nombreEstilo = t(`descripcion.estilos.${estilo}`);
+  const elegirEstilo = (v: (typeof ESTILOS_EDITOR_DESCRIPCION)[number]) =>
+    onCambiar(enPestanas ? conClave(conClave(contenido, k.estiloEnPestanas, v), k.estilo, v) : conClave(contenido, k.estilo, v));
+  // Partes: con pestañas, las pestañas del bloque (una sola fuente de verdad).
+  const pestanas: ItemPestanaFicha[] = enPestanas ? (enPestanas.items ?? normalizarPestanasAncla({}).items.map((i) => ({ ...i }))) : [];
+  const partesVigentes: ParteDescripcion[] = enPestanas ? partesDePestanas(pestanas) : o.partes;
+  const nombrePestana = (target: string) => {
+    const parte = parteDePestana(target);
+    return parte ? o.titulos[parte] : t('enPestanas.resenas');
+  };
+  const cambiarPartesEnPestanas = (elegidos: string[]) => {
+    const nuevas = pestanasConElegidas(pestanas, elegidos, nombrePestana);
+    ponerNueva(k.partes, partesDePestanas(nuevas));
+    enPestanas?.cambiarPestanas?.({ items: nuevas });
+  };
   const aviso = enPestanas ? (
     <AvisoTonal
       tono="informacion"
       compacto
       icono={Info}
       titulo={t('enPestanas.aviso')}
-      descripcion={pestana === 'diseno' ? t('enPestanas.noAplican') : undefined}
       accion={enPestanas.ir ? { etiqueta: t('enPestanas.irPestanas'), onClick: enPestanas.ir } : undefined}
     />
   ) : null;
@@ -893,8 +951,20 @@ function PanelDescripcion({ pestana, contenido, onCambiar, enPestanas }: { pesta
     return (
       <>
         {aviso}
-        <EstilosTarjetas estilos={enPestanas ? (['ver_mas', 'tabla'] as const) : (['ver_mas', 'pestanas', 'acordeon', 'tabla'] as const)} valor={estilo} onElegir={(v) => poner(k.estilo, v)} etiqueta={(v) => t(`descripcion.estilos.${v}`)} />
-        {!enPestanas && (
+        <EstilosTarjetas estilos={ESTILOS_EDITOR_DESCRIPCION} valor={estilo} onElegir={elegirEstilo} etiqueta={(v) => t(`descripcion.estilos.${v}`)} />
+        {enPestanas ? (
+          <ChipsMultiples<string>
+            etiqueta={t('descripcion.partesTitulo')}
+            nuevo
+            opciones={[
+              ...PARTES_DESCRIPCION.map((p) => ({ valor: PESTANA_DE_PARTE[p], etiqueta: nombreParte(p) })),
+              ...(enPestanas.conResenas || pestanas.some((i) => i.target === 'product_reviews') ? [{ valor: 'product_reviews', etiqueta: t('enPestanas.resenas') }] : []),
+            ]}
+            valores={pestanas.map((i) => i.target)}
+            onCambiar={cambiarPartesEnPestanas}
+            ayuda={t('enPestanas.ayudaPartes')}
+          />
+        ) : (
           <ChipsMultiples<ParteDescripcion>
             etiqueta={t('descripcion.partesTitulo')}
             nuevo
@@ -904,8 +974,14 @@ function PanelDescripcion({ pestana, contenido, onCambiar, enPestanas }: { pesta
             ayuda={t('descripcion.ayudaPartes')}
           />
         )}
-        {usa('abierta', t('descripcion.abierta')) && (
-          <Segmento etiqueta={t('descripcion.abierta')} nuevo opciones={o.partes.map((p) => ({ valor: p, etiqueta: nombreParte(p) }))} valor={o.abierta} onCambiar={(v) => ponerNueva(k.abierta, v)} />
+        {usa('abierta', t('descripcion.abierta')) && partesVigentes.length > 0 && (
+          <Segmento
+            etiqueta={t('descripcion.abierta')}
+            nuevo
+            opciones={partesVigentes.map((p) => ({ valor: p, etiqueta: nombreParte(p) }))}
+            valor={partesVigentes.includes(o.abierta) ? o.abierta : partesVigentes[0]}
+            onCambiar={(v) => ponerNueva(k.abierta, v)}
+          />
         )}
         {usa('lineas', t('descripcion.lineas')) && (
           <Segmento
@@ -917,10 +993,20 @@ function PanelDescripcion({ pestana, contenido, onCambiar, enPestanas }: { pesta
           />
         )}
         {usa('celular', t('descripcion.celular')) && (
-          <Segmento etiqueta={t('descripcion.celular')} nuevo opciones={[{ valor: 'igual', etiqueta: t('descripcion.igual') }, { valor: 'acordeon', etiqueta: t('descripcion.estilos.acordeon') }]} valor={o.celular} onCambiar={(v) => ponerNueva(k.celular, v)} />
+          <Segmento
+            etiqueta={t('descripcion.celular')}
+            nuevo
+            opciones={[{ valor: 'igual', etiqueta: t('descripcion.igual') }, { valor: 'acordeon', etiqueta: t('descripcion.estilos.acordeon') }]}
+            // Con pestañas manda «En el celular» del bloque de pestañas (acordeón por defecto).
+            valor={enPestanas ? ((enPestanas.celular ?? 'acordeon') === 'pestanas' ? 'igual' : 'acordeon') : o.celular}
+            onCambiar={(v) => {
+              ponerNueva(k.celular, v);
+              enPestanas?.cambiarPestanas?.({ mobile_mode: v === 'igual' ? 'pestanas' : 'acordeon' });
+            }}
+          />
         )}
         {/* «Varias abiertas»: en «Acordeón» y en «Pestañas» que en el celular pasan a acordeón. */}
-        {(estilo === 'pestanas' && o.celular === 'acordeon') || usa('variasAbiertas', t('descripcion.variasAbiertas')) ? (
+        {(!enPestanas && estilo === 'pestanas' && o.celular === 'acordeon') || usa('variasAbiertas', t('descripcion.variasAbiertas')) ? (
           <FilaInterruptor titulo={t('descripcion.variasAbiertas')} ayuda={t('descripcion.soloAcordeon')} valor={o.variasAbiertas} onCambiar={(v) => ponerNueva(k.variasAbiertas, v)} />
         ) : null}
         <NoSeUsan estilo={nombreEstilo} etiquetas={ocultas} />
@@ -929,23 +1015,37 @@ function PanelDescripcion({ pestana, contenido, onCambiar, enPestanas }: { pesta
     );
   }
   if (pestana === 'contenido') {
-    const campoTitulo = (p: ParteDescripcion, clave: string) => (
-      <CampoTextoFicha key={p} etiqueta={nombreParte(p)} max={60} valor={typeof contenido[clave] === 'string' ? (contenido[clave] as string) : ''} placeholder={TITULOS_PARTES_POR_DEFECTO[p]} onCambiar={(v) => ponerNueva(clave, v)} />
-    );
+    // Con pestañas, el título de una parte que es pestaña es el nombre de esa pestaña (una sola
+    // fuente): se escribe en el bloque de pestañas y se copia en la descripción.
+    const campoTitulo = (p: ParteDescripcion, clave: string) => {
+      const enPestana = enPestanas ? pestanas.find((i) => i.target === PESTANA_DE_PARTE[p]) : undefined;
+      const propio = typeof contenido[clave] === 'string' ? (contenido[clave] as string) : '';
+      return (
+        <CampoTextoFicha
+          key={`${p}:${enPestana ? 'pestana' : 'propio'}`}
+          etiqueta={nombreParte(p)}
+          max={enPestana ? 40 : 60}
+          valor={enPestana ? enPestana.label : propio}
+          placeholder={TITULOS_PARTES_POR_DEFECTO[p]}
+          onCambiar={(v) => {
+            ponerNueva(clave, v);
+            if (enPestana && enPestanas?.cambiarPestanas) {
+              const label = (v ?? '').trim().slice(0, 40) || TITULOS_PARTES_POR_DEFECTO[p];
+              enPestanas.cambiarPestanas({ items: pestanas.map((i) => (i.target === enPestana.target ? { ...i, label } : i)) });
+            }
+          }}
+        />
+      );
+    };
     return (
       <>
         {aviso}
         <AvisoTonal tono="informacion" compacto icono={Info} titulo={t('descripcion.textoTitulo')} descripcion={t('descripcion.textoDescripcion')} accion={{ etiqueta: t('descripcion.editarInventario'), href: RUTA_INVENTARIO_PRODUCTOS, externo: true }} />
-        {/* Títulos de las partes: dentro de las pestañas, el nombre lo pone «Pestañas de la ficha». */}
-        {!enPestanas && (
-          <>
-            <TituloBloque>{t('descripcion.titulos')}</TituloBloque>
-            {campoTitulo('descripcion', k.tituloDescripcion)}
-            {campoTitulo('especificaciones', k.tituloEspecificaciones)}
-            {campoTitulo('envio', k.tituloEnvio)}
-            {campoTitulo('preguntas', k.tituloPreguntas)}
-          </>
-        )}
+        <TituloBloque>{t('descripcion.titulos')}</TituloBloque>
+        {campoTitulo('descripcion', k.tituloDescripcion)}
+        {campoTitulo('especificaciones', k.tituloEspecificaciones)}
+        {campoTitulo('envio', k.tituloEnvio)}
+        {campoTitulo('preguntas', k.tituloPreguntas)}
         <div className="flex flex-col gap-3 border-t border-line pt-3">
           <ChipsMultiples
             etiqueta={t('descripcion.filas')}
@@ -983,7 +1083,7 @@ export interface PanelSeccionFichaProps {
   pestana: PestanaPanelFicha;
   contenido: Record<string, unknown>;
   onCambiar: Cambiar;
-  /** Descripción: va dentro de «Pestañas de la ficha» (aviso, estilos y partes que no aplican). */
+  /** Descripción: va dentro de «Pestañas de la ficha» (aviso; estilo y partes cambian ese bloque). */
   enPestanas?: DescripcionEnPestanas | null;
   /**
    * Reseñas: `website_settings.reviews_default_source` si los ajustes del sitio ya lo traen (puede

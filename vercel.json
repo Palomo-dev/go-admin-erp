@@ -51,6 +51,10 @@
     },
     { "path": "/api/cron/expire-web-order-changes", "schedule": "*/30 * * * *" },
     {
+      "path": "/api/cron/avisos-comprador",
+      "schedule": "* * * * *"
+    },
+    {
       "path": "/api/cron/correo-dominio-tienda",
       "schedule": "*/15 * * * *"
     },

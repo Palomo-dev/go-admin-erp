@@ -21,6 +21,12 @@
  *
  * La conversión y la venta media POR PAÍS no se muestran: los pedidos web no
  * guardan la sesión de la visita, así que no hay forma honesta de cruzarlos.
+ *
+ * En vivo (Figma 16 Sitio web › 3336:98648): sobre cada mapa, un punto por
+ * ciudad en el centro de la ciudad (catálogo fijo `ciudadesCatalogo.ts`; sin
+ * coordenada, sin punto): azul = en el periodo, verde con anillo que late =
+ * ahora (últimos 5 minutos). En la tabla de ciudades, «● N ahora» junto a la
+ * ciudad. Sin datos «en vivo» todo queda como antes.
  */
 import { useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
@@ -33,6 +39,8 @@ import { ICONO_GEO_ANALITICA } from './iconosAnalitica';
 import type { DatosAnalitica } from '@/lib/analiticaWeb/analiticaWeb';
 import { sinUbicacion } from '@/lib/analiticaWeb/analiticaWeb';
 import { CIUDADES_POR_PAGINA, agregarPorPais, ciudadesParaTabla, nombreRegion, valoresRegionMapa } from '@/lib/analiticaWeb/mapa';
+import { claveCiudad, enVivoPorCiudad, type DatosEnVivo } from '@/lib/analiticaWeb/enVivo';
+import { puntosCiudades, type FilaCiudadMapa, type PuntoCiudad } from '@/lib/analiticaWeb/puntosCiudad';
 import type { FormaDibujada } from './mapas/proyeccion';
 
 function EsqueletoMapa() {
@@ -76,15 +84,42 @@ interface Props {
   datos: DatosAnalitica;
   cargandoPais: boolean;
   onElegirPais: (pais: string | null) => void;
+  /** «Ahora» y ciudades del periodo para los puntos; `null` = sin puntos (como antes). */
+  enVivo?: DatosEnVivo | null;
 }
 
-export function DeDondeEntran({ datos, cargandoPais, onElegirPais }: Props) {
+/** Filas «ahora» (personas por ciudad) en la forma de los puntos. */
+const filasAhora = (enVivo: DatosEnVivo): FilaCiudadMapa[] => enVivo.ciudades.map((c) => ({ pais: c.pais, region: c.region, ciudad: c.ciudad, n: c.sesiones }));
+
+/** «● N ahora» en verde, junto a una ciudad o en la cabecera del mapa. */
+function AhoraVerde({ texto, aria }: { texto: string; aria: string }) {
+  return (
+    <span className="ml-2 inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-success-text" role="img" aria-label={aria}>
+      <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-success" />
+      <span aria-hidden="true">{texto}</span>
+    </span>
+  );
+}
+
+export function DeDondeEntran({ datos, cargandoPais, onElegirPais, enVivo = null }: Props) {
   const t = useTranslations('analiticaWeb.geo');
   const ts = useTextosSeoAnalitica();
   const escritorio = useEsEscritorio();
   const locale = useLocale();
   const nf = new Intl.NumberFormat(locale);
   const valoresPais = useMemo(() => agregarPorPais(datos.paises), [datos.paises]);
+  const puntosMundo = useMemo<PuntoCiudad[] | undefined>(
+    () =>
+      enVivo
+        ? puntosCiudades(
+            (enVivo.ciudadesPeriodo ?? []).map((c) => ({ pais: c.pais, region: c.region, ciudad: c.ciudad, n: c.visitantes })),
+            filasAhora(enVivo),
+          )
+        : undefined,
+    [enVivo],
+  );
+  const ahoraTotal = enVivo?.total ?? 0;
+  const ahoraMundo = ahoraTotal > 0 ? <AhoraVerde texto={ts('analitica.geo.ahora', { n: nf.format(ahoraTotal) })} aria={ts('analitica.geo.ahoraAria', { n: nf.format(ahoraTotal) })} /> : undefined;
   const nombreForma = useMemo(() => (f: FormaDibujada) => (f.codigo ? nombrePais(f.codigo, locale) : f.nombre), [locale]);
 
   if (sinUbicacion(datos)) {
@@ -120,7 +155,16 @@ export function DeDondeEntran({ datos, cargandoPais, onElegirPais }: Props) {
         />
         {vista === 'mundo' ? (
           <>
-            <MapaVisitas tipo="mundo" valores={valoresPais} nombreDe={nombreForma} seleccionado={datos.pais} onElegir={onElegirPais} etiqueta={t('mapa.mundoAria')} testId="mapa-mundo" />
+            <MapaVisitas
+              tipo="mundo"
+              valores={valoresPais}
+              nombreDe={nombreForma}
+              seleccionado={datos.pais}
+              onElegir={onElegirPais}
+              etiqueta={t('mapa.mundoAria')}
+              testId="mapa-mundo"
+              puntos={puntosMundo}
+            />
             <ul className="flex flex-col divide-y divide-line">
               {datos.paises.map((p) => (
                 <li key={p.pais}>
@@ -145,7 +189,7 @@ export function DeDondeEntran({ datos, cargandoPais, onElegirPais }: Props) {
             )}
           </>
         ) : (
-          <DetallePais key="CO" datos={datos} pais="CO" cargandoPais={cargandoPais} onVolver={() => onElegirPais(null)} />
+          <DetallePais key="CO" datos={datos} pais="CO" cargandoPais={cargandoPais} onVolver={() => onElegirPais(null)} enVivo={enVivo} />
         )}
         <p className="text-xs text-fg-muted">{t('privacidad')}</p>
       </div>
@@ -155,7 +199,12 @@ export function DeDondeEntran({ datos, cargandoPais, onElegirPais }: Props) {
   return (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Tarjeta titulo={t('mapaMundoTitulo')} icono={ICONO_GEO_ANALITICA.mundo} detalle={t('resumenPaises', { n: datos.paises.length, v: nf.format(totalVisitantes) })}>
+        <Tarjeta
+          titulo={t('mapaMundoTitulo')}
+          icono={ICONO_GEO_ANALITICA.mundo}
+          detalle={t('resumenPaises', { n: datos.paises.length, v: nf.format(totalVisitantes) })}
+          accion={ahoraMundo}
+        >
           <MapaVisitas
             tipo="mundo"
             valores={valoresPais}
@@ -164,7 +213,9 @@ export function DeDondeEntran({ datos, cargandoPais, onElegirPais }: Props) {
             onElegir={onElegirPais}
             etiqueta={t('mapa.mundoAria')}
             testId="mapa-mundo"
+            puntos={puntosMundo}
           />
+          {puntosMundo && <p className="text-xs text-fg-muted">{ts('analitica.geo.notaPuntos')}</p>}
         </Tarjeta>
 
         <Tarjeta titulo={t('porPaisTitulo')} icono={ICONO_GEO_ANALITICA.pais}>
@@ -204,15 +255,28 @@ export function DeDondeEntran({ datos, cargandoPais, onElegirPais }: Props) {
         </Tarjeta>
       </div>
 
-      {datos.pais && <DetallePais key={datos.pais} datos={datos} pais={datos.pais} cargandoPais={cargandoPais} onVolver={() => onElegirPais(null)} />}
+      {datos.pais && <DetallePais key={datos.pais} datos={datos} pais={datos.pais} cargandoPais={cargandoPais} onVolver={() => onElegirPais(null)} enVivo={enVivo} />}
 
       <p className="text-xs text-fg-muted">{t('sinCruceConPedidos')}</p>
     </div>
   );
 }
 
-function DetallePais({ datos, pais, cargandoPais, onVolver }: { datos: DatosAnalitica; pais: string; cargandoPais: boolean; onVolver: () => void }) {
+function DetallePais({
+  datos,
+  pais,
+  cargandoPais,
+  onVolver,
+  enVivo = null,
+}: {
+  datos: DatosAnalitica;
+  pais: string;
+  cargandoPais: boolean;
+  onVolver: () => void;
+  enVivo?: DatosEnVivo | null;
+}) {
   const t = useTranslations('analiticaWeb.geo');
+  const ts = useTextosSeoAnalitica();
   const locale = useLocale();
   const nf = new Intl.NumberFormat(locale);
   const [region, setRegionEstado] = useState<string | null>(null);
@@ -233,6 +297,19 @@ function DetallePais({ datos, pais, cargandoPais, onVolver }: { datos: DatosAnal
   const rango = calcularRango(pagina, CIUDADES_POR_PAGINA, ciudades.length);
   const visibles = ciudades.slice(rango.desde - 1, rango.hasta);
   const nombreRegionElegida = region ? nombreRegion(pais, region) : null;
+  // Puntos del país: sus ciudades del periodo (las de la tabla) y las de «ahora».
+  const puntosPais = useMemo<PuntoCiudad[] | undefined>(
+    () =>
+      enVivo && datos.pais === pais
+        ? puntosCiudades(
+            datos.ciudades.map((c) => ({ pais, region: c.region, ciudad: c.ciudad, n: c.visitantes })),
+            filasAhora(enVivo),
+            pais,
+          )
+        : undefined,
+    [enVivo, datos.pais, datos.ciudades, pais],
+  );
+  const ahoraPorCiudad = useMemo(() => enVivoPorCiudad(enVivo), [enVivo]);
 
   const volver = (
     <button type="button" onClick={onVolver} className={claseBoton}>
@@ -252,6 +329,7 @@ function DetallePais({ datos, pais, cargandoPais, onVolver }: { datos: DatosAnal
             onElegir={(c) => setRegion((previo) => (previo === c ? null : c))}
             etiqueta={t('mapa.colombiaAria', { pais: nombre })}
             testId="mapa-colombia"
+            puntos={puntosPais}
           />
           {regionesParciales && (
             <p className="text-xs text-fg-secondary">{t('notaDepartamentos', { n: datos.ciudades.length })}</p>
@@ -282,17 +360,21 @@ function DetallePais({ datos, pais, cargandoPais, onVolver }: { datos: DatosAnal
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {visibles.map((c) => (
+              {visibles.map((c) => {
+                const ahora = ahoraPorCiudad.get(claveCiudad(pais, c.region, c.ciudad)) ?? 0;
+                return (
                 <tr key={`${c.ciudad}-${c.region ?? ''}`}>
                   <td className="py-2 pr-2">
                     <span className="text-fg">{c.ciudad}</span>
                     {c.region && <span className="ml-1 text-xs text-fg-secondary">{esColombia ? nombreRegion(pais, c.region) : c.region}</span>}
+                    {ahora > 0 && <AhoraVerde texto={ts('analitica.geo.ahora', { n: nf.format(ahora) })} aria={ts('analitica.geo.ahoraAria', { n: nf.format(ahora) })} />}
                     <span className="mt-1 block h-1 rounded-full bg-brand/70" style={{ width: `${Math.max(4, (c.visitantes / maxC) * 100)}%` }} aria-hidden="true" />
                   </td>
                   <td className="py-2 text-right tabular-nums text-fg">{nf.format(c.visitantes)}</td>
                   <td className="py-2 text-right tabular-nums text-fg-secondary">{nf.format(c.sesiones)}</td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         )}

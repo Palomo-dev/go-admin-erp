@@ -28,6 +28,21 @@ export interface Recuadro {
   alto: number;
 }
 
+/**
+ * Lleva una coordenada (longitud, latitud) a unidades del viewBox con la MISMA
+ * proyección de las formas. Solo para los puntos por ciudad (centro de la
+ * ciudad del catálogo fijo, nunca la ubicación del visitante). `null` si cae
+ * fuera del mapa.
+ */
+export type Proyectar = (lon: number, lat: number) => [number, number] | null;
+
+const conProyeccion =
+  (p: GeoProjection): Proyectar =>
+  (lon, lat) => {
+    const xy = p([lon, lat]);
+    return xy && Number.isFinite(xy[0]) && Number.isFinite(xy[1]) ? [Math.round(xy[0] * 10) / 10, Math.round(xy[1] * 10) / 10] : null;
+  };
+
 export const LIENZO_MUNDO = { ancho: 800, alto: 410 } as const;
 export const LIENZO_COLOMBIA = { ancho: 400, alto: 480 } as const;
 
@@ -51,6 +66,11 @@ function dibujar(formas: Forma[], proyeccion: GeoProjection): FormaDibujada[] {
 }
 
 export function dibujarMundo(formas: Forma[]): FormaDibujada[] {
+  return prepararMundo(formas).formas;
+}
+
+/** Mundo: las formas y su proyección (para los puntos por ciudad). */
+export function prepararMundo(formas: Forma[]): { formas: FormaDibujada[]; proyectar: Proyectar } {
   const { ancho, alto } = LIENZO_MUNDO;
   const proyeccion = geoNaturalEarth1().fitExtent(
     [
@@ -59,12 +79,15 @@ export function dibujarMundo(formas: Forma[]): FormaDibujada[] {
     ],
     coleccion(formas),
   );
-  return dibujar(formas, proyeccion);
+  return { formas: dibujar(formas, proyeccion), proyectar: conProyeccion(proyeccion) };
 }
 
 const ISLAS = 'CO-SAP';
 
-export function dibujarColombia(formas: Forma[]): { formas: FormaDibujada[]; recuadro: Recuadro | null } {
+/** San Andrés y Providencia (va en el recuadro): al norte del 12° N y al oeste del 78° O. */
+const enLasIslas = (lon: number, lat: number) => lat > 12 && lon < -78;
+
+export function dibujarColombia(formas: Forma[]): { formas: FormaDibujada[]; recuadro: Recuadro | null; proyectar: Proyectar } {
   const { ancho, alto } = LIENZO_COLOMBIA;
   const continente = formas.filter((f) => f.codigo !== ISLAS);
   const islas = formas.filter((f) => f.codigo === ISLAS);
@@ -76,7 +99,8 @@ export function dibujarColombia(formas: Forma[]): { formas: FormaDibujada[]; rec
     coleccion(continente),
   );
   const dibujadas = dibujar(continente, principal);
-  if (islas.length === 0) return { formas: dibujadas, recuadro: null };
+  const enContinente = conProyeccion(principal);
+  if (islas.length === 0) return { formas: dibujadas, recuadro: null, proyectar: (lon, lat) => (enLasIslas(lon, lat) ? null : enContinente(lon, lat)) };
 
   const recuadro: Recuadro = { x: 8, y: 8, ancho: 56, alto: 72 };
   const inset = geoMercator().fitExtent(
@@ -86,5 +110,10 @@ export function dibujarColombia(formas: Forma[]): { formas: FormaDibujada[]; rec
     ],
     coleccion(islas),
   );
-  return { formas: [...dibujadas, ...dibujar(islas, inset)], recuadro };
+  const enRecuadro = conProyeccion(inset);
+  return {
+    formas: [...dibujadas, ...dibujar(islas, inset)],
+    recuadro,
+    proyectar: (lon, lat) => (enLasIslas(lon, lat) ? enRecuadro(lon, lat) : enContinente(lon, lat)),
+  };
 }

@@ -35564,7 +35564,8 @@
       "sinExportar": "Vous n'avez pas la permission d'exporter.",
       "bloqueado": "Vous ne pouvez pas ouvrir ce rapport",
       "bloqueadoPlan": "Ce rapport s'active en souscrivant le module.",
-      "bloqueadoAlcance": "Il exige l'accès à toutes les succursales."
+      "bloqueadoAlcance": "Il exige l'accès à toutes les succursales.",
+      "detalleRecuperadas": "{monto} · {pct} de {n, plural, one {# rappel} other {# rappels}}"
     },
     "favoritos": {
       "titulo": "{n} favoris",
@@ -40963,9 +40964,13 @@
         },
         "paginas": {
           "titulo": "Pages les plus vues",
-          "descripcion": "Visites et combien de sessions se terminent par une commande ou une réservation",
+          "descripcion": "Visites, qui est là maintenant et combien se terminent par une commande ou une réservation. Touchez une page pour l’ouvrir dans la boutique.",
           "pagina": "Page",
           "visitas": "Visites",
+          "enVivo": "En direct",
+          "enVivoAria": "{n} sur cette page maintenant (5 dernières minutes)",
+          "abrir": "Ouvrir {ruta} dans la boutique (nouvel onglet)",
+          "pestanaNueva": "(s’ouvre dans la boutique, dans un nouvel onglet)",
           "conversion": "Conversion",
           "inicio": "/ (accueil)",
           "vacio": "Pas encore de visites sur la période."
@@ -40977,7 +40982,10 @@
           "pago": "Paiement commencé",
           "pagados": "Commande payée",
           "fuente": "Source : visites du site et commandes web payées.",
-          "verPedidos": "Voir les commandes dans PDV › Commandes en ligne"
+          "verPedidos": "Voir les commandes dans PDV › Commandes en ligne",
+          "ahora": "Maintenant :",
+          "ahoraLinea": "{carrito} au panier · {datos} remplissent leurs informations · {pago} en train de payer",
+          "ahoraNota": "« Maintenant » = personnes actives ces 5 dernières minutes, selon leur dernière étape."
         },
         "reserva": {
           "titulo": "Conversion en réservation",
@@ -41059,7 +41067,13 @@
           "mundo": "Monde",
           "colombia": "Colombie",
           "verColombia": "Voir la Colombie par ville",
-          "filaPais": "{sesiones} sessions"
+          "filaPais": "{sesiones} sessions",
+          "ahora": "{n} maintenant",
+          "ahoraAria": "{n} personnes maintenant (5 dernières minutes)",
+          "leyendaAhora": "Maintenant (5 dernières min)",
+          "leyendaPeriodo": "Sur la période",
+          "leyendaTamano": "la taille = visiteurs",
+          "notaPuntos": "Un point par ville, au centre de la ville (liste fixe de villes). Jamais la position du visiteur : aucune latitude ni longitude n’est enregistrée."
         }
       }
     },
@@ -43659,7 +43673,8 @@
         "sent": "Envoyé",
         "delivered": "Remis",
         "failed": "Échec",
-        "no_data": "Sans données"
+        "no_data": "Sans données",
+        "retrying": "Nouvel essai"
       },
       "momento": {
         "recibido": "Reçue",
@@ -43667,7 +43682,8 @@
         "listo": "Prête",
         "en_camino": "En route",
         "entregado": "Livrée",
-        "rechazado": "Refusée"
+        "rechazado": "Refusée",
+        "novedad": "Livraison impossible"
       },
       "detalle": {
         "sin_correo": "la commande n'a pas d'e-mail",
@@ -43677,16 +43693,89 @@
         "WINDOW_CLOSED": "le client n'a pas écrit dans les dernières 24 h",
         "NO_CHANNEL": "aucun canal WhatsApp connecté",
         "OPTED_OUT": "le client a refusé les messages",
-        "NOT_FOUND": "le numéro n'a pas WhatsApp"
+        "NOT_FOUND": "le numéro n'a pas WhatsApp",
+        "agotado": "5 essais sans succès. Une alerte a été ajoutée à la cloche.",
+        "rate_limit_exceeded": "le fournisseur a demandé d’attendre (trop d’envois d’affilée)",
+        "sin_plantilla": "impossible de préparer l’e-mail",
+        "sin_pedido": "la commande n’existe plus"
       },
       "ayuda": {
         "queued": "en attente dans la file",
         "sent": "accepté par le fournisseur",
         "delivered": "confirmé par le fournisseur",
         "failed": "refusé par le fournisseur",
-        "no_data": "coordonnées manquantes"
+        "no_data": "coordonnées manquantes",
+        "retrying": "le fournisseur a demandé d’attendre"
       },
-      "historialPedido": "Historique de la commande"
+      "historialPedido": "Historique de la commande",
+      "reintento": "essai {n} sur {total} · prochain à {hora}",
+      "noSalio": "Non envoyé"
+    },
+    "campana": {
+      "titulo": "Un avis au client n’a pas été envoyé · {numero}",
+      "contenido": "« {aviso} » n’a pas atteint {correo} après 5 essais. Ouvrez la commande et utilisez « Renvoyer ».",
+      "avisos": {
+        "confirmado": "Commande confirmée",
+        "listo": "Commande prête",
+        "en_camino": "En route",
+        "entregado": "Livrée",
+        "rechazado": "Refusée ou annulée",
+        "novedad": "Livraison impossible"
+      }
+    },
+    "recordatorios": {
+      "ajustar": "Ajuster",
+      "plantilla": "Modèle unique aux couleurs de votre boutique",
+      "sinCanal": "Aucun canal WhatsApp",
+      "listo": "Terminé",
+      "enviar": "Envoyer",
+      "horario": "Horaires",
+      "horarioAyuda": "Horaires de la boutique. En dehors, il part à l’ouverture.",
+      "horarioOpcion": "{desde} à {hasta} (horaires de la boutique)",
+      "segundo": "Deuxième rappel après 24 h",
+      "segundoAyuda": "Désactivé par défaut. Jamais plus de deux.",
+      "vistaPrevia": "Aperçu :",
+      "vistaPreviaNota": "Voici comment il part, avec des données d’exemple et l’image de votre boutique.",
+      "canal": {
+        "email": "e-mail",
+        "whatsapp": "WhatsApp"
+      },
+      "esperaCorta": {
+        "minutos": "{n} min",
+        "horas": "{n} h"
+      },
+      "espera": {
+        "compra_pendiente": {
+          "minutos": "{n} minutes après l’expiration",
+          "horas": "{n, plural, one {# heure} other {# heures}} après l’expiration"
+        },
+        "carrito": {
+          "minutos": "{n} minutes après avoir quitté le paiement",
+          "horas": "{n, plural, one {# heure} other {# heures}} après avoir quitté le paiement"
+        }
+      },
+      "compra_pendiente": {
+        "nombre": "Votre achat est en attente",
+        "insignia": "Auparavant sans interrupteur",
+        "cuando": "{espera} après l’expiration d’une commande non payée. {veces, select, dos {Jusqu’à deux fois} other {Une fois}}, de {desde} à {hasta}. Promotion seulement avec une vraie date de fin.",
+        "descripcion": "Un rappel aux acheteurs qui ont laissé expirer sans la payer une commande payable en ligne.",
+        "enviarAyuda": "Au choix : 1 ou 2 heures."
+      },
+      "carrito": {
+        "nombre": "Panier non finalisé",
+        "insignia": "Nouveau",
+        "cuando": "{espera} après avoir quitté le paiement, s’il a coché « Rappelez-moi mon panier ». {veces, select, dos {Jusqu’à deux fois} other {Une fois}}, de {desde} à {hasta}.",
+        "descripcion": "Un rappel aux acheteurs qui ont laissé leur e-mail ou mobile au paiement et coché « Rappelez-moi mon panier ».",
+        "enviarAyuda": "Au choix : 30 minutes, 1 heure ou 3 heures."
+      },
+      "ejemplo": {
+        "tienda": "Votre boutique",
+        "cliente": "Laura Gómez",
+        "producto1": "Baskets urbaines blanches",
+        "variante1": "Pointure 40 · Blanc",
+        "producto2": "Chaussettes de sport x3",
+        "variante2": "Taille unique · Noir"
+      }
     }
   },
   "posNumeroPedido": {
@@ -47403,6 +47492,10 @@
         "solo_anticipo": "Acompte du paiement à la livraison uniquement",
         "solo_pago_completo": "Paiement complet uniquement",
         "avisoSinPagoCompleto": "Aucune passerelle ne reste pour le paiement complet : le checkout ne proposera pas de paiement en ligne."
+      },
+      "cobroEnTienda": {
+        "titulo": "Encaisser dans la boutique",
+        "ayuda": "{pasarela} s'ouvre dans une fenêtre au-dessus de votre boutique : l'acheteur paie sans quitter votre page. Activé par défaut. Désactivé : le paiement se fait comme avant, sur la page de {pasarela}."
       }
     },
     "qr": {

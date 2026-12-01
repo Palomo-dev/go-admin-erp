@@ -138,7 +138,8 @@ describe('aviso «En reparto» (WhatsApp y correo)', () => {
     expect(t).not.toMatch(/4 dic|hoy alrededor/);
     expect(textoEstimacionCorto(e)).toBe('viernes 25 de diciembre');
     const c = armarCorreoEstado({ estado: 'in_delivery', numeroPedido: 'WO-358-1', nombreCliente: 'Ana', nombreNegocio: 'Hogar', urlSeguimiento: null, listoAprox: null, entregaAprox: textoEstimacionCorto(e) });
-    expect(c.text).toContain('Entrega aprox.: viernes 25 de diciembre');
+    // Plantilla única (Figma C5, 2026-11-25): en camino la fila se llama «Llega aprox.».
+    expect(c.text).toContain('Llega aprox.: viernes 25 de diciembre');
   });
 
   test('mismo día que el pedido: conserva la hora del pedido; hoy dice «hoy alrededor de…»', () => {

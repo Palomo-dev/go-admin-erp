@@ -286,10 +286,10 @@ export function AnaliticaWeb({ a, host, pixeles }: AnaliticaWebProps) {
         <>
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
             <DeDondeLlegan trafico={a.trafico} />
-            <PaginasMasVistas trafico={a.trafico} />
+            <PaginasMasVistas trafico={a.trafico} enVivo={a.enVivo.datos} host={host} />
           </div>
           <div className={`grid grid-cols-1 gap-4 lg:gap-6 ${esRestaurante ? 'lg:grid-cols-2' : ''}`}>
-            <ConversionPedido trafico={a.trafico} />
+            <ConversionPedido trafico={a.trafico} enVivo={a.enVivo.datos} />
             {esRestaurante && <ConversionReserva trafico={a.trafico} />}
           </div>
           {pixeles}
@@ -305,7 +305,7 @@ export function AnaliticaWeb({ a, host, pixeles }: AnaliticaWebProps) {
           </h2>
           {escritorio && <p className="text-xs text-fg-muted">{ts('analitica.geo.privacidad')}</p>}
         </div>
-        <DeDondeEntran datos={d} cargandoPais={a.cargandoPais} onElegirPais={a.elegirPais} />
+        <DeDondeEntran datos={d} cargandoPais={a.cargandoPais} onElegirPais={a.elegirPais} enVivo={a.enVivo.datos} />
       </section>
 
       {!escritorio && (
@@ -314,8 +314,8 @@ export function AnaliticaWeb({ a, host, pixeles }: AnaliticaWebProps) {
             <GraficoVisitas serie={d.serie} titulo={t('grafico.titulo')} />
           </Tarjeta>
           <DeDondeLlegan trafico={a.trafico} />
-          <PaginasMasVistas trafico={a.trafico} />
-          <ConversionPedido trafico={a.trafico} />
+          <PaginasMasVistas trafico={a.trafico} enVivo={a.enVivo.datos} host={host} />
+          <ConversionPedido trafico={a.trafico} enVivo={a.enVivo.datos} />
           {esRestaurante && <ConversionReserva trafico={a.trafico} />}
           {pixeles}
         </>

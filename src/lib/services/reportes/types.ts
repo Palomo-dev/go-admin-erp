@@ -46,6 +46,11 @@ export interface ReporteKPI {
   titulo: string;
   valor: string | number;
   formato?: 'moneda' | 'numero' | 'porcentaje';
+  /**
+   * Línea pequeña bajo la cifra. `recuperadas` (Figma 3336:98648, D3): «$ 2.140.000 · 8,5 % de 212
+   * recordatorios»; el visor la traduce y formatea con la moneda de la organización.
+   */
+  detalle?: { clave: 'recuperadas'; monto: number; porcentaje: number; recordatorios: number };
 }
 
 /**

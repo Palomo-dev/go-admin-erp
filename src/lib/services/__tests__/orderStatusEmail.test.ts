@@ -96,7 +96,7 @@ describe('orderStatusEmailService', () => {
     expect(urlSeguimiento({ id: 140, host: null }, { id: 'wo-1', order_number: 'W-1' })).toBeNull();
   });
 
-  it('arma el correo con el negocio, escapa el HTML y no avisa de pending', () => {
+  it('arma el correo con la plantilla única, escapa el HTML y no avisa de pending', () => {
     const c = armarCorreoEstado({
       estado: 'ready',
       numeroPedido: 'W-1',
@@ -104,18 +104,24 @@ describe('orderStatusEmailService', () => {
       nombreNegocio: 'Restaurante de prueba',
       urlSeguimiento: 'https://demo.goadmin.io/pedido/W-1',
     });
-    expect(c.asunto).toBe('¡Tu pedido está listo! — Pedido W-1 · Restaurante de prueba');
+    // El nombre de la tienda va en el «De», no en el asunto (Figma C4).
+    expect(c.asunto).toBe('Tu pedido W-1 está listo y saldrá pronto');
     expect(c.html).toContain('&lt;b&gt;Ana&lt;/b&gt;');
-    expect(c.html).toContain('Ver estado de mi pedido');
+    expect(c.html).not.toContain('<b>Ana</b>');
+    expect(c.html).toContain('Seguir mi pedido');
+    expect(c.html).toContain('Restaurante de prueba');
     expect(esEstadoConAviso('pending')).toBe(false);
     expect(esEstadoConAviso('in_delivery')).toBe(true);
   });
 
-  describe('marca del negocio en el correo', () => {
-    it('sin marca: los colores de siempre y sin logo', () => {
+  describe('marca del negocio en el correo (una sola cabecera para todos los avisos)', () => {
+    const PREDETERMINADO = '#1E293B';
+
+    it('sin marca: el color neutro y sin logo, con las iniciales de la tienda', () => {
       const c = correo('confirmed');
-      expect(c.html).toContain(AZUL_GENERICO);
+      expect(c.html).toContain(`background:${PREDETERMINADO};padding:24px 16px;`);
       expect(c.html).not.toContain('<img');
+      expect(c.html).not.toContain(AZUL_GENERICO);
     });
 
     it('con logo público: se muestra en la cabecera con el nombre del negocio como alt', () => {
@@ -131,37 +137,27 @@ describe('orderStatusEmailService', () => {
       }
     });
 
-    it.each(['confirmed', 'preparing', 'ready', 'in_delivery', 'delivered'] as const)(
+    it.each(['confirmed', 'preparing', 'ready', 'in_delivery', 'delivered', 'cancelled', 'rejected'] as const)(
       '%s usa el color del negocio en la cabecera y en el botón',
       (estado) => {
         const c = correo(estado, { color: VERDE_MARCA, logoUrl: LOGO });
-        expect(c.html).toContain(`border-top:4px solid ${VERDE_MARCA}`);
-        expect(c.html).toContain(`<h1 style="margin:0;color:${VERDE_MARCA};`);
+        expect(c.html).toContain(`background:${VERDE_MARCA};padding:24px 16px;`);
         expect(c.html).toContain(`background:${VERDE_MARCA};color:#FFFFFF;`);
         expect(c.html).not.toContain(AZUL_GENERICO);
+        expect(c.html).not.toContain(ROJO);
       },
     );
-
-    it.each(['cancelled', 'rejected'] as const)('%s conserva el rojo aunque el negocio tenga color', (estado) => {
-      const c = correo(estado, { color: VERDE_MARCA, logoUrl: LOGO });
-      expect(c.html).toContain(`<h1 style="margin:0;color:${ROJO};`);
-      expect(c.html).toContain(`background:${ROJO};`);
-      expect(c.html).not.toContain(VERDE_MARCA);
-      // El logo sí se mantiene.
-      expect(c.html).toContain(`<img src="${LOGO}"`);
-    });
 
     it('un color que no es hexadecimal no llega al CSS', () => {
       const c = correo('confirmed', { color: 'red;background:url(https://x.co/a)' });
       expect(c.html).not.toContain('url(');
-      expect(c.html).toContain(AZUL_GENERICO);
+      expect(c.html).toContain(`background:${PREDETERMINADO};`);
     });
 
-    it('un color muy claro se usa de fondo, pero el título y la letra del botón quedan legibles', () => {
+    it('un color muy claro se usa de fondo, pero la letra del botón queda legible', () => {
       const c = correo('confirmed', { color: '#fff59d' });
-      expect(c.html).toContain('border-top:4px solid #FFF59D');
-      expect(c.html).toContain('<h1 style="margin:0;color:#333333;');
-      expect(c.html).toContain('background:#FFF59D;color:#111111;');
+      expect(c.html).toContain('background:#FFF59D;padding:24px 16px;');
+      expect(c.html).toContain('background:#FFF59D;color:#111827;');
     });
 
     it('normaliza #RGB y valida el logo', () => {

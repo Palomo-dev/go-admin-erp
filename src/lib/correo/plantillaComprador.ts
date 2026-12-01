@@ -81,7 +81,8 @@ export type BloqueCorreo =
       titulo: string;
       lineas: LineaProductoCorreo[];
       totales: { etiqueta: string; valor: string; descuento?: boolean }[];
-      total: { etiqueta: string; valor: string };
+      /** Sin total (los recordatorios: «Envío · Se calcula al pagar»), no se pinta la fila grande. */
+      total: { etiqueta: string; valor: string } | null;
     }
   | { tipo: 'resumen'; texto: string; enlace?: EnlaceCorreo | null }
   | { tipo: 'calificar'; productos: { nombre: string; foto?: string | null; estrellas: string[] }[] }
@@ -492,8 +493,8 @@ function htmlProductos(b: Extract<BloqueCorreo, { tipo: 'productos' }>): string 
 <!--[if !mso]><!--><table role="presentation" class="gc-pc" width="100%" cellpadding="0" cellspacing="0" border="0" style="display:none;mso-hide:all;max-height:0;overflow:hidden;">
 <tr>${th('Producto', 'left')}${th('Cant.', 'center')}${th('Precio', 'right')}${th('Total', 'right')}</tr>${computador}</table><!--<![endif]-->
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:12px;">${totales}
-<tr><td style="padding:10px 0 0;border-top:1px solid ${LINEA};font-family:${FUENTE};font-size:18px;line-height:24px;font-weight:700;color:${TINTA};">${escaparHtml(b.total.etiqueta)}</td>
-<td style="padding:10px 0 0;border-top:1px solid ${LINEA};text-align:right;font-family:${FUENTE};font-size:18px;line-height:24px;font-weight:700;color:${TINTA};">${escaparHtml(compactarMonto(b.total.valor))}</td></tr></table>`;
+${b.total ? `<tr><td style="padding:10px 0 0;border-top:1px solid ${LINEA};font-family:${FUENTE};font-size:18px;line-height:24px;font-weight:700;color:${TINTA};">${escaparHtml(b.total.etiqueta)}</td>
+<td style="padding:10px 0 0;border-top:1px solid ${LINEA};text-align:right;font-family:${FUENTE};font-size:18px;line-height:24px;font-weight:700;color:${TINTA};">${escaparHtml(compactarMonto(b.total.valor))}</td></tr>` : ''}</table>`;
 }
 
 function htmlResumen(b: Extract<BloqueCorreo, { tipo: 'resumen' }>, c: ReturnType<typeof coloresMarca>): string {
@@ -619,7 +620,7 @@ function textoBloque(b: BloqueCorreo): string {
         b.titulo,
         ...b.lineas.map((l) => `${l.cantidad} × ${l.nombre}${l.detalle ? ` (${l.detalle})` : ''}: ${compactarMonto(l.total)}`),
         ...b.totales.map((t) => `${t.etiqueta}: ${compactarMonto(t.valor)}`),
-        `${b.total.etiqueta}: ${compactarMonto(b.total.valor)}`,
+        ...(b.total ? [`${b.total.etiqueta}: ${compactarMonto(b.total.valor)}`] : []),
       ].join('\n');
     case 'resumen':
       return [compactarMonto(b.texto), b.enlace ? `${b.enlace.texto}: ${b.enlace.url}` : null].filter(Boolean).join('\n');

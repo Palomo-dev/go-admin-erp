@@ -33,6 +33,7 @@ import {
   type MomentoAviso,
 } from '@/lib/pos/pedidosWeb/avisosCliente';
 import { getOrganizationTimezone } from '@/lib/services/organizationTimezoneService';
+import { PLANTILLA_WHATSAPP, TIPOS_RECORDATORIO, normalizarRecordatorios, recordatoriosParaGuardar, type TipoRecordatorio } from '@/lib/correo/recordatoriosComprador';
 import { estimacionEnZona } from '@/lib/utils/dateDisplay';
 import { formatCurrency } from '@/utils/Utils';
 
@@ -45,7 +46,7 @@ function tablaAusente(error: { code?: string | null; message?: string | null } |
 export async function leerAjustesAvisos(db: SupabaseClient, organizationId: number): Promise<{ ajustes: AjustesAvisos; disponible: boolean; guardados: boolean }> {
   const { data, error } = await db
     .from('web_order_notice_settings')
-    .select('moments, sender_name, reply_to_email, whatsapp_number')
+    .select('moments, sender_name, reply_to_email, whatsapp_number, reminders')
     .eq('organization_id', organizationId)
     .maybeSingle();
   if (error) {
@@ -60,6 +61,42 @@ export async function leerAjustesAvisos(db: SupabaseClient, organizationId: numb
       nombreVisible: data.sender_name ?? null,
       responderA: data.reply_to_email ?? null,
       whatsapp: data.whatsapp_number ?? null,
+      recordatorios: normalizarRecordatorios((data as { reminders?: unknown }).reminders),
+    },
+  };
+}
+
+/**
+ * WhatsApp de los recordatorios (Figma 3336:98648): solo con un canal de WhatsApp activo y la
+ * plantilla aprobada por Meta (`PLANTILLA_WHATSAPP`). Sin canal, la columna se ve «sin canal».
+ */
+export async function estadoWhatsappRecordatorios(
+  db: SupabaseClient,
+  organizationId: number,
+): Promise<{ conectado: boolean; plantillas: Record<TipoRecordatorio, boolean> }> {
+  const sin = { conectado: false, plantillas: { compra_pendiente: false, carrito: false } };
+  const { data: canales, error } = await db
+    .from('channels')
+    .select('id')
+    .eq('organization_id', organizationId)
+    .eq('type', 'whatsapp')
+    .eq('status', 'active')
+    .limit(1);
+  if (error || !canales?.length) return sin;
+  const nombres = TIPOS_RECORDATORIO.map((t) => PLANTILLA_WHATSAPP[t]);
+  const { data: plantillas } = await db
+    .from('templates')
+    .select('name')
+    .eq('organization_id', organizationId)
+    .eq('channel', 'whatsapp')
+    .eq('metadata->>status', 'APPROVED')
+    .in('name', nombres);
+  const aprobadas = new Set(((plantillas ?? []) as { name: string }[]).map((p) => p.name));
+  return {
+    conectado: true,
+    plantillas: {
+      compra_pendiente: aprobadas.has(PLANTILLA_WHATSAPP.compra_pendiente),
+      carrito: aprobadas.has(PLANTILLA_WHATSAPP.carrito),
     },
   };
 }
@@ -68,7 +105,7 @@ export async function guardarAjustesAvisos(
   db: SupabaseClient,
   organizationId: number,
   userId: string,
-  ajustes: AjustesAvisos,
+  ajustes: Omit<AjustesAvisos, 'recordatorios'> & { recordatorios?: AjustesAvisos['recordatorios'] },
 ): Promise<{ ok: true } | { ok: false; codigo: 'no_disponible' | 'error' }> {
   const { error } = await db.from('web_order_notice_settings').upsert(
     {
@@ -77,6 +114,8 @@ export async function guardarAjustesAvisos(
       sender_name: ajustes.nombreVisible,
       reply_to_email: ajustes.responderA,
       whatsapp_number: ajustes.whatsapp,
+      // Sin `recordatorios` en el cuerpo no se tocan los guardados.
+      ...(ajustes.recordatorios ? { reminders: recordatoriosParaGuardar(ajustes.recordatorios) } : {}),
       updated_at: new Date().toISOString(),
       updated_by: userId,
     },

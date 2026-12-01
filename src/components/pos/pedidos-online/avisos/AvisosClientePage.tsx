@@ -1,8 +1,8 @@
 'use client';
 
 import * as React from 'react';
-import { useTranslations } from 'next-intl';
-import { Eye, Loader2, Save, Settings } from 'lucide-react';
+import { useLocale, useTranslations } from 'next-intl';
+import { Eye, Loader2, Save, Settings, SlidersHorizontal } from 'lucide-react';
 import { cn } from '@/utils/Utils';
 import { AvisoTonal, EmptyState, FormField, PageHeader } from '@/components/kit';
 import { PhoneInput } from '@/components/kit/PhoneInput';
@@ -12,6 +12,14 @@ import { useToast } from '@/components/ui/use-toast';
 import { AJUSTES_POR_DEFECTO, MOMENTOS_AVISO, type AjustesAvisos, type CanalAviso, type MomentoAviso } from '@/lib/pos/pedidosWeb/avisosCliente';
 import { AvisosError, guardarAjustes, leerAjustes } from './avisosClienteApi';
 import { VistaPreviaAvisoDialog } from './VistaPreviaAvisoDialog';
+import { AjustarRecordatorioDialog, horaLocal } from './AjustarRecordatorioDialog';
+import type { AjusteRecordatorio, TipoRecordatorio } from '@/lib/correo/recordatoriosComprador';
+
+/**
+ * Recordatorios con fila propia (Figma 3336:98648, D1): «Tu compra quedó pendiente» sale del envío
+ * fijo y tiene su interruptor, prendido por defecto para no quitar nada.
+ */
+const RECORDATORIOS_VISIBLES: readonly TipoRecordatorio[] = ['compra_pendiente'];
 
 /**
  * Configuración › POS › Avisos al cliente (Figma 464:241318): seis momentos
@@ -35,6 +43,11 @@ export function AvisosClientePage({
   const [error, setError] = React.useState(false);
   const [guardando, setGuardando] = React.useState(false);
   const [vista, setVista] = React.useState<MomentoAviso | null>(null);
+  const [ajustando, setAjustando] = React.useState<TipoRecordatorio | null>(null);
+  const [whatsappConectado, setWhatsappConectado] = React.useState(false);
+  const [nombreTienda, setNombreTienda] = React.useState('');
+  const locale = useLocale();
+  const tR = useTranslations('posAvisosCliente.recordatorios');
 
   const cargar = React.useCallback(() => {
     setError(false);
@@ -43,6 +56,8 @@ export function AvisosClientePage({
         setAjustes(r.ajustes);
         setPuedeEditar(r.puedeEditar);
         setDisponible(r.disponible);
+        setWhatsappConectado(!!r.whatsapp?.conectado);
+        setNombreTienda(r.nombreTienda ?? '');
       })
       .catch(() => setError(true));
   }, []);
@@ -52,6 +67,18 @@ export function AvisosClientePage({
 
     const alternar = (m: MomentoAviso, c: CanalAviso, v: boolean) =>
     setAjustes((a) => (a ? { ...a, momentos: { ...a.momentos, [m]: { ...a.momentos[m], [c]: v } } } : a));
+
+  const cambiarRecordatorio = (tipo: TipoRecordatorio, cambio: Partial<AjusteRecordatorio>) =>
+    setAjustes((x) => (x ? { ...x, recordatorios: { ...x.recordatorios, [tipo]: { ...x.recordatorios[tipo], ...cambio } } } : x));
+
+  /** «2 horas después de vencer … Una vez, de 8:00 a. m. a 8:00 p. m.» con los ajustes de la pantalla. */
+  const cuandoRecordatorio = (tipo: TipoRecordatorio, r: AjusteRecordatorio) =>
+    tR(`${tipo}.cuando`, {
+      espera: r.esperaMin < 60 ? tR('esperaCorta.minutos', { n: r.esperaMin }) : tR('esperaCorta.horas', { n: r.esperaMin / 60 }),
+      veces: r.segundo24h ? 'dos' : 'una',
+      desde: horaLocal(r.desde, locale),
+      hasta: horaLocal(r.hasta, locale),
+    });
 
   const guardar = async () => {
     if (!ajustes) return;
@@ -146,6 +173,49 @@ export function AvisosClientePage({
                     </td>
                   </tr>
                 ))}
+                {RECORDATORIOS_VISIBLES.map((tipo) => {
+                  const r = a.recordatorios[tipo];
+                  return (
+                    <tr key={tipo} className="border-t border-line bg-subtle/40">
+                      <td className="px-3 py-3">
+                        <span className="block font-semibold text-fg">{tR(`${tipo}.nombre`)}</span>
+                        <span className="mt-1 inline-block rounded-full border border-line-info bg-info-subtle px-2 text-[11px] leading-5 text-info-text">
+                          {tR(`${tipo}.insignia`)}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3 text-xs text-fg-secondary">{cuandoRecordatorio(tipo, r)}</td>
+                      <td className="px-3 py-3">
+                        <Checkbox
+                          checked={r.email}
+                          disabled={bloqueado}
+                          onCheckedChange={(v) => cambiarRecordatorio(tipo, { email: v === true })}
+                          aria-label={t('alternar', { canal: t('col.correo'), momento: tR(`${tipo}.nombre`) })}
+                        />
+                      </td>
+                      <td className="px-3 py-3">
+                        <Checkbox
+                          checked={whatsappConectado && r.whatsapp}
+                          disabled={bloqueado || !whatsappConectado}
+                          title={whatsappConectado ? undefined : tR('sinCanal')}
+                          onCheckedChange={(v) => cambiarRecordatorio(tipo, { whatsapp: v === true })}
+                          aria-label={t('alternar', { canal: t('col.whatsapp'), momento: tR(`${tipo}.nombre`) })}
+                        />
+                        {!whatsappConectado && <span className="mt-1 block text-[11px] text-fg-muted">{tR('sinCanal')}</span>}
+                      </td>
+                      <td className="max-w-[200px] px-3 py-3 text-[11px] text-fg-muted">{tR('plantilla')}</td>
+                      <td className="px-3 py-3">
+                        <button
+                          type="button"
+                          onClick={() => setAjustando(tipo)}
+                          className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-2 py-1 text-[13px] font-medium text-fg hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                        >
+                          <SlidersHorizontal aria-hidden="true" className="size-4" strokeWidth={1.5} />
+                          {tR('ajustar')}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -186,6 +256,14 @@ export function AvisosClientePage({
       )}
 
       <VistaPreviaAvisoDialog momento={vista} onCerrar={() => setVista(null)} />
+      <AjustarRecordatorioDialog
+        tipo={ajustando}
+        ajuste={ajustando ? a.recordatorios[ajustando] : null}
+        bloqueado={bloqueado}
+        nombreTienda={nombreTienda}
+        onListo={(tipo, ajuste) => cambiarRecordatorio(tipo, ajuste)}
+        onCerrar={() => setAjustando(null)}
+      />
     </div>
   );
 }

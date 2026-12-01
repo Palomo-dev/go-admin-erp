@@ -43719,6 +43719,60 @@
         "rechazado": "Rechazado o cancelado",
         "novedad": "No se pudo entregar"
       }
+    },
+    "recordatorios": {
+      "ajustar": "Ajustar",
+      "plantilla": "Plantilla única con la marca de tu tienda",
+      "sinCanal": "Sin canal de WhatsApp",
+      "listo": "Listo",
+      "enviar": "Enviar",
+      "horario": "Horario",
+      "horarioAyuda": "Horario de la tienda. Si cae fuera, sale a la hora de abrir.",
+      "horarioOpcion": "{desde} a {hasta} (horario de la tienda)",
+      "segundo": "Segundo recordatorio a las 24 h",
+      "segundoAyuda": "Apagado por defecto. Nunca más de dos.",
+      "vistaPrevia": "Vista previa:",
+      "vistaPreviaNota": "Así sale, con datos de ejemplo y la marca de tu tienda.",
+      "canal": {
+        "email": "correo",
+        "whatsapp": "WhatsApp"
+      },
+      "esperaCorta": {
+        "minutos": "{n} min",
+        "horas": "{n} h"
+      },
+      "espera": {
+        "compra_pendiente": {
+          "minutos": "{n} minutos después de vencer",
+          "horas": "{n, plural, one {# hora} other {# horas}} después de vencer"
+        },
+        "carrito": {
+          "minutos": "{n} minutos después de dejar el checkout",
+          "horas": "{n, plural, one {# hora} other {# horas}} después de dejar el checkout"
+        }
+      },
+      "compra_pendiente": {
+        "nombre": "Tu compra quedó pendiente",
+        "insignia": "Antes sin interruptor",
+        "cuando": "{espera} después de vencer un pedido sin pagar. {veces, select, dos {Hasta dos veces} other {Una vez}}, de {desde} a {hasta}. Promoción solo con fecha de fin real.",
+        "descripcion": "Un recordatorio a quien dejó vencer sin pagar un pedido con pago en línea.",
+        "enviarAyuda": "Se puede elegir 1 o 2 horas."
+      },
+      "carrito": {
+        "nombre": "Carrito sin terminar",
+        "insignia": "Nuevo",
+        "cuando": "{espera} después de dejar el checkout, si marcó «Recuérdame mi carrito». {veces, select, dos {Hasta dos veces} other {Una vez}}, de {desde} a {hasta}.",
+        "descripcion": "Un recordatorio a quien dejó su correo o celular en el checkout y marcó «Recuérdame mi carrito».",
+        "enviarAyuda": "Se puede elegir 30 minutos, 1 hora o 3 horas."
+      },
+      "ejemplo": {
+        "tienda": "Tu tienda",
+        "cliente": "Laura Gómez",
+        "producto1": "Tenis Urbano Blanco",
+        "variante1": "Talla 40 · Blanco",
+        "producto2": "Medias deportivas x3",
+        "variante2": "Talla única · Negro"
+      }
     }
   },
   "posNumeroPedido": {

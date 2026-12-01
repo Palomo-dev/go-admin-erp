@@ -43721,6 +43721,60 @@
         "rechazado": "Rejected or cancelled",
         "novedad": "Delivery failed"
       }
+    },
+    "recordatorios": {
+      "ajustar": "Adjust",
+      "plantilla": "Single template with your store branding",
+      "sinCanal": "No WhatsApp channel",
+      "listo": "Done",
+      "enviar": "Send",
+      "horario": "Hours",
+      "horarioAyuda": "Store hours. If it falls outside them, it goes out when the store opens.",
+      "horarioOpcion": "{desde} to {hasta} (store hours)",
+      "segundo": "Second reminder after 24 h",
+      "segundoAyuda": "Off by default. Never more than two.",
+      "vistaPrevia": "Preview:",
+      "vistaPreviaNota": "This is how it goes out, with sample data and your store branding.",
+      "canal": {
+        "email": "email",
+        "whatsapp": "WhatsApp"
+      },
+      "esperaCorta": {
+        "minutos": "{n} min",
+        "horas": "{n} h"
+      },
+      "espera": {
+        "compra_pendiente": {
+          "minutos": "{n} minutes after it expires",
+          "horas": "{n, plural, one {# hour} other {# hours}} after it expires"
+        },
+        "carrito": {
+          "minutos": "{n} minutes after leaving checkout",
+          "horas": "{n, plural, one {# hour} other {# hours}} after leaving checkout"
+        }
+      },
+      "compra_pendiente": {
+        "nombre": "Your purchase is pending",
+        "insignia": "Previously no switch",
+        "cuando": "{espera} after an unpaid order expires. {veces, select, dos {Up to twice} other {Once}}, from {desde} to {hasta}. Promotion only with a real end date.",
+        "descripcion": "One reminder to buyers who let an online-payment order expire without paying.",
+        "enviarAyuda": "You can choose 1 or 2 hours."
+      },
+      "carrito": {
+        "nombre": "Unfinished cart",
+        "insignia": "New",
+        "cuando": "{espera} after leaving checkout, if they ticked “Remind me about my cart”. {veces, select, dos {Up to twice} other {Once}}, from {desde} to {hasta}.",
+        "descripcion": "One reminder to buyers who left their email or mobile at checkout and ticked “Remind me about my cart”.",
+        "enviarAyuda": "You can choose 30 minutes, 1 hour or 3 hours."
+      },
+      "ejemplo": {
+        "tienda": "Your store",
+        "cliente": "Laura Gómez",
+        "producto1": "White Urban Sneakers",
+        "variante1": "Size 40 · White",
+        "producto2": "Sports socks x3",
+        "variante2": "One size · Black"
+      }
     }
   },
   "posNumeroPedido": {

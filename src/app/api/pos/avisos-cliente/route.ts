@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { withOrg, readOrgBody, hasOrgAdminOrPermission } from '@/lib/utils/orgContext';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { ajustesAvisosSchema } from '@/lib/pos/pedidosWeb/avisosCliente';
-import { guardarAjustesAvisos, leerAjustesAvisos } from '@/lib/services/avisosClienteService';
+import { estadoWhatsappRecordatorios, guardarAjustesAvisos, leerAjustesAvisos } from '@/lib/services/avisosClienteService';
 
 /**
  * /api/pos/avisos-cliente — Configuración › POS › Avisos al cliente (Figma
@@ -13,9 +13,14 @@ import { guardarAjustesAvisos, leerAjustesAvisos } from '@/lib/services/avisosCl
 const SIN_CACHE = { 'Cache-Control': 'private, no-store' };
 
 export const GET = withOrg(async (ctx) => {
-  const r = await leerAjustesAvisos(ctx.supabase, ctx.organizationId);
-  const puedeEditar = await hasOrgAdminOrPermission(ctx);
-  return NextResponse.json({ ...r, puedeEditar }, { headers: SIN_CACHE });
+  const [r, puedeEditar, whatsapp, org] = await Promise.all([
+    leerAjustesAvisos(ctx.supabase, ctx.organizationId),
+    hasOrgAdminOrPermission(ctx),
+    estadoWhatsappRecordatorios(ctx.supabase, ctx.organizationId),
+    ctx.supabase.from('organizations').select('name').eq('id', ctx.organizationId).maybeSingle(),
+  ]);
+  const nombreTienda = r.ajustes.nombreVisible || (org.data as { name?: string } | null)?.name || '';
+  return NextResponse.json({ ...r, puedeEditar, whatsapp, nombreTienda }, { headers: SIN_CACHE });
 });
 
 export const PUT = withOrg(async (ctx, request) => {

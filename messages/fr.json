@@ -43721,6 +43721,60 @@
         "rechazado": "Refusée ou annulée",
         "novedad": "Livraison impossible"
       }
+    },
+    "recordatorios": {
+      "ajustar": "Ajuster",
+      "plantilla": "Modèle unique aux couleurs de votre boutique",
+      "sinCanal": "Aucun canal WhatsApp",
+      "listo": "Terminé",
+      "enviar": "Envoyer",
+      "horario": "Horaires",
+      "horarioAyuda": "Horaires de la boutique. En dehors, il part à l’ouverture.",
+      "horarioOpcion": "{desde} à {hasta} (horaires de la boutique)",
+      "segundo": "Deuxième rappel après 24 h",
+      "segundoAyuda": "Désactivé par défaut. Jamais plus de deux.",
+      "vistaPrevia": "Aperçu :",
+      "vistaPreviaNota": "Voici comment il part, avec des données d’exemple et l’image de votre boutique.",
+      "canal": {
+        "email": "e-mail",
+        "whatsapp": "WhatsApp"
+      },
+      "esperaCorta": {
+        "minutos": "{n} min",
+        "horas": "{n} h"
+      },
+      "espera": {
+        "compra_pendiente": {
+          "minutos": "{n} minutes après l’expiration",
+          "horas": "{n, plural, one {# heure} other {# heures}} après l’expiration"
+        },
+        "carrito": {
+          "minutos": "{n} minutes après avoir quitté le paiement",
+          "horas": "{n, plural, one {# heure} other {# heures}} après avoir quitté le paiement"
+        }
+      },
+      "compra_pendiente": {
+        "nombre": "Votre achat est en attente",
+        "insignia": "Auparavant sans interrupteur",
+        "cuando": "{espera} après l’expiration d’une commande non payée. {veces, select, dos {Jusqu’à deux fois} other {Une fois}}, de {desde} à {hasta}. Promotion seulement avec une vraie date de fin.",
+        "descripcion": "Un rappel aux acheteurs qui ont laissé expirer sans la payer une commande payable en ligne.",
+        "enviarAyuda": "Au choix : 1 ou 2 heures."
+      },
+      "carrito": {
+        "nombre": "Panier non finalisé",
+        "insignia": "Nouveau",
+        "cuando": "{espera} après avoir quitté le paiement, s’il a coché « Rappelez-moi mon panier ». {veces, select, dos {Jusqu’à deux fois} other {Une fois}}, de {desde} à {hasta}.",
+        "descripcion": "Un rappel aux acheteurs qui ont laissé leur e-mail ou mobile au paiement et coché « Rappelez-moi mon panier ».",
+        "enviarAyuda": "Au choix : 30 minutes, 1 heure ou 3 heures."
+      },
+      "ejemplo": {
+        "tienda": "Votre boutique",
+        "cliente": "Laura Gómez",
+        "producto1": "Baskets urbaines blanches",
+        "variante1": "Pointure 40 · Blanc",
+        "producto2": "Chaussettes de sport x3",
+        "variante2": "Taille unique · Noir"
+      }
     }
   },
   "posNumeroPedido": {

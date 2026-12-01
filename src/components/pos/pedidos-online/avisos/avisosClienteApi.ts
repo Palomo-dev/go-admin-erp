@@ -5,6 +5,7 @@
  */
 import { getOrganizationId } from '@/lib/hooks/useOrganization';
 import type { AjustesAvisos, CanalAviso, EstadoRegistroAviso, MomentoAviso } from '@/lib/pos/pedidosWeb/avisosCliente';
+import type { TipoRecordatorio } from '@/lib/correo/recordatoriosComprador';
 
 function cabeceras(json: boolean): Record<string, string> {
   const h: Record<string, string> = {};
@@ -37,6 +38,10 @@ export interface RespuestaAjustes {
   disponible: boolean;
   guardados: boolean;
   puedeEditar: boolean;
+  /** WhatsApp de los recordatorios: canal activo y plantillas aprobadas por Meta. */
+  whatsapp?: { conectado: boolean; plantillas: Record<TipoRecordatorio, boolean> };
+  /** Nombre con el que salen los correos (vista previa del «Ajustar»). */
+  nombreTienda?: string;
 }
 
 export const leerAjustes = () => pedir<RespuestaAjustes>('/api/pos/avisos-cliente');

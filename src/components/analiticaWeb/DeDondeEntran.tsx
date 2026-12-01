@@ -350,13 +350,20 @@ function DetallePais({
         {ciudades.length === 0 ? (
           <p className="text-sm text-fg-secondary">{t('sinCiudades')}</p>
         ) : (
-          <table className="w-full text-sm" data-testid="tabla-ciudades">
+          // Ancho fijo: en celular la ciudad (con región y «● N ahora») se parte en líneas y las
+          // cifras quedan dentro de la tarjeta, sin desbordar la pantalla.
+          <table className="w-full table-fixed text-sm" data-testid="tabla-ciudades">
             <caption className="sr-only">{t('porCiudad', { pais: nombre })}</caption>
+            <colgroup>
+              <col />
+              <col className="w-[4.75rem] sm:w-24" />
+              <col className="w-[4.25rem] sm:w-24" />
+            </colgroup>
             <thead>
               <tr className="text-left text-xs text-fg-secondary">
                 <th scope="col" className="py-1.5 font-medium">{t('ciudad')}</th>
-                <th scope="col" className="py-1.5 text-right font-medium">{t('visitantes')}</th>
-                <th scope="col" className="py-1.5 text-right font-medium">{t('sesiones')}</th>
+                <th scope="col" className="truncate py-1.5 pl-2 text-right font-medium">{t('visitantes')}</th>
+                <th scope="col" className="truncate py-1.5 pl-2 text-right font-medium">{t('sesiones')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -364,14 +371,14 @@ function DetallePais({
                 const ahora = ahoraPorCiudad.get(claveCiudad(pais, c.region, c.ciudad)) ?? 0;
                 return (
                 <tr key={`${c.ciudad}-${c.region ?? ''}`}>
-                  <td className="py-2 pr-2">
+                  <td className="min-w-0 break-words py-2 pr-2">
                     <span className="text-fg">{c.ciudad}</span>
                     {c.region && <span className="ml-1 text-xs text-fg-secondary">{esColombia ? nombreRegion(pais, c.region) : c.region}</span>}
                     {ahora > 0 && <AhoraVerde texto={ts('analitica.geo.ahora', { n: nf.format(ahora) })} aria={ts('analitica.geo.ahoraAria', { n: nf.format(ahora) })} />}
                     <span className="mt-1 block h-1 rounded-full bg-brand/70" style={{ width: `${Math.max(4, (c.visitantes / maxC) * 100)}%` }} aria-hidden="true" />
                   </td>
-                  <td className="py-2 text-right tabular-nums text-fg">{nf.format(c.visitantes)}</td>
-                  <td className="py-2 text-right tabular-nums text-fg-secondary">{nf.format(c.sesiones)}</td>
+                  <td className="py-2 pl-2 text-right tabular-nums text-fg">{nf.format(c.visitantes)}</td>
+                  <td className="py-2 pl-2 text-right tabular-nums text-fg-secondary">{nf.format(c.sesiones)}</td>
                 </tr>
                 );
               })}

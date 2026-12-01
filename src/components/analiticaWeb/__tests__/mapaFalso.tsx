@@ -30,6 +30,7 @@ export function MapaFalso(props: Omit<MapaCoropleticoProps, 'formas' | 'ancho' |
       ancho={300}
       alto={100}
       puntos={puntos ? dibujarPuntos(puntos, proyectarPrueba) : undefined}
+      puntosConPais={tipo === 'mundo'}
     />
   );
 }

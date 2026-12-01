@@ -35299,7 +35299,9 @@
         "mas": "Plus",
         "leyendaAria": "Échelle de couleur : de moins de visiteurs (bleu clair) à plus de visiteurs (bleu profond) ; gris, aucune visite.",
         "cargando": "Chargement de la carte…",
-        "error": "Impossible de charger la carte. Les données restent dans le tableau."
+        "error": "Impossible de charger la carte. Les données restent dans le tableau.",
+        "puntoEnVivo": "{n, plural, one {● {v} personne en direct maintenant} other {● {v} personnes en direct maintenant}}",
+        "puntoUltimos": "5 dernières minutes"
       }
     },
     "csv": {
@@ -44065,7 +44067,7 @@
     "titulo": "Paniers",
     "subtitulo": "Paniers de la boutique en ligne · mis à jour en direct",
     "subtituloSinTienda": "Paniers de la boutique en ligne",
-    "activosAhora": "{n, plural, one {# actif maintenant} other {# actifs maintenant}}",
+    "activosAhora": "{n, plural, one {# panier en direct} other {# paniers en direct}}",
     "buscar": {
       "placeholder": "Rechercher par produit, nom ou portable…",
       "etiqueta": "Rechercher des paniers"
@@ -44097,7 +44099,8 @@
     "estados": {
       "activo": "Actif",
       "abandonado": "Abandonné",
-      "recuperado": "Récupéré"
+      "recuperado": "Récupéré",
+      "enVivo": "En direct"
     },
     "pasos": {
       "carrito": "Dans le panier",

@@ -5,13 +5,14 @@
  * «Pago rechazado» (con «Wompi · vence 15:22» debajo), «Pago en proceso», «Esperando pago»
  * («Bold · vence 15:20») o «Venció sin pagar» («Bold · sin intentos» / «N intentos»). Antes todo
  * esto era «Pago fallido». El vencimiento y los intentos salen de `fn_web_orders_resumen_pago`,
- * por lotes (una llamada por página); la hora, en la zona de la organización.
+ * por lotes (una llamada por página); la hora, en la zona de la organización. Si vence otro día
+ * (código Efecty que aparta el pedido hasta su vencimiento, 2026-11-30), también la fecha.
  */
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { StatusBadge, type TonoBadge } from '@/components/kit';
-import { formatTimeInTz } from '@/lib/utils/dateDisplay';
+import { formatDateTimeInTz, formatTimeInTz } from '@/lib/utils/dateDisplay';
 import { metodoDePago } from '@/lib/pos/pedidosWeb/metodoDePago';
-import { celdaPasarela, muestraCeldaPasarela, type ClaveCeldaPasarela } from '@/lib/pos/pedidosWeb/intentosPago';
+import { celdaPasarela, muestraCeldaPasarela, vencimiento, type ClaveCeldaPasarela } from '@/lib/pos/pedidosWeb/intentosPago';
 import type { WebOrder } from '@/lib/services/webOrdersService';
 import { useResumenPago } from '@/components/pos/pedidos-online/pagos/resumenPagoLotes';
 
@@ -26,6 +27,7 @@ const TONO: Record<ClaveCeldaPasarela, TonoBadge> = {
 
 export function PagoPasarelaCelda({ pedido, timezone }: { pedido: WebOrder; timezone: string }) {
   const t = useTranslations('pagosIntentos');
+  const locale = useLocale();
   const resumen = useResumenPago(pedido.id, pedido.updated_at);
   const celda = celdaPasarela(pedido, resumen);
   const pasarela = celda.pasarela ?? metodoDePago(pedido);
@@ -37,7 +39,15 @@ export function PagoPasarelaCelda({ pedido, timezone }: { pedido: WebOrder; time
         ? t('lista.sinIntentos', { pasarela })
         : t('lista.nIntentos', { pasarela, n: celda.intentos });
   } else {
-    linea = celda.venceAt ? t('lista.vence', { pasarela, hora: formatTimeInTz(celda.venceAt, timezone) }) : pasarela;
+    // Otro día (p. ej. un código Efecty que aparta el pedido varios días): con la fecha, no solo la hora.
+    const v = vencimiento(celda.venceAt, new Date(), timezone);
+    const otroDia = !!v && v.otroDia && !v.vencido;
+    const hora = !celda.venceAt
+      ? ''
+      : otroDia
+        ? formatDateTimeInTz(celda.venceAt, timezone, { locale, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
+        : formatTimeInTz(celda.venceAt, timezone);
+    linea = celda.venceAt ? t('lista.vence', { pasarela, hora }) : pasarela;
   }
   return (
     <div className="flex min-w-0 flex-col items-start gap-0.5">

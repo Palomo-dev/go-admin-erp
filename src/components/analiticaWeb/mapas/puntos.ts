@@ -15,7 +15,7 @@ export function dibujarPuntos(puntos: readonly PuntoCiudad[], proyectar: Proyect
   for (const p of puntos) {
     const xy = proyectar(p.lon, p.lat);
     if (!xy) continue;
-    salida.push({ clave: p.clave, x: xy[0], y: xy[1], r: radioPunto(p, max), ahora: p.ahora, periodo: p.visitantes > 0 });
+    salida.push({ clave: p.clave, nombre: p.nombre, pais: p.pais, x: xy[0], y: xy[1], r: radioPunto(p, max), ahora: p.ahora, periodo: p.visitantes > 0 });
   }
   return salida;
 }

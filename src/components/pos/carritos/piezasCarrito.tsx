@@ -16,12 +16,22 @@ import { MINIATURAS_CARRITO, type EstadoCarrito, type MiniaturaCarrito } from '@
 
 export const rutaPedidoCarrito = (id: string) => `/app/pos/pedidos-online/${encodeURIComponent(id)}`;
 
-/** «● Activo» (verde con punto), «Abandonado» (gris), «Recuperado ✓» (azul). */
-export function InsigniaCarrito({ estado, tamano = 'sm' }: { estado: EstadoCarrito; tamano?: 'sm' | 'md' }) {
+/**
+ * «● En vivo» (verde con punto: movimiento en los últimos 5 min, como Inicio), «Activo» (contorno,
+ * menos de 1 h sin movimiento), «Abandonado» (gris), «Recuperado ✓» (azul).
+ */
+export function InsigniaCarrito({ estado, enVivo = false, tamano = 'sm' }: { estado: EstadoCarrito; enVivo?: boolean; tamano?: 'sm' | 'md' }) {
   const t = useTranslations('carritosVentas');
-  if (estado === 'activo') {
+  if (estado === 'activo' && enVivo) {
     return (
       <Badge tono="exito" apariencia="contorno" punto tamano={tamano}>
+        {t('estados.enVivo')}
+      </Badge>
+    );
+  }
+  if (estado === 'activo') {
+    return (
+      <Badge tono="neutro" apariencia="contorno" tamano={tamano}>
         {t('estados.activo')}
       </Badge>
     );

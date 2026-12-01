@@ -98,7 +98,7 @@ export function TablaCarritos(props: TablaCarritosProps) {
       ancho: 210,
       celda: (f) => (
         <div className="flex flex-wrap items-center gap-2">
-          <InsigniaCarrito estado={f.estado} />
+          <InsigniaCarrito estado={f.estado} enVivo={f.enVivo} />
           {f.estado === 'recuperado' && f.pedidoId && <EnlacePedidoCarrito id={f.pedidoId} numero={f.pedidoNumero} />}
         </div>
       ),
@@ -139,7 +139,7 @@ export function TablaCarritos(props: TablaCarritosProps) {
             {c.arriba} · {c.abajo}
           </span>
           <span className="flex items-center gap-2">
-            <InsigniaCarrito estado={f.estado} />
+            <InsigniaCarrito estado={f.estado} enVivo={f.enVivo} />
             {f.estado === 'recuperado' && f.pedidoId && <EnlacePedidoCarrito id={f.pedidoId} numero={f.pedidoNumero} />}
           </span>
         </div>

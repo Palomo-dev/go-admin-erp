@@ -241,22 +241,49 @@ export function MapaCoropletico({ formas, ancho, alto, valores, nombreDe, selecc
   );
 }
 
-/** Azul = en el periodo; verde con anillo que late = ahora. Los grandes primero (quedan debajo). */
+/**
+ * Onda de radar de los puntos «ahora»: tres anillos que salen del punto y se desvanecen,
+ * escalonados, mientras haya alguien en línea. Sin movimiento si el sistema lo pide.
+ */
+const ESTILO_RADAR = `
+@keyframes analitica-radar {
+  0% { transform: scale(1); opacity: 0.7; }
+  100% { transform: scale(3.2); opacity: 0; }
+}
+.analitica-radar {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: analitica-radar 2.4s cubic-bezier(0.2, 0.6, 0.4, 1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .analitica-radar { animation: none; opacity: 0; }
+}
+`;
+
+const RETRASOS_RADAR = ['0s', '0.8s', '1.6s'];
+
+/** Azul = en el periodo; verde con onda de radar = ahora. Los grandes primero (quedan debajo). */
 function PuntosCiudad({ puntos }: { puntos: PuntoDibujado[] }) {
   const ordenados = [...puntos].sort((a, b) => b.r - a.r || a.clave.localeCompare(b.clave));
   return (
     <g aria-hidden="true" pointerEvents="none" data-testid="puntos-ciudad">
+      <style>{ESTILO_RADAR}</style>
       {ordenados.map((p) =>
         p.ahora > 0 ? (
           <g key={p.clave} data-punto="ahora">
-            <circle
-              cx={p.x}
-              cy={p.y}
-              r={p.r + 3}
-              fill="rgb(var(--state-success) / 0.25)"
-              className="motion-safe:animate-ping"
-              style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
-            />
+            {RETRASOS_RADAR.map((retraso) => (
+              <circle
+                key={retraso}
+                cx={p.x}
+                cy={p.y}
+                r={p.r + 2}
+                fill="rgb(var(--state-success) / 0.18)"
+                stroke="rgb(var(--state-success))"
+                strokeWidth={1.25}
+                className="analitica-radar"
+                style={{ animationDelay: retraso }}
+              />
+            ))}
             <circle cx={p.x} cy={p.y} r={p.r + 3} fill="none" stroke="rgb(var(--state-success))" strokeWidth={1.5} />
             <circle cx={p.x} cy={p.y} r={p.r} fill={p.periodo ? 'rgb(var(--brand-deep))' : 'rgb(var(--state-success))'} stroke="rgb(var(--bg-surface))" strokeWidth={1} />
           </g>

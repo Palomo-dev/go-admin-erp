@@ -43,7 +43,6 @@ import {
   FilterChips,
   FilterPanel,
   FormField,
-  KpiCompacto,
   KpiStrip,
   ListCard,
   ListToolbar,
@@ -651,6 +650,7 @@ export function VentasPage() {
         </p>
       )}
 
+      {/* Solo en escritorio: en el celular no van cifras aparte (el análisis vive en Reportes). */}
       <div className="hidden md:block">
         <KpiStrip etiqueta={t('kpis.etiqueta')}>
           <StatCard
@@ -679,16 +679,6 @@ export function VentasPage() {
           />
         </KpiStrip>
       </div>
-      <KpiCompacto
-        className="md:hidden"
-        etiqueta={t('kpis.etiqueta')}
-        cargando={cargandoCifras}
-        cifras={[
-          { id: 'hoy', etiqueta: tv('kpis.hoyCorto'), valor: cifrasHoy ? formatear(cifrasHoy.ventas) : '—' },
-          { id: 'ventas', etiqueta: t('kpis.ventasCorto'), valor: actual ? formatear(actual.ventas) : '—' },
-          { id: 'ticket', etiqueta: t('kpis.ticketCorto'), valor: actual ? formatear(actual.ticket_promedio) : '—' },
-        ]}
-      />
 
       {/* Chips de canal con su conteo (Figma 2898:13733) y el enlace a las gráficas, que viven en Reportes. */}
       <div className="flex flex-wrap items-center justify-between gap-2">

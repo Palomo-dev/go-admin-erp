@@ -15449,7 +15449,9 @@
         "vencido": "Vencido",
         "alDia": "Em dia",
         "proximo": "Próximo vencimento: {fecha}",
-        "aprobaciones": "Pagamentos a aprovar"
+        "aprobaciones": "Pagamentos a aprovar",
+        "proximoVencimiento": "Próximo vencimento",
+        "enDias": "{n, plural, =0 {Vence hoje} one {Em # dia} other {Em # dias}}"
       },
       "filtros": {
         "estado": "Status",
@@ -51970,7 +51972,11 @@
       "asientoAyuda": "Um único lançamento entre as duas contas bancárias",
       "errorCarga": "Não foi possível carregar a transferência",
       "noEncontrada": "Transferência não encontrada",
-      "volver": "Voltar para transferências"
+      "volver": "Voltar para transferências",
+      "filtros": {
+        "estado": "Status",
+        "todosEstados": "Todos os status"
+      }
     },
     "formulario": {
       "tituloMovimiento": "Novo movimento",

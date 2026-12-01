@@ -7,7 +7,8 @@
  * Conserva lo de la vieja: KPIs Total · Borradores · En progreso · Cerradas,
  * filtros por estado y por cuenta, diferencia con su sentido («falta
  * extracto», «sobra en el banco»…), abrir el detalle, nueva conciliación y
- * actualizar. Nuevo: buscador por cuenta o periodo.
+ * actualizar. Nuevo: buscador por cuenta o periodo. Estado y cuenta van dentro
+ * de «Filtros» con chips (2026-12-01), como las demás listas.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -16,13 +17,18 @@ import { useTranslations } from 'next-intl';
 import { Eye, ListChecks, Plus, RefreshCw } from 'lucide-react';
 import {
   DataTable,
+  FilterChips,
+  FilterPanel,
+  FormField,
   KpiStrip,
+  ListToolbar,
   PageHeader,
   RowActionsMenu,
   SearchInput,
   StatCard,
   StatusBadge,
   clasesBoton,
+  type ChipFiltro,
   type ColumnaTabla,
   type EstadoTabla,
 } from '@/components/kit';
@@ -36,7 +42,8 @@ import { sentidoDiferencia } from '@/lib/finanzas/conciliacion/diferencia';
 import { RUTA_NUEVA_CONCILIACION, RUTAS_TESORERIA, rutaConciliacion } from '@/lib/finanzas/tesoreria/rutas';
 import { SelectNativo } from '../compartido';
 
-type FiltroEstado = 'todos' | 'draft' | 'in_progress' | 'closed';
+const ESTADOS = ['draft', 'in_progress', 'closed'] as const;
+type FiltroEstado = 'todos' | (typeof ESTADOS)[number];
 
 export function ConciliacionesLista() {
   const t = useTranslations('finanzasTesoreriaR3.conciliacion');
@@ -116,6 +123,17 @@ export function ConciliacionesLista() {
   ];
 
   const filtroKpi = (f: FiltroEstado) => () => setFiltroEstado((x) => (x === f ? 'todos' : f));
+  const filtrosActivos = (filtroEstado !== 'todos' ? 1 : 0) + (filtroCuenta ? 1 : 0);
+  const limpiarFiltros = () => {
+    setFiltroEstado('todos');
+    setFiltroCuenta('');
+  };
+  const nombreCuenta = cuentas.find((c) => String(c.id) === filtroCuenta)?.name;
+  const chips: ChipFiltro[] = [
+    filtroEstado !== 'todos' ? { clave: 'estado', etiqueta: `${t('filtros.estado')}: ${t(`estados.${filtroEstado}`)}` } : null,
+    filtroCuenta ? { clave: 'cuenta', etiqueta: `${t('filtros.cuenta')}: ${nombreCuenta ?? filtroCuenta}` } : null,
+  ].filter((c): c is ChipFiltro => c !== null);
+  const quitarChip = (clave: string) => (clave === 'estado' ? setFiltroEstado('todos') : setFiltroCuenta(''));
 
   return (
     <div className="space-y-6 p-4 sm:p-6 lg:p-8">
@@ -147,26 +165,6 @@ export function ConciliacionesLista() {
         }
       />
 
-      <div className="flex flex-col gap-3 lg:flex-row">
-        <SearchInput value={termino} onChange={setTermino} placeholder={t('buscar')} etiqueta={t('buscar')} className="flex-1" />
-        <div className="grid grid-cols-2 gap-3 lg:w-[420px]">
-          <SelectNativo
-            valor={filtroEstado === 'todos' ? '' : filtroEstado}
-            onCambiar={(v) => setFiltroEstado((v || 'todos') as FiltroEstado)}
-            vacio={t('filtros.todosEstados')}
-            opciones={(['draft', 'in_progress', 'closed'] as const).map((s) => ({ valor: s, etiqueta: t(`estados.${s}`) }))}
-            aria-label={t('filtros.estado')}
-          />
-          <SelectNativo
-            valor={filtroCuenta}
-            onCambiar={setFiltroCuenta}
-            vacio={t('filtros.todasCuentas')}
-            opciones={cuentas.map((c) => ({ valor: String(c.id), etiqueta: c.name }))}
-            aria-label={t('filtros.cuenta')}
-          />
-        </div>
-      </div>
-
       <KpiStrip etiqueta={t('kpi.etiqueta')}>
         <StatCard etiqueta={t('kpi.total')} valor={stats?.total ?? 0} tamano="sm" cargando={estado === 'cargando'} onClick={() => setFiltroEstado('todos')} />
         <StatCard etiqueta={t('kpi.borradores')} valor={stats?.draft ?? 0} tamano="sm" cargando={estado === 'cargando'} onClick={filtroKpi('draft')} resaltada={filtroEstado === 'draft'} />
@@ -182,6 +180,40 @@ export function ConciliacionesLista() {
         <StatCard etiqueta={t('kpi.cerradas')} valor={stats?.closed ?? 0} tamano="sm" tono="exito" cargando={estado === 'cargando'} onClick={filtroKpi('closed')} resaltada={filtroEstado === 'closed'} />
       </KpiStrip>
 
+      {/* Buscador y «Filtros» con chips, como las demás listas (antes, dos selectores a la vista). */}
+      <ListToolbar
+        busqueda={<SearchInput value={termino} onChange={setTermino} placeholder={t('buscar')} etiqueta={t('buscar')} />}
+        filtros={
+          <FilterPanel conteo={filtrosActivos} onLimpiar={limpiarFiltros}>
+            <FormField etiqueta={t('filtros.estado')}>
+              {(c) => (
+                <SelectNativo
+                  id={c.id}
+                  aria-labelledby={c.idEtiqueta}
+                  valor={filtroEstado === 'todos' ? '' : filtroEstado}
+                  onCambiar={(v) => setFiltroEstado((v || 'todos') as FiltroEstado)}
+                  vacio={t('filtros.todosEstados')}
+                  opciones={ESTADOS.map((e) => ({ valor: e, etiqueta: t(`estados.${e}`) }))}
+                />
+              )}
+            </FormField>
+            <FormField etiqueta={t('filtros.cuenta')}>
+              {(c) => (
+                <SelectNativo
+                  id={c.id}
+                  aria-labelledby={c.idEtiqueta}
+                  valor={filtroCuenta}
+                  onCambiar={setFiltroCuenta}
+                  vacio={t('filtros.todasCuentas')}
+                  opciones={cuentas.map((cu) => ({ valor: String(cu.id), etiqueta: cu.name }))}
+                />
+              )}
+            </FormField>
+          </FilterPanel>
+        }
+        chips={chips.length > 0 ? <FilterChips chips={chips} onQuitar={quitarChip} onLimpiarTodo={limpiarFiltros} /> : undefined}
+      />
+
       <DataTable<BankReconciliation>
         etiqueta={t('titulo')}
         columnas={columnas}
@@ -191,8 +223,7 @@ export function ConciliacionesLista() {
         termino={termino}
         onLimpiarFiltros={() => {
           setTermino('');
-          setFiltroEstado('todos');
-          setFiltroCuenta('');
+          limpiarFiltros();
         }}
         onReintentar={() => void cargar()}
         onFilaClick={(r) => router.push(rutaConciliacion(r.id))}

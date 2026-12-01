@@ -22785,7 +22785,9 @@
         "vencido": "Overdue",
         "alDia": "Current",
         "proximo": "Next due date: {fecha}",
-        "aprobaciones": "Payments to approve"
+        "aprobaciones": "Payments to approve",
+        "proximoVencimiento": "Next due date",
+        "enDias": "{n, plural, =0 {Due today} one {In # day} other {In # days}}"
       },
       "filtros": {
         "estado": "Status",
@@ -51960,7 +51962,11 @@
       "asientoAyuda": "A single entry between the two bank accounts",
       "errorCarga": "The transfer couldn't be loaded",
       "noEncontrada": "Transfer not found",
-      "volver": "Back to transfers"
+      "volver": "Back to transfers",
+      "filtros": {
+        "estado": "Status",
+        "todosEstados": "All statuses"
+      }
     },
     "formulario": {
       "tituloMovimiento": "New movement",

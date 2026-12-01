@@ -22786,7 +22786,9 @@
         "vencido": "Vencido",
         "alDia": "Al día",
         "proximo": "Próximo vencimiento: {fecha}",
-        "aprobaciones": "Pagos por aprobar"
+        "aprobaciones": "Pagos por aprobar",
+        "proximoVencimiento": "Próximo vencimiento",
+        "enDias": "{n, plural, =0 {Vence hoy} one {En # día} other {En # días}}"
       },
       "filtros": {
         "estado": "Estado",
@@ -51958,7 +51960,11 @@
       "asientoAyuda": "Un solo asiento entre las dos cuentas de bancos",
       "errorCarga": "No se pudo cargar la transferencia",
       "noEncontrada": "Transferencia no encontrada",
-      "volver": "Volver a transferencias"
+      "volver": "Volver a transferencias",
+      "filtros": {
+        "estado": "Estado",
+        "todosEstados": "Todos los estados"
+      }
     },
     "formulario": {
       "tituloMovimiento": "Nuevo movimiento",

@@ -19,7 +19,11 @@ import { ArrowLeftRight, Download, Eye, Plus, RefreshCw, XCircle } from 'lucide-
 import {
   DataTable,
   DialogoMotivo,
+  FilterChips,
+  FilterPanel,
+  FormField,
   KpiStrip,
+  ListToolbar,
   PageHeader,
   Pagination,
   RowActionsMenu,
@@ -36,9 +40,10 @@ import { useMonedaOrganizacion } from '@/lib/hooks/useOrgCurrency';
 import { transferenciasService, type BankTransfer } from '@/lib/services/transferenciasService';
 import { resumirMovimientos, unirMovimientos, coincideBusqueda } from '@/lib/finanzas/tesoreria/movimientosLista';
 import { RUTAS_TESORERIA, rutaTransferencia } from '@/lib/finanzas/tesoreria/rutas';
-import { NuevaTransferenciaDialogo, descargarCsv } from '../compartido';
+import { NuevaTransferenciaDialogo, SelectNativo, descargarCsv } from '../compartido';
 
 const TAMANO = 25;
+const ESTADOS = ['completed', 'pending', 'cancelled'] as const;
 const TONO_ESTADO = { completed: 'exito', pending: 'advertencia', cancelled: 'peligro' } as const;
 
 export function TransferenciasLista() {
@@ -52,6 +57,7 @@ export function TransferenciasLista() {
   const [transferencias, setTransferencias] = useState<BankTransfer[]>([]);
   const [estado, setEstado] = useState<EstadoTabla>('cargando');
   const [termino, setTermino] = useState('');
+  const [filtroEstado, setFiltroEstado] = useState('');
   const [pagina, setPagina] = useState(1);
   const [nueva, setNueva] = useState(false);
   const [anulando, setAnulando] = useState<BankTransfer | null>(null);
@@ -71,7 +77,7 @@ export function TransferenciasLista() {
   useEffect(() => {
     void cargar();
   }, [cargar]);
-  useEffect(() => setPagina(1), [termino]);
+  useEffect(() => setPagina(1), [termino, filtroEstado]);
 
   // Misma fila y mismo resumen que Movimientos (pestaña Traslados): una sola lógica.
   const filas = useMemo(() => unirMovimientos([], [], transferencias), [transferencias]);
@@ -79,8 +85,8 @@ export function TransferenciasLista() {
   const pendientes = transferencias.filter((x) => x.status === 'pending').length;
   const visibles = useMemo(() => {
     const claves = new Set(filas.filter((f) => coincideBusqueda(f, termino)).map((f) => f.id));
-    return transferencias.filter((x) => claves.has(x.id));
-  }, [filas, termino, transferencias]);
+    return transferencias.filter((x) => claves.has(x.id) && (!filtroEstado || x.status === filtroEstado));
+  }, [filas, termino, transferencias, filtroEstado]);
 
   const exportar = () => {
     const celda = (v: string | number) => (/[",\n;]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
@@ -155,14 +161,42 @@ export function TransferenciasLista() {
         }
       />
 
-      <SearchInput value={termino} onChange={setTermino} placeholder={t('buscar')} etiqueta={t('buscar')} />
-
       <KpiStrip etiqueta={t('kpi.etiqueta')}>
         <StatCard etiqueta={t('kpi.total')} valor={formatear(resumen.total)} tamano="sm" cargando={estado === 'cargando'} />
         <StatCard etiqueta={t('kpi.mes')} valor={formatear(resumen.mes)} tamano="sm" cargando={estado === 'cargando'} />
         <StatCard etiqueta={t('kpi.operaciones')} valor={resumen.registros} tamano="sm" cargando={estado === 'cargando'} />
         <StatCard etiqueta={t('kpi.pendientes')} valor={pendientes} tamano="sm" tono={pendientes > 0 ? 'advertencia' : 'neutro'} cargando={estado === 'cargando'} />
       </KpiStrip>
+
+      {/* Buscador y «Filtros» con chips, como las demás listas. */}
+      <ListToolbar
+        busqueda={<SearchInput value={termino} onChange={setTermino} placeholder={t('buscar')} etiqueta={t('buscar')} />}
+        filtros={
+          <FilterPanel conteo={filtroEstado ? 1 : 0} onLimpiar={() => setFiltroEstado('')}>
+            <FormField etiqueta={t('filtros.estado')}>
+              {(c) => (
+                <SelectNativo
+                  id={c.id}
+                  aria-labelledby={c.idEtiqueta}
+                  valor={filtroEstado}
+                  onCambiar={setFiltroEstado}
+                  vacio={t('filtros.todosEstados')}
+                  opciones={ESTADOS.map((e) => ({ valor: e, etiqueta: t(`estados.${e}`) }))}
+                />
+              )}
+            </FormField>
+          </FilterPanel>
+        }
+        chips={
+          filtroEstado ? (
+            <FilterChips
+              chips={[{ clave: 'estado', etiqueta: `${t('filtros.estado')}: ${t(`estados.${filtroEstado as (typeof ESTADOS)[number]}`)}` }]}
+              onQuitar={() => setFiltroEstado('')}
+              onLimpiarTodo={() => setFiltroEstado('')}
+            />
+          ) : undefined
+        }
+      />
 
       <DataTable<BankTransfer>
         etiqueta={t('titulo')}
@@ -171,7 +205,10 @@ export function TransferenciasLista() {
         obtenerId={(x) => x.id}
         estado={estado === 'listo' && transferencias.length > 0 && visibles.length === 0 ? 'sinResultados' : estado}
         termino={termino}
-        onLimpiarFiltros={() => setTermino('')}
+        onLimpiarFiltros={() => {
+          setTermino('');
+          setFiltroEstado('');
+        }}
         onReintentar={() => void cargar()}
         onFilaClick={(x) => router.push(rutaTransferencia(x.id))}
         etiquetaFila={(x) => x.reference ?? t('titulo')}

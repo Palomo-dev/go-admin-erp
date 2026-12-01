@@ -15448,7 +15448,9 @@
         "vencido": "Échu",
         "alDia": "À jour",
         "proximo": "Prochaine échéance : {fecha}",
-        "aprobaciones": "Paiements à approuver"
+        "aprobaciones": "Paiements à approuver",
+        "proximoVencimiento": "Prochaine échéance",
+        "enDias": "{n, plural, =0 {Échéance aujourd'hui} one {Dans # jour} other {Dans # jours}}"
       },
       "filtros": {
         "estado": "Statut",
@@ -51960,7 +51962,11 @@
       "asientoAyuda": "Une seule écriture entre les deux comptes bancaires",
       "errorCarga": "Le virement n'a pas pu être chargé",
       "noEncontrada": "Virement introuvable",
-      "volver": "Retour aux virements"
+      "volver": "Retour aux virements",
+      "filtros": {
+        "estado": "Statut",
+        "todosEstados": "Tous les statuts"
+      }
     },
     "formulario": {
       "tituloMovimiento": "Nouveau mouvement",

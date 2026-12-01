@@ -553,19 +553,52 @@ export function ListadoCartera({ origen }: ListadoCarteraProps) {
             </div>
           ) : null
         }
+        // Celular (Figma 449:214437): documento · NIT, antigüedad y estado, saldo y vencimiento
+        // a la derecha, y «Registrar abono» + «Recordatorio» en la tarjeta.
         tarjetaMovil={(f, ctx) => (
           <ListCard
             icono={WalletCards}
             titulo={f.cliente ?? t('listado.sinCliente')}
-            subtitulo={f.numero ?? t(`listado.origen.${f.origen}`)}
-            meta={<span className={f.dias > 0 ? 'text-danger-text' : undefined}>{t('listado.venceEl', { fecha: formatDate(f.vencimiento) })}</span>}
-            valor={fmtFila(f, f.saldo)}
-            estado={badge(f)}
+            subtitulo={[f.numero ?? t(`listado.origen.${f.origen}`), f.cliente_doc].filter(Boolean).join(' · ')}
+            etiquetas={
+              <>
+                {f.saldo > 0 && (
+                  <Badge tono={TONO_TRAMO[tramoAntiguedad(f.dias)]} tamano="sm">
+                    {t(`antiguedad.tramos.${tramoAntiguedad(f.dias)}`)}
+                  </Badge>
+                )}
+                {badge(f)}
+              </>
+            }
+            valor={<span className={f.dias > 0 && f.saldo > 0 ? 'text-danger-text' : undefined}>{fmtFila(f, f.saldo)}</span>}
+            estado={<span className="whitespace-nowrap text-xs text-fg-secondary">{t('listado.venceEl', { fecha: formatDate(f.vencimiento) })}</span>}
             acciones={accionesDe(f)}
             onClick={() => router.push(rutas.detalle(f.id))}
             seleccionable={ctx.modoSeleccion}
             seleccionado={ctx.seleccionado}
             onSeleccionChange={ctx.alternar}
+            pie={
+              !ctx.modoSeleccion && f.saldo > 0 ? (
+                <>
+                  {puedeCobrar && (
+                    <button type="button" onClick={() => setCobrarId(f.id)} className={clasesBoton({ variante: 'primario', tamano: 'sm' })}>
+                      <CircleDollarSign aria-hidden="true" className="size-4" strokeWidth={1.5} />
+                      {t('listado.acciones.registrarAbono')}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void recordar([f])}
+                    disabled={!f.cliente_email || enviando}
+                    title={!f.cliente_email ? t('recordatorio.clienteSinCorreo') : undefined}
+                    className={clasesBoton({ variante: 'secundario', tamano: 'sm' })}
+                  >
+                    <Bell aria-hidden="true" className="size-4" strokeWidth={1.5} />
+                    {t('listado.acciones.recordatorio')}
+                  </button>
+                </>
+              ) : undefined
+            }
           />
         )}
         vacio={{ titulo: t('listado.vacio.titulo'), descripcion: t('listado.vacio.descripcion'), icono: WalletCards }}

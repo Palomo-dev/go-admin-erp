@@ -39,7 +39,6 @@ import {
   FilterChips,
   FilterPanel,
   FormField,
-  KpiCompacto,
   KpiStrip,
   ListCard,
   ListToolbar,
@@ -476,30 +475,7 @@ export default function FacturasCompraListado() {
         />
       </KpiStrip>
 
-      {/* Móvil: una franja de cifras en lugar de las cuatro tarjetas (Figma KpiCompacto, patrón Y6). */}
-      <KpiCompacto
-        className="sm:hidden"
-        etiqueta={t('listado.kpis.etiqueta')}
-        cargando={!resumen}
-        cifras={[
-          { id: 'porPagar', etiqueta: t('listado.kpis.porPagar'), valor: formatearBase(resumen?.total_por_pagar ?? 0), onClick: () => l.setFiltro('estado', 'pendiente') },
-          {
-            id: 'vencidas',
-            etiqueta: t('listado.kpis.vencidas'),
-            valor: formatearBase(resumen?.vencidas_total ?? 0),
-            tono: resumen && resumen.vencidas > 0 ? 'peligro' : 'neutro',
-            onClick: () => l.setFiltro('estado', 'vencida'),
-          },
-          {
-            id: 'porRecibir',
-            etiqueta: t('listado.kpis.porRecibir'),
-            valor: resumen ? entero(resumen.por_recibir) : '—',
-            tono: resumen && resumen.por_recibir > 0 ? 'advertencia' : 'neutro',
-            onClick: () => l.setFiltro('recepcion', 'por_recibir'),
-          },
-        ]}
-      />
-
+      {/* En el celular no van cifras aparte: los atajos (por pagar, vencidas, por recibir) están en «Filtros». */}
       <ListToolbar
         busqueda={
           <SearchInput

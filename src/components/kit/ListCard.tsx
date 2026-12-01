@@ -94,6 +94,12 @@ export interface ListCardProps {
    * modo selección tocar la tarjeta alterna su casilla en lugar de abrirla.
    */
   onMantenerPulsado?: () => void;
+  /**
+   * Botones a lo ancho bajo la tarjeta (Figma Cartera móvil 449:214437:
+   * «Registrar abono» + «Recordatorio»). Quedan por encima del área que abre
+   * el detalle: tocarlos no navega.
+   */
+  pie?: ReactNode;
   className?: string;
 }
 
@@ -185,6 +191,11 @@ export function ListCardDato({ icono: Icono, texto, etiqueta }: DatoListCard) {
   );
 }
 
+/** Con `pie`, la fila de siempre va en su propio contenedor; sin él, no se añade nada al árbol. */
+function Fila({ conPie, children }: { conPie: boolean; children: ReactNode }) {
+  return conPie ? <div className="flex min-w-0 items-center gap-3">{children}</div> : <>{children}</>;
+}
+
 function deducirInicio({ inicio, avatar, imagen, miniatura, icono }: ListCardProps): InicioListCard | 'miniatura' | null {
   if (inicio === 'avatar' && avatar) return 'avatar';
   if (inicio === 'imagen') return 'imagen';
@@ -218,6 +229,7 @@ export function ListCard(props: ListCardProps) {
     seleccionado,
     onSeleccionChange,
     onMantenerPulsado,
+    pie,
     className,
   } = props;
   const pulsacion = usePulsacionLarga(onMantenerPulsado);
@@ -231,88 +243,92 @@ export function ListCard(props: ListCardProps) {
     <div
       {...pulsacion.props}
       className={cn(
-        'relative flex min-w-0 items-center gap-3 rounded-xl bg-surface transition-colors',
+        'relative flex min-w-0 rounded-xl bg-surface transition-colors',
+        pie ? 'flex-col gap-3' : 'items-center gap-3',
         // Con el borde de 2 px se quita 1 px de padding: la tarjeta no salta al seleccionarla.
         seleccionado ? 'border-2 border-line-brand py-[11px] pl-[11px] pr-[7px]' : 'border border-line py-3 pl-3 pr-2',
         onClick && 'hover:bg-hover has-[button[data-principal]:focus-visible]:ring-2 has-[button[data-principal]:focus-visible]:ring-brand',
         className,
       )}
     >
-      {seleccionable && (
-        <Checkbox
-          checked={!!seleccionado}
-          onCheckedChange={(v) => onSeleccionChange?.(v === true)}
-          aria-label={t('tabla.seleccionar', { nombre: titulo })}
-          className="relative z-10 size-[18px] shrink-0 rounded"
-        />
-      )}
-
-      {inicio === 'avatar' && avatar ? (
-        <AvatarIniciales nombre={avatar.nombre} src={avatar.src} tamano="md" />
-      ) : inicio === 'imagen' ? (
-        <ImagenInicio {...(imagen ?? {})} />
-      ) : inicio === 'miniatura' ? (
-        <div aria-hidden="true" className="size-10 shrink-0 overflow-hidden rounded-lg">
-          {miniatura}
-        </div>
-      ) : inicio === 'icono' && Icono ? (
-        <div aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand-tint text-brand">
-          <Icono className="size-5" strokeWidth={1.5} />
-        </div>
-      ) : null}
-
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <div className="flex min-w-0 items-center gap-1.5">
-          {alTocar ? (
-            <button
-              type="button"
-              data-principal=""
-              onClick={alTocar}
-              title={titulo}
-              className="min-w-0 truncate text-left text-sm font-medium leading-5 text-fg outline-none after:absolute after:inset-0 after:rounded-xl after:content-['']"
-            >
-              {titulo}
-            </button>
-          ) : (
-            <span className="min-w-0 truncate text-sm font-medium leading-5 text-fg" title={titulo}>
-              {titulo}
-            </span>
-          )}
-          {insignia && <span className="flex shrink-0 items-center">{insignia}</span>}
-        </div>
-        {subtitulo && (
-          <span className="line-clamp-2 min-w-0 break-words text-[13px] leading-[18px] text-fg-secondary">{subtitulo}</span>
+      <Fila conPie={!!pie}>
+        {seleccionable && (
+          <Checkbox
+            checked={!!seleccionado}
+            onCheckedChange={(v) => onSeleccionChange?.(v === true)}
+            aria-label={t('tabla.seleccionar', { nombre: titulo })}
+            className="relative z-10 size-[18px] shrink-0 rounded"
+          />
         )}
-        {lineas.length > 0 && (
-          <div className="flex min-w-0 flex-col gap-0.5">
-            {lineas.map((d, i) => (
-              <ListCardDato key={d.etiqueta ?? i} {...d} />
-            ))}
+
+        {inicio === 'avatar' && avatar ? (
+          <AvatarIniciales nombre={avatar.nombre} src={avatar.src} tamano="md" />
+        ) : inicio === 'imagen' ? (
+          <ImagenInicio {...(imagen ?? {})} />
+        ) : inicio === 'miniatura' ? (
+          <div aria-hidden="true" className="size-10 shrink-0 overflow-hidden rounded-lg">
+            {miniatura}
+          </div>
+        ) : inicio === 'icono' && Icono ? (
+          <div aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand-tint text-brand">
+            <Icono className="size-5" strokeWidth={1.5} />
+          </div>
+        ) : null}
+
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <div className="flex min-w-0 items-center gap-1.5">
+            {alTocar ? (
+              <button
+                type="button"
+                data-principal=""
+                onClick={alTocar}
+                title={titulo}
+                className="min-w-0 truncate text-left text-sm font-medium leading-5 text-fg outline-none after:absolute after:inset-0 after:rounded-xl after:content-['']"
+              >
+                {titulo}
+              </button>
+            ) : (
+              <span className="min-w-0 truncate text-sm font-medium leading-5 text-fg" title={titulo}>
+                {titulo}
+              </span>
+            )}
+            {insignia && <span className="flex shrink-0 items-center">{insignia}</span>}
+          </div>
+          {subtitulo && (
+            <span className="line-clamp-2 min-w-0 break-words text-[13px] leading-[18px] text-fg-secondary">{subtitulo}</span>
+          )}
+          {lineas.length > 0 && (
+            <div className="flex min-w-0 flex-col gap-0.5">
+              {lineas.map((d, i) => (
+                <ListCardDato key={d.etiqueta ?? i} {...d} />
+              ))}
+            </div>
+          )}
+          {hayEtiquetas && (
+            <div className="flex min-w-0 flex-wrap items-center gap-1 pt-0.5">
+              {etiquetas}
+              {insignias}
+            </div>
+          )}
+          {meta && <span className="min-w-0 truncate text-xs font-medium leading-4 text-fg-muted">{meta}</span>}
+        </div>
+
+        {(valor !== undefined || estado) && (
+          <div className="flex shrink-0 flex-col items-end gap-1">
+            {valor !== undefined && (
+              <span className="whitespace-nowrap text-sm font-medium leading-5 text-fg tabular-nums">{valor}</span>
+            )}
+            {estado}
           </div>
         )}
-        {hayEtiquetas && (
-          <div className="flex min-w-0 flex-wrap items-center gap-1 pt-0.5">
-            {etiquetas}
-            {insignias}
+
+        {acciones && acciones.length > 0 && (
+          <div className="relative z-10 shrink-0">
+            <RowActionsMenu acciones={acciones} titulo={titulo} />
           </div>
         )}
-        {meta && <span className="min-w-0 truncate text-xs font-medium leading-4 text-fg-muted">{meta}</span>}
-      </div>
-
-      {(valor !== undefined || estado) && (
-        <div className="flex shrink-0 flex-col items-end gap-1">
-          {valor !== undefined && (
-            <span className="whitespace-nowrap text-sm font-medium leading-5 text-fg tabular-nums">{valor}</span>
-          )}
-          {estado}
-        </div>
-      )}
-
-      {acciones && acciones.length > 0 && (
-        <div className="relative z-10 shrink-0">
-          <RowActionsMenu acciones={acciones} titulo={titulo} />
-        </div>
-      )}
+      </Fila>
+      {pie && <div className="relative z-10 flex min-w-0 gap-2 [&>*]:min-w-0 [&>*]:flex-1">{pie}</div>}
     </div>
   );
 }

@@ -98,7 +98,7 @@ function valoresDe(m: OrganizationPaymentMethod | null): Valores {
     website_description: m?.website_description || "",
     website_icon: m?.website_icon || "",
     website_usage: usoTienda(m?.website_usage),
-    cobrar_en_tienda: cobrarEnTienda(m?.settings, m?.payment_method_code),
+    cobrar_en_tienda: cobrarEnTienda(m?.settings),
   };
 }
 
@@ -172,7 +172,7 @@ export default function PaymentMethodForm({
     const inicial = !selectedMethod && codigoInicial ? globalMethods.find((m) => m.code === codigoInicial) : undefined;
     setValores(
       inicial
-        ? { ...valoresDe(null), payment_method_code: inicial.code, name: inicial.name, code: inicial.code, requires_reference: inicial.requires_reference, cobrar_en_tienda: cobrarEnTienda(null, inicial.code) }
+        ? { ...valoresDe(null), payment_method_code: inicial.code, name: inicial.name, code: inicial.code, requires_reference: inicial.requires_reference }
         : valoresDe(selectedMethod),
     );
     setGatewayConfig(selectedMethod?.settings?.gateway_config || {});
@@ -269,13 +269,7 @@ export default function PaymentMethodForm({
     : opcionesMetodo.find((o) => o.valor === valores.payment_method_code) ?? null;
 
   const poner = <K extends keyof Valores>(campo: K, valor: Valores[K]) => {
-    // Método nuevo: «Cobrar dentro de la tienda» toma el valor por defecto del método elegido
-    // (Mercado Pago apagado; Bold y Wompi prendido).
-    setValores((v) => ({
-      ...v,
-      [campo]: valor,
-      ...(campo === "payment_method_code" && !editando ? { cobrar_en_tienda: cobrarEnTienda(null, String(valor)) } : {}),
-    }));
+    setValores((v) => ({ ...v, [campo]: valor }));
     if (campo === "name" || campo === "code" || campo === "payment_method_code") setErrores((e) => ({ ...e, [campo]: undefined }));
   };
 

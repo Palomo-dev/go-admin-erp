@@ -47705,10 +47705,10 @@
       },
       "cobroEnTienda": {
         "titulo": "Cobrar dentro de la tienda",
-        "ayuda": "{pasarela} se abre en una ventana encima de tu tienda: el comprador paga sin salir de tu página. Viene prendido. Apagado: se cobra como antes, en la página de {pasarela}."
+        "ayuda": "{pasarela} se abre en una ventana encima de tu tienda: el comprador paga sin salir de tu página. Apagado: se cobra como hoy, en la página de {pasarela}. Prende para probarlo."
       },
       "cobroEnTiendaMp": {
-        "ayuda": "El comprador escoge el medio en tu checkout y paga sin salir de tu tienda. Viene apagado: préndelo cuando quieras probarlo. Apagado: se cobra como hoy, en la página de Mercado Pago.",
+        "ayuda": "El comprador escoge el medio en tu checkout y paga sin salir de tu tienda. Apagado: se cobra como hoy, en la página de Mercado Pago. Prende para probarlo.",
         "sinLlave": "Falta la llave pública (public key) de Mercado Pago en Integraciones. Sin ella no se puede cobrar dentro de la tienda.",
         "lista": "Cómo paga cada medio",
         "medios": {

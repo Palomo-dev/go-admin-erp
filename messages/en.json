@@ -47707,10 +47707,10 @@
       },
       "cobroEnTienda": {
         "titulo": "Charge inside the store",
-        "ayuda": "{pasarela} opens in a window on top of your store: the buyer pays without leaving your page. On by default. Off: payment works as before, on the {pasarela} page."
+        "ayuda": "{pasarela} opens in a window on top of your store: the buyer pays without leaving your page. Off: payment works as today, on the {pasarela} page. Turn it on to try it."
       },
       "cobroEnTiendaMp": {
-        "ayuda": "The buyer picks the payment option in your checkout and pays without leaving your store. Off by default: turn it on when you want to try it. Off: payment works as today, on the Mercado Pago page.",
+        "ayuda": "The buyer picks the payment option in your checkout and pays without leaving your store. Off: payment works as today, on the Mercado Pago page. Turn it on to try it.",
         "sinLlave": "The Mercado Pago public key is missing in Integrations. Without it, payments inside the store are not possible.",
         "lista": "How each option pays",
         "medios": {

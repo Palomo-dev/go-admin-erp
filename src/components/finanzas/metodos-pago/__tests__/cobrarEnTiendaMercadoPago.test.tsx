@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  *
  * «Cobrar dentro de la tienda» de Mercado Pago (Figma «16 Sitio web» 12b 3349:100363; aprobado el
- * 2026-11-30). A diferencia de Bold y Wompi viene APAGADO por defecto (decisión del dueño): solo
+ * 2026-11-30). Como Bold y Wompi, viene APAGADO por defecto (decisión del dueño): solo
  * `settings.cobrar_en_tienda = true` lo prende. Muestra cómo paga cada medio. Sin la llave pública de
  * Mercado Pago queda bloqueado con una línea que lo explica, y al guardar se conserva lo guardado.
  */
@@ -77,7 +77,7 @@ test('sale APAGADO aunque settings no tenga la clave (al revés que Bold y Wompi
   abrir(metodo({ gateway: 'Mercado Pago' }));
   await waitFor(() => expect(interruptor().hasAttribute('disabled')).toBe(false));
   expect(interruptor().getAttribute('aria-checked')).toBe('false');
-  expect(screen.getByText(/Viene apagado: préndelo cuando quieras probarlo/)).toBeTruthy();
+  expect(screen.getByText(/Apagado: se cobra como hoy, en la página de Mercado Pago\. Prende para probarlo\./)).toBeTruthy();
   // Solo se pregunta si existe la llave pública de la conexión del método.
   expect(consultasCredenciales).toEqual([['integration_credentials', 'purpose.eq.public_key,credential_type.eq.public_key']]);
 });

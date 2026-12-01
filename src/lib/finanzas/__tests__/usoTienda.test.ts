@@ -19,16 +19,17 @@ describe('«Usar en la tienda para» (website_usage, 20261126120000)', () => {
 });
 
 describe('«Cobrar dentro de la tienda» (settings.cobrar_en_tienda, sin migración)', () => {
-  test('prendido por defecto: sin settings, sin la clave o con true', () => {
-    expect(cobrarEnTienda(undefined)).toBe(true);
-    expect(cobrarEnTienda(null)).toBe(true);
-    expect(cobrarEnTienda({ gateway: 'Bold', usar_en_pos: true })).toBe(true);
-    expect(cobrarEnTienda({ cobrar_en_tienda: true })).toBe(true);
+  test('APAGADO por defecto en todas las pasarelas (el dueño, 2026-11-30): sin settings o sin la clave', () => {
+    expect(cobrarEnTienda(undefined)).toBe(false);
+    expect(cobrarEnTienda(null)).toBe(false);
+    expect(cobrarEnTienda({ gateway: 'Bold', usar_en_pos: true })).toBe(false);
   });
 
-  test('solo false lo apaga (y la tienda redirige, como antes)', () => {
+  test('solo true lo prende (si no, la tienda redirige, como hoy)', () => {
+    expect(cobrarEnTienda({ cobrar_en_tienda: true })).toBe(true);
     expect(cobrarEnTienda({ cobrar_en_tienda: false })).toBe(false);
-    expect(cobrarEnTienda({ cobrar_en_tienda: 'false' })).toBe(true);
+    expect(cobrarEnTienda({ cobrar_en_tienda: 'true' })).toBe(false);
+    expect(cobrarEnTienda({ cobrar_en_tienda: 1 })).toBe(false);
     expect(CLAVE_COBRAR_EN_TIENDA).toBe('cobrar_en_tienda');
   });
 
@@ -44,21 +45,14 @@ describe('«Cobrar dentro de la tienda» (settings.cobrar_en_tienda, sin migraci
     }
   });
 
-  test('Mercado Pago (mp, mercadopago, mp_checkout): lo muestra y viene APAGADO por defecto', () => {
+  test('Mercado Pago (mp, mercadopago, mp_checkout): lo muestra, con su lista de medios', () => {
     for (const c of ['mp', 'mercadopago', 'mp_checkout']) {
       expect(admiteCobroEnTienda(c)).toBe(true);
       expect(marcaCobroEnTienda(c)).toBe('Mercado Pago');
       expect(esMercadoPagoCobroEnTienda(c)).toBe(true);
-      expect(cobrarEnTienda(undefined, c)).toBe(false);
-      expect(cobrarEnTienda({ gateway: 'MP' }, c)).toBe(false);
-      expect(cobrarEnTienda({ cobrar_en_tienda: 'true' }, c)).toBe(false);
-      expect(cobrarEnTienda({ cobrar_en_tienda: false }, c)).toBe(false);
-      expect(cobrarEnTienda({ cobrar_en_tienda: true }, c)).toBe(true);
     }
-    // Bold y Wompi siguen prendidos por defecto aunque se pase su código.
-    expect(cobrarEnTienda(undefined, 'bold_link')).toBe(true);
-    expect(cobrarEnTienda({}, 'wompi')).toBe(true);
     expect(esMercadoPagoCobroEnTienda('bold_link')).toBe(false);
+    expect(esMercadoPagoCobroEnTienda('wompi')).toBe(false);
     expect(MEDIOS_MERCADOPAGO_EN_TIENDA).toEqual(['tarjeta', 'pse', 'bancolombia', 'efecty', 'nequi']);
   });
 });

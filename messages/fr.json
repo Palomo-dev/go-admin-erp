@@ -47707,10 +47707,10 @@
       },
       "cobroEnTienda": {
         "titulo": "Encaisser dans la boutique",
-        "ayuda": "{pasarela} s'ouvre dans une fenêtre au-dessus de votre boutique : l'acheteur paie sans quitter votre page. Activé par défaut. Désactivé : le paiement se fait comme avant, sur la page de {pasarela}."
+        "ayuda": "{pasarela} s'ouvre dans une fenêtre au-dessus de votre boutique : l'acheteur paie sans quitter votre page. Désactivé : le paiement se fait comme aujourd'hui, sur la page de {pasarela}. Activez-le pour l'essayer."
       },
       "cobroEnTiendaMp": {
-        "ayuda": "L'acheteur choisit le moyen de paiement dans votre checkout et paie sans quitter votre boutique. Désactivé par défaut : activez-le quand vous voulez l'essayer. Désactivé : le paiement se fait comme aujourd'hui, sur la page de Mercado Pago.",
+        "ayuda": "L'acheteur choisit le moyen de paiement dans votre checkout et paie sans quitter votre boutique. Désactivé : le paiement se fait comme aujourd'hui, sur la page de Mercado Pago. Activez-le pour l'essayer.",
         "sinLlave": "La clé publique (public key) de Mercado Pago manque dans Intégrations. Sans elle, le paiement dans la boutique n'est pas possible.",
         "lista": "Comment paie chaque moyen",
         "medios": {

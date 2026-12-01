@@ -36,7 +36,8 @@ jest.mock('@/components/ui/use-toast', () => ({ useToast: () => ({ toast: jest.f
 
 const IDIOMAS: IdiomaPrueba[] = ['es', 'en', 'fr', 'pt'];
 const MENSAJES = { es, en, fr, pt } as const;
-const ACTIVOS: Record<IdiomaPrueba, string> = { es: '7 activos ahora', en: '7 active now', fr: '7 actifs maintenant', pt: '7 ativos agora' };
+// «En vivo ahora»: movimiento en los últimos 5 minutos, el mismo criterio de Inicio.
+const ACTIVOS: Record<IdiomaPrueba, string> = { es: '7 carritos en vivo ahora', en: '7 carts live now', fr: '7 paniers en direct', pt: '7 carrinhos ao vivo agora' };
 const hace = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 
 const LISTA = {
@@ -91,7 +92,7 @@ describe('Ventas › Carritos', () => {
     expect(pagina?.icono).toBe(ShoppingBasket);
   });
 
-  it.each(IDIOMAS)('%s: lista con «activos ahora», celular enmascarado, «+N» y hoja del recuperado', async (idioma) => {
+  it.each(IDIOMAS)('%s: lista con «en vivo ahora», celular enmascarado, «+N» y hoja del recuperado', async (idioma) => {
     const t = MENSAJES[idioma].carritosVentas;
     renderConIdioma(<CarritosPage />, { idioma });
     await screen.findAllByText('318 ••• •• 07');

@@ -91,7 +91,7 @@ export function HojaCarrito({ fila, abierto, onAbiertoChange, ahora, onWhatsapp,
 
   const insignia = (
     <span className="flex items-center gap-2">
-      <InsigniaCarrito estado={estado} />
+      <InsigniaCarrito estado={estado} enVivo={fila.enVivo} />
       {estado === 'recuperado' && pedidoId && <EnlacePedidoCarrito id={pedidoId} numero={pedidoNumero} />}
     </span>
   );

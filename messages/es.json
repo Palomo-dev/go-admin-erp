@@ -44065,7 +44065,7 @@
     "titulo": "Carritos",
     "subtitulo": "Carritos de la tienda web · se actualiza en vivo",
     "subtituloSinTienda": "Carritos de la tienda web",
-    "activosAhora": "{n, plural, one {# activo ahora} other {# activos ahora}}",
+    "activosAhora": "{n, plural, one {# carrito en vivo ahora} other {# carritos en vivo ahora}}",
     "buscar": {
       "placeholder": "Buscar por producto, nombre o celular…",
       "etiqueta": "Buscar carritos"
@@ -44097,7 +44097,8 @@
     "estados": {
       "activo": "Activo",
       "abandonado": "Abandonado",
-      "recuperado": "Recuperado"
+      "recuperado": "Recuperado",
+      "enVivo": "En vivo"
     },
     "pasos": {
       "carrito": "En carrito",

@@ -44067,7 +44067,7 @@
     "titulo": "Paniers",
     "subtitulo": "Paniers de la boutique en ligne · mis à jour en direct",
     "subtituloSinTienda": "Paniers de la boutique en ligne",
-    "activosAhora": "{n, plural, one {# actif maintenant} other {# actifs maintenant}}",
+    "activosAhora": "{n, plural, one {# panier en direct} other {# paniers en direct}}",
     "buscar": {
       "placeholder": "Rechercher par produit, nom ou portable…",
       "etiqueta": "Rechercher des paniers"
@@ -44099,7 +44099,8 @@
     "estados": {
       "activo": "Actif",
       "abandonado": "Abandonné",
-      "recuperado": "Récupéré"
+      "recuperado": "Récupéré",
+      "enVivo": "En direct"
     },
     "pasos": {
       "carrito": "Dans le panier",

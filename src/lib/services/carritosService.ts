@@ -56,6 +56,8 @@ export interface FilaCarrito {
   actualizado: string;
   creado: string;
   estado: EstadoCarrito;
+  /** Movimiento en los últimos 5 minutos (mismo criterio de «en vivo» de Inicio). */
+  enVivo?: boolean;
   paso: PasoLista;
   productos: number;
   total: number;
@@ -81,7 +83,7 @@ export interface PaginaCarritos<F = FilaCarrito> {
   total: number;
   pagina: number;
   porPagina: number;
-  /** «● N activos ahora»: activos de la organización (y la sucursal elegida), sin otros filtros. */
+  /** «● N en vivo ahora»: carritos con movimiento en los últimos 5 minutos (mismo criterio de Inicio). */
   activos: number;
 }
 
@@ -161,6 +163,7 @@ function filaDeRpc(c: Record<string, unknown>): FilaCarrito {
     actualizado: String(c.updated_at),
     creado: String(c.created_at),
     estado: (ESTADOS_CARRITO as readonly string[]).includes(String(c.estado)) ? (c.estado as EstadoCarrito) : 'abandonado',
+    enVivo: c.en_vivo === true,
     paso: pasoDeLista(c.paso),
     productos: Number(c.item_count ?? 0) || 0,
     total: Number(c.total ?? 0) || 0,

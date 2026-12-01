@@ -44077,7 +44077,7 @@
     "titulo": "Carrinhos",
     "subtitulo": "Carrinhos da loja online · atualiza ao vivo",
     "subtituloSinTienda": "Carrinhos da loja online",
-    "activosAhora": "{n, plural, one {# ativo agora} other {# ativos agora}}",
+    "activosAhora": "{n, plural, one {# carrinho ao vivo agora} other {# carrinhos ao vivo agora}}",
     "buscar": {
       "placeholder": "Buscar por produto, nome ou celular…",
       "etiqueta": "Buscar carrinhos"
@@ -44109,7 +44109,8 @@
     "estados": {
       "activo": "Ativo",
       "abandonado": "Abandonado",
-      "recuperado": "Recuperado"
+      "recuperado": "Recuperado",
+      "enVivo": "Ao vivo"
     },
     "pasos": {
       "carrito": "No carrinho",

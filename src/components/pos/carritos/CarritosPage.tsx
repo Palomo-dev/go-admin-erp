@@ -4,7 +4,8 @@
  * Ventas › Carritos (Figma «Ventas › Carritos — para aprobar (2026-11-30)», página «05 POS y
  * ventas», sección 3353:212911; aprobado por el dueño). Lista hermana de Pedidos online: misma
  * cabecera, buscador, «Filtros» con chips y fila; el detalle en una hoja (en celular, hoja de
- * abajo). Lo único en vivo es «● N activos ahora»: las cifras van en Reportes, no aquí.
+ * abajo). Lo único en vivo es «● N en vivo ahora» (movimiento en los últimos 5 minutos, el mismo
+ * criterio de «visitantes en vivo» de Inicio): las cifras van en Reportes, no aquí.
  *
  * - Se relee cada 30 s (y el «Hace N min» se recalcula) mientras la pestaña está a la vista.
  * - El periodo se calcula en la zona de la organización (`rangosDelPeriodo`, el de Pedidos online).

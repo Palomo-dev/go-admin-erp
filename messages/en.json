@@ -44067,7 +44067,7 @@
     "titulo": "Carts",
     "subtitulo": "Online store carts · updates live",
     "subtituloSinTienda": "Online store carts",
-    "activosAhora": "{n, plural, one {# active now} other {# active now}}",
+    "activosAhora": "{n, plural, one {# cart live now} other {# carts live now}}",
     "buscar": {
       "placeholder": "Search by product, name or mobile…",
       "etiqueta": "Search carts"
@@ -44099,7 +44099,8 @@
     "estados": {
       "activo": "Active",
       "abandonado": "Abandoned",
-      "recuperado": "Recovered"
+      "recuperado": "Recovered",
+      "enVivo": "Live"
     },
     "pasos": {
       "carrito": "In cart",

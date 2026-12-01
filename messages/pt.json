@@ -38013,7 +38013,9 @@
         "porDefecto": "Usar as seções recomendadas",
         "arrastrar": "Arraste para mudar a ordem ou use Alt + setas",
         "noMover": "Esta seção vem do site principal",
-        "soloEstaSede": "Só nesta unidade"
+        "soloEstaSede": "Só nesta unidade",
+        "enPestanas": "Aparece dentro de «Abas da ficha»",
+        "repetida": "Repetida: a ficha mostra só a primeira"
       },
       "lienzo": {
         "etiqueta": "Visualização do site",
@@ -38065,7 +38067,9 @@
         "vacioTitulo": "Escolha uma seção",
         "vacioDescripcion": "Clique em uma seção da lista ou da tela para editar layout, conteúdo e estilo.",
         "quitarChip": "Remover {valor}",
-        "anadirAChip": "Adicionar a {campo}"
+        "anadirAChip": "Adicionar a {campo}",
+        "repetidaTitulo": "Repetida: a ficha mostra só a primeira «{nombre}»",
+        "repetidaDescripcion": "Há outra seção igual mais acima na lista. Para ver esta, oculte a outra; se sobrar, exclua esta."
       },
       "campo": {
         "elegir": "Escolha uma opção"
@@ -39630,7 +39634,8 @@
           "comodo": "Confortável (760 px)",
           "todoAncho": "Largura total",
           "tamanoTexto": "Tamanho do texto",
-          "normal": "Normal"
+          "normal": "Normal",
+          "partesConBloque": "Já têm seu próprio bloco na ficha, então a descrição não as repete: {partes}."
         },
         "ocultasPorEstilo": "Com «{estilo}» não são usadas: {opciones}. Mude o estilo para vê-las.",
         "enPestanas": {
@@ -39667,7 +39672,7 @@
         "muestras": {
           "free_shipping": "Frete grátis",
           "discount": "-20%",
-          "promotion": "2 X 1",
+          "promotion": "Promoção",
           "volume": "A partir de 3: −10%",
           "sales_count": "776 vendidos",
           "new": "Novo",

@@ -19,6 +19,9 @@
  *   tarjeta (`EtiquetasPropiasTarjeta`).
  * - La fila «Etiquetas propias» de «Cuáles» solo se ordena y se apaga: cada etiqueta propia ya
  *   trae su esquina y sus colores. Su muestra es la primera etiqueta propia real (no «Originales»).
+ * - La muestra de «Promociones» es la etiqueta de una promoción real de la organización
+ *   (`useMuestraPromocion`: «3 X 2» si la tienda tiene un 3x2); sin ninguna, «Promoción». Nunca un
+ *   «2 X 1» inventado (2026-12-01).
  * - Forma: la muestra usa el mismo radio que la tienda (`RADIO_FORMA_ETIQUETA`). «Círculo» tiene
  *   tamaño fijo; con un texto que no cabe (`cabeEnCirculo`) sale como píldora (2026-11-25).
  *
@@ -57,6 +60,7 @@ import {
 } from '@/lib/website/v2/seccionesFicha';
 import { normalizarTarjeta, type EtiquetaPropiaTarjeta } from '@/lib/website/tarjetaProducto';
 import { EtiquetasPropiasTarjeta } from './EtiquetasPropiasTarjeta';
+import { useMuestraPromocion } from './muestraPromocion';
 import { ColorTema, EtiquetaGrupo, FilaInterruptor, InsigniaNuevo, TituloBloque } from './PartesZonaGlobal';
 
 /** Color del «Precio por volumen» si el sitio no tiene color primario. */
@@ -136,6 +140,8 @@ export function EditorEtiquetasFicha({ contenido, onCambiar, estiloTarjetaSitio,
   const idDonde = useId();
   const idTamano = useId();
   const conAlguna = CLAVES_NUEVAS_ETIQUETAS.some((c) => contenido[c] !== undefined);
+  // Muestra de «Promociones»: la etiqueta de una promoción real de la tienda («3 X 2»), o null.
+  const promoMuestra = useMuestraPromocion();
 
   return (
     <section aria-label={t('titulo')} data-bloque="etiquetas-ficha" className="flex flex-col gap-3 rounded-lg border border-line bg-subtle p-3">
@@ -172,6 +178,7 @@ export function EditorEtiquetasFicha({ contenido, onCambiar, estiloTarjetaSitio,
             relleno={o.relleno}
             formaTarjeta={normalizarTarjeta(estiloTarjetaSitio)?.label_shape}
             propia={etiquetasPropiasDe(o.propias ?? normalizarTarjeta(estiloTarjetaSitio)?.labels_custom).find((e) => e.show !== false && e.label.trim() !== '') ?? null}
+            promoMuestra={promoMuestra}
             colorPrimario={colorPrimario ?? COLOR_VOLUMEN_POR_DEFECTO}
             onGuardar={(items) => poner(k.items, itemsEtiquetasParaGuardar(items))}
           />
@@ -239,7 +246,7 @@ export function EditorEtiquetasFicha({ contenido, onCambiar, estiloTarjetaSitio,
 // ─── «Cuáles»: una fila por tipo, en el orden guardado ──────────────────────────────────────
 
 function ListaEtiquetas({
-  items, ubicacion, forma, relleno, formaTarjeta, propia, colorPrimario, onGuardar,
+  items, ubicacion, forma, relleno, formaTarjeta, propia, promoMuestra = null, colorPrimario, onGuardar,
 }: {
   items: EtiquetaFichaItem[];
   ubicacion: UbicacionEtiquetasFicha;
@@ -249,6 +256,8 @@ function ListaEtiquetas({
   formaTarjeta: unknown;
   /** Primera etiqueta propia que se pinta: la muestra de su fila. Sin ninguna, «Originales». */
   propia: EtiquetaPropiaTarjeta | null;
+  /** Etiqueta de una promoción real de la tienda («3 X 2»): la muestra de «Promociones». Sin ella, «Promoción». */
+  promoMuestra?: string | null;
   colorPrimario: string;
   onGuardar: (items: EtiquetaFichaItem[]) => void;
 }) {
@@ -261,7 +270,7 @@ function ListaEtiquetas({
 
   const muestra = (i: EtiquetaFichaItem) => {
     const conPropia = i.id === 'custom' && propia != null;
-    const texto = conPropia ? propia.label : t(`muestras.${i.id}`);
+    const texto = conPropia ? propia.label : i.id === 'promotion' && promoMuestra ? promoMuestra : t(`muestras.${i.id}`);
     const bg = conPropia ? (propia.bg || '#111827') : (i.bg ?? colorDe(i.id));
     const color = conPropia ? (propia.text || '#FFFFFF') : (i.text ?? '#FFFFFF');
     const f = formaMuestraEtiqueta(forma, formaTarjeta, i.id, texto);

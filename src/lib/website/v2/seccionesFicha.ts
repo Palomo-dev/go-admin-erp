@@ -1053,3 +1053,110 @@ export function ejemplosConVerificada(contenido: Contenido): boolean {
   const c = (contenido ?? {}) as Record<string, unknown>;
   return c[CLAVE_EJEMPLOS_VERIFICADA] !== false;
 }
+
+// ─── Un bloque de cada cosa en la ficha (2026-12-01) ───────────────────────────────────────
+//
+// Descripción, Especificaciones, Envío y devoluciones, Reseñas y Preguntas frecuentes son las
+// piezas que pueden ir en «Pestañas de la ficha». Si la página trae dos bloques del mismo tipo
+// (p. ej. una segunda «Descripción de Producto» añadida con «Añadir sección»), los dos dicen lo
+// mismo: la ficha pinta UNO, el primero visible en el orden de la página, con o sin pestañas. El
+// otro sigue en la lista del editor con la nota «Repetida» y su propio ojo: al ocultar el primero,
+// pasa a pintarse él. Antes, con pestañas, la primera iba a las pestañas y la segunda quedaba
+// suelta; ocultar cualquiera de las dos dejaba una sola, que se iba a las pestañas, y desaparecía
+// siempre el mismo bloque suelto («el ojo de una oculta la otra», org 338, 2026-12-01).
+//
+// Las partes de la descripción (Especificaciones, Envío y devoluciones, Preguntas) son el bloque
+// de su pestaña (`PESTANA_DE_PARTE`): si la página tiene ese bloque visible, lo pinta él y la
+// descripción no lo repite. Es la misma regla de las pestañas, donde una parte solo se usa cuando
+// falta su bloque. La opción «Partes que se muestran» no se quita: vuelve a aplicar en cuanto el
+// bloque se oculta o se elimina.
+
+/** Bloques de la ficha que se pintan una sola vez (los que pueden ser pestaña). */
+export const TIPOS_FICHA_UNA_VEZ = ['product_description', 'product_specs', 'product_shipping', 'product_reviews', 'product_faq'] as const;
+
+/** Lo mínimo de una sección para estas reglas (sirve la del editor y la de la tienda). */
+export interface BloqueFichaMinimo {
+  id: string;
+  section_type: string;
+  is_visible?: boolean | null;
+}
+
+/**
+ * Ids de los bloques visibles que repiten un tipo de `TIPOS_FICHA_UNA_VEZ`: de cada tipo, todos
+ * menos el primero visible. La tienda no los pinta y el editor los marca «Repetida».
+ */
+export function bloquesFichaRepetidos(secciones: readonly BloqueFichaMinimo[] | null | undefined): Set<string> {
+  const vistos = new Set<string>();
+  const repetidos = new Set<string>();
+  for (const s of secciones ?? []) {
+    if (s.is_visible === false || !(TIPOS_FICHA_UNA_VEZ as readonly string[]).includes(s.section_type)) continue;
+    if (vistos.has(s.section_type)) repetidos.add(s.id);
+    else vistos.add(s.section_type);
+  }
+  return repetidos;
+}
+
+/**
+ * Partes de la descripción que ya pinta su propio bloque visible en la página: la descripción no
+ * las repite (ver arriba). Nunca incluye `descripcion`.
+ */
+export function partesConBloquePropio(secciones: readonly BloqueFichaMinimo[] | null | undefined): ParteDescripcion[] {
+  const tipos = new Set((secciones ?? []).filter((s) => s.is_visible !== false).map((s) => s.section_type));
+  return PARTES_DESCRIPCION.filter((p) => p !== 'descripcion' && tipos.has(PESTANA_DE_PARTE[p]));
+}
+
+/** Opciones de la descripción sin las partes que pinta su propio bloque. Sin partes: lista vacía. */
+export function descripcionSinPartesConBloque(o: OpcionesDescripcion, fuera: readonly ParteDescripcion[]): OpcionesDescripcion {
+  if (fuera.length === 0) return o;
+  const partes = o.partes.filter((p) => !fuera.includes(p));
+  return { ...o, partes, abierta: partes.includes(o.abierta) ? o.abierta : (partes[0] ?? o.abierta) };
+}
+
+// ─── Texto de la etiqueta de una promoción («3 X 2», «−20 %») ─────────────────────────────
+//
+// Una sola regla para la tienda (`textoEtiquetaPromo`, tarjetas y ficha) y para la muestra del
+// editor (Información del producto › Etiquetas › Cuáles › Promociones), que antes decía «2 X 1»
+// fijo aunque la tienda no tuviera ningún 2x1 (2026-12-01).
+
+/** Lo que hace falta de una promoción para escribir su etiqueta. */
+export interface DatosTextoPromocion {
+  tipo: string;
+  /** `discount_value`: % o monto según el tipo. */
+  valor: number;
+  /** Compra X Lleva Y. */
+  compra: number;
+  lleva: number;
+  /** Precio del combo (`bundle_price`); 0 = combo por porcentaje. */
+  precioCombo: number;
+  minCantidad: number | null;
+}
+
+function pctPromo(v: number): string {
+  const r = Math.round(v * 100) / 100;
+  return Number.isInteger(r) ? String(r) : String(r).replace('.', ',');
+}
+
+/** «Lleva X, paga Y» con la misma regla del cobro (`unidadesGratisCompraLleva`). */
+export function llevaPaga(compra: number, lleva: number): { lleva: number; paga: number } {
+  // Y < X: «XxY» (llevas X, pagas Y). Y ≥ X: Y gratis además de las X que se pagan.
+  return lleva < compra ? { lleva: compra, paga: lleva } : { lleva: compra + lleva, paga: compra };
+}
+
+/** Texto de la etiqueta: «2 X 1», «−20 %», «Desde 3: −10 %», «−$ 5.000», «Combo». Tipo sin etiqueta: null. */
+export function textoEtiquetaPromocion(p: DatosTextoPromocion, formatear: (n: number) => string): string | null {
+  const desde = p.minCantidad != null && p.minCantidad > 1 ? `Desde ${p.minCantidad}: ` : '';
+  switch (p.tipo) {
+    case 'buy_x_get_y': {
+      const { lleva, paga } = llevaPaga(p.compra, p.lleva);
+      return `${lleva} X ${paga}`;
+    }
+    case 'percentage':
+      return `${desde}−${pctPromo(p.valor)} %`;
+    case 'fixed_amount':
+      return `${desde}−${formatear(p.valor)}`;
+    case 'bundle':
+      return p.precioCombo > 0 ? 'Combo' : `Combo −${pctPromo(p.valor)} %`;
+    default:
+      return null;
+  }
+}

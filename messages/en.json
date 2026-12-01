@@ -38003,7 +38003,9 @@
         "porDefecto": "Use the recommended sections",
         "arrastrar": "Drag to change the order or use Alt + arrows",
         "noMover": "This section comes from the main site",
-        "soloEstaSede": "Only at this location"
+        "soloEstaSede": "Only at this location",
+        "enPestanas": "Shown inside “Product page tabs”",
+        "repetida": "Duplicate: the product page shows only the first one"
       },
       "lienzo": {
         "etiqueta": "Site view",
@@ -38055,7 +38057,9 @@
         "vacioTitulo": "Choose a section",
         "vacioDescripcion": "Click a section in the list or on the canvas to edit its layout, content and style.",
         "quitarChip": "Remove {valor}",
-        "anadirAChip": "Add to {campo}"
+        "anadirAChip": "Add to {campo}",
+        "repetidaTitulo": "Duplicate: the product page shows only the first “{nombre}”",
+        "repetidaDescripcion": "There is another identical section higher up in the list. To show this one, hide the other; if it is not needed, delete this one."
       },
       "campo": {
         "elegir": "Choose an option"
@@ -39620,7 +39624,8 @@
           "comodo": "Comfortable (760 px)",
           "todoAncho": "Full width",
           "tamanoTexto": "Text size",
-          "normal": "Normal"
+          "normal": "Normal",
+          "partesConBloque": "They already have their own block on the product page, so the description does not repeat them: {partes}."
         },
         "ocultasPorEstilo": "Not used with «{estilo}»: {opciones}. Change the style to see them.",
         "enPestanas": {
@@ -39657,7 +39662,7 @@
         "muestras": {
           "free_shipping": "Free shipping",
           "discount": "-20%",
-          "promotion": "2 for 1",
+          "promotion": "Promotion",
           "volume": "From 3: −10%",
           "sales_count": "776 sold",
           "new": "New",

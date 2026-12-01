@@ -166,6 +166,41 @@ export function nuevoIdSeccion(): string {
   return `s-${aleatorio}`;
 }
 
+/**
+ * Documento con un id distinto en cada sección. El ojo, la selección, el orden y la tienda
+ * distinguen las secciones por su id: dos con el mismo id se ocultarían (y editarían) juntas. La
+ * primera conserva su id; las siguientes reciben uno nuevo (`nuevoIdSeccion`). Sin repetidos
+ * devuelve el MISMO objeto (el editor no ve un cambio que no hubo).
+ */
+export function conIdsSeccionUnicos(documento: DocumentoSitio, nuevoId: () => string = nuevoIdSeccion): DocumentoSitio {
+  const vistos = new Set<string>();
+  let repetidos = false;
+  for (const p of documento.paginas) {
+    for (const s of p.secciones) {
+      if (vistos.has(s.id)) repetidos = true;
+      vistos.add(s.id);
+    }
+  }
+  if (!repetidos) return documento;
+  const usados = new Set<string>();
+  return {
+    ...documento,
+    paginas: documento.paginas.map((p) => ({
+      ...p,
+      secciones: p.secciones.map((s) => {
+        if (!usados.has(s.id)) {
+          usados.add(s.id);
+          return s;
+        }
+        let id = nuevoId();
+        while (usados.has(id) || vistos.has(id)) id = nuevoId();
+        usados.add(id);
+        return { ...s, id };
+      }),
+    })),
+  };
+}
+
 // ─── Ajustes (inspector, encabezado, pie) ─────────────────────────────────────────────────────
 
 export interface AjustesVista {

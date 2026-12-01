@@ -40,6 +40,7 @@ import { EditorAccionesFicha } from './EditorAccionesFicha';
 import { InterruptorAvisoFicha } from './AvisoContraentregaEditor';
 import { EditorEtiquetasFicha } from './EditorEtiquetasFicha';
 import { CAMPOS_CUBIERTOS_FICHA, EnlaceContenidoPestana, PanelSeccionFicha, bloquePestanasQueMuestra, esSeccionFichaConPanel, pestanasEfectivas } from './EditorSeccionesFicha';
+import { bloquesFichaRepetidos, partesConBloquePropio } from '@/lib/website/v2/seccionesFicha';
 import { normalizarPestanasAncla } from '@/lib/website/contrato/seccionesTienda';
 import { CLAVES_BARRA_FIJA_EDITOR, EditorBarraFija } from './EditorBarraFija';
 import { InspectorTarjetaProducto } from './InspectorTarjetaProducto';
@@ -140,7 +141,10 @@ export function InspectorSeccion(p: InspectorSeccionProps) {
   const origenTiendaResenas = ajustesSitio && 'reviews_default_source' in ajustesSitio ? ajustesSitio.reviews_default_source : undefined;
   // Descripción dentro de «Pestañas de la ficha»: aviso con enlace a ese bloque.
   const seleccionar = p.onSeleccionarSeccion;
-  const idPestanas = s.section_type === 'product_description' ? bloquePestanasQueMuestra(p.seccionesPagina, s.section_type) : null;
+  const idPestanas = s.section_type === 'product_description' ? bloquePestanasQueMuestra(p.seccionesPagina, s.section_type, s.id) : null;
+  // Un segundo bloque del mismo tipo (otra «Descripción de Producto»): la tienda pinta solo el primero.
+  const repetida = useMemo(() => bloquesFichaRepetidos(p.seccionesPagina).has(s.id), [p.seccionesPagina, s.id]);
+  const partesConBloque = useMemo(() => partesConBloquePropio(p.seccionesPagina), [p.seccionesPagina]);
   const navPestanas = idPestanas ? p.seccionesPagina?.find((x) => x.id === idPestanas) ?? null : null;
   const cambiarDe = p.onCambiarContenidoDe;
   const enPestanas = idPestanas
@@ -397,6 +401,15 @@ export function InspectorSeccion(p: InspectorSeccionProps) {
 
       <div role="tabpanel" id={idPanel(idTabs, pestana)} aria-labelledby={idPestana(idTabs, pestana)} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4">
         {p.aviso && pestana !== 'estilo' && <AvisoConAccion titulo={p.aviso.titulo} detalle={p.aviso.detalleLienzo} accion={p.aviso.accion} />}
+        {repetida && (
+          <AvisoTonal
+            tono="advertencia"
+            compacto
+            icono={TriangleAlert}
+            titulo={t('inspector.repetidaTitulo', { nombre })}
+            descripcion={t('inspector.repetidaDescripcion')}
+          />
+        )}
 
         {pestana === 'diseno' && (
           <>
@@ -438,7 +451,7 @@ export function InspectorSeccion(p: InspectorSeccionProps) {
             )}
             {/* Beneficios, reseñas, relacionados y descripción de la ficha (Figma 2983:72501). */}
             {esSeccionFichaConPanel(s.section_type) && (
-              <PanelSeccionFicha tipo={s.section_type} pestana="diseno" contenido={contenido} onCambiar={onCambiarContenido} origenTiendaResenas={origenTiendaResenas} enPestanas={enPestanas} />
+              <PanelSeccionFicha tipo={s.section_type} pestana="diseno" contenido={contenido} onCambiar={onCambiarContenido} origenTiendaResenas={origenTiendaResenas} enPestanas={enPestanas} partesConBloque={partesConBloque} />
             )}
             {pintarConBloques(campos('diseno'))}
             {/* Aviso de contraentrega debajo del precio, junto a «Mostrar countdown» (Figma 3099:83909). */}
@@ -491,7 +504,7 @@ export function InspectorSeccion(p: InspectorSeccionProps) {
           <EditorAccionesFicha contenido={contenido} onCambiar={onCambiarContenido} numeroWhatsapp={ajustesSitio?.whatsapp_number} />
         )}
         {pestana === 'contenido' && esSeccionFichaConPanel(s.section_type) && (
-          <PanelSeccionFicha tipo={s.section_type} pestana="contenido" contenido={contenido} onCambiar={onCambiarContenido} origenTiendaResenas={origenTiendaResenas} enPestanas={enPestanas} />
+          <PanelSeccionFicha tipo={s.section_type} pestana="contenido" contenido={contenido} onCambiar={onCambiarContenido} origenTiendaResenas={origenTiendaResenas} enPestanas={enPestanas} partesConBloque={partesConBloque} />
         )}
         {pestana === 'contenido' &&
           (campos('contenido').length === 0 ? (
@@ -516,7 +529,7 @@ export function InspectorSeccion(p: InspectorSeccionProps) {
         )}
 
         {pestana === 'estilo' && esSeccionFichaConPanel(s.section_type) && (
-          <PanelSeccionFicha tipo={s.section_type} pestana="estilo" contenido={contenido} onCambiar={onCambiarContenido} origenTiendaResenas={origenTiendaResenas} enPestanas={enPestanas} />
+          <PanelSeccionFicha tipo={s.section_type} pestana="estilo" contenido={contenido} onCambiar={onCambiarContenido} origenTiendaResenas={origenTiendaResenas} enPestanas={enPestanas} partesConBloque={partesConBloque} />
         )}
         {pestana === 'estilo' && (
           <InspectorEstilo

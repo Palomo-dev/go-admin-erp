@@ -61,6 +61,7 @@ import {
   estadoSecciones,
   fijarModoCampo,
   nuevoIdSeccion,
+  conIdsSeccionUnicos,
   paginaAVista,
   paginasDesdeDocumento,
   restablecerSeccion,
@@ -416,7 +417,8 @@ export function useEditorSitio() {
     const borrador = v2.borrador;
     if (!borrador || forzarLegacy || paginaEsDeSede || !organizationId) return;
     if (borrador.documento === ultimoGuardadoRef.current && docLocalRef.current) return;
-    const documento = borrador.documento;
+    // Dos secciones con el mismo id se ocultarían juntas: cada una recibe el suyo al cargar.
+    const documento = conIdsSeccionUnicos(borrador.documento);
     const ctx = { organizationId, branchId: borrador.sitio.branchId };
     const vistas = paginasDesdeDocumento(documento, ctx);
     const preferida = currentPageRef.current?.id ?? paginaPreferidaRef.current;

@@ -38003,7 +38003,9 @@
         "porDefecto": "Utiliser les sections recommandées",
         "arrastrar": "Faites glisser pour changer l'ordre ou utilisez Alt + flèches",
         "noMover": "Cette section vient du site principal",
-        "soloEstaSede": "Uniquement dans cet établissement"
+        "soloEstaSede": "Uniquement dans cet établissement",
+        "enPestanas": "Affiché dans « Onglets de la fiche »",
+        "repetida": "En double : la fiche n’affiche que la première"
       },
       "lienzo": {
         "etiqueta": "Vue du site",
@@ -38055,7 +38057,9 @@
         "vacioTitulo": "Choisissez une section",
         "vacioDescripcion": "Cliquez sur une section de la liste ou du canevas pour modifier sa mise en page, son contenu et son style.",
         "quitarChip": "Retirer {valor}",
-        "anadirAChip": "Ajouter à {campo}"
+        "anadirAChip": "Ajouter à {campo}",
+        "repetidaTitulo": "En double : la fiche n’affiche que la première « {nombre} »",
+        "repetidaDescripcion": "Une autre section identique se trouve plus haut dans la liste. Pour afficher celle-ci, masquez l’autre ; si elle est en trop, supprimez celle-ci."
       },
       "campo": {
         "elegir": "Choisissez une option"
@@ -39620,7 +39624,8 @@
           "comodo": "Confortable (760 px)",
           "todoAncho": "Pleine largeur",
           "tamanoTexto": "Taille du texte",
-          "normal": "Normal"
+          "normal": "Normal",
+          "partesConBloque": "Elles ont déjà leur propre bloc sur la fiche, la description ne les répète donc pas : {partes}."
         },
         "ocultasPorEstilo": "Non utilisées avec « {estilo} » : {opciones}. Changez de style pour les voir.",
         "enPestanas": {
@@ -39657,7 +39662,7 @@
         "muestras": {
           "free_shipping": "Livraison gratuite",
           "discount": "-20 %",
-          "promotion": "2 pour 1",
+          "promotion": "Promotion",
           "volume": "Dès 3 : −10 %",
           "sales_count": "776 vendus",
           "new": "Nouveau",

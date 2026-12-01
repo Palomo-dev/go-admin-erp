@@ -582,6 +582,25 @@ export const ventasReports: DefinicionModulo[] = [
       const tasaCancelacion = totalPedidos > 0 ? Math.round((cancelados / totalPedidos) * 100) : 0;
       const ticketPromedio = totalPedidos > 0 ? totalValor / totalPedidos : 0;
 
+      // «Compras recuperadas» (Figma 3336:98648, D3): pedido pagado dentro de 7 días que entró por el
+      // enlace de un recordatorio (carrito o pedido vencido). Una sola tarjeta; si la lectura falla,
+      // el reporte sale sin ella.
+      const { data: recuperadasData, error: recuperadasError } = await db.rpc('fn_compras_recuperadas', { p_org: orgId, p_desde: start, p_hasta: end });
+      const recuperadas = !recuperadasError ? ((Array.isArray(recuperadasData) ? recuperadasData[0] : recuperadasData) as { recuperadas?: number; valor?: number | string; recordatorios?: number } | null) : null;
+      const kpiRecuperadas = recuperadas
+        ? [{
+            titulo: 'Compras recuperadas',
+            valor: Number(recuperadas.recuperadas ?? 0),
+            formato: 'numero' as const,
+            detalle: {
+              clave: 'recuperadas' as const,
+              monto: Number(recuperadas.valor ?? 0),
+              porcentaje: Number(recuperadas.recordatorios ?? 0) > 0 ? (Number(recuperadas.recuperadas ?? 0) / Number(recuperadas.recordatorios)) * 100 : 0,
+              recordatorios: Number(recuperadas.recordatorios ?? 0),
+            },
+          }]
+        : [];
+
       return buildReportData(
         'pedidos-online', 'Pedidos online', 'pos', periodo,
         [
@@ -594,6 +613,7 @@ export const ventasReports: DefinicionModulo[] = [
           { titulo: '% Cancelación', valor: tasaCancelacion, formato: 'porcentaje' },
           { titulo: 'Total Envíos', valor: totalEnvios, formato: 'moneda' },
           { titulo: 'Total Propinas', valor: totalPropinas, formato: 'moneda' },
+          ...kpiRecuperadas,
         ],
         [
           { key: 'pedido', titulo: 'Pedido', tipo: 'texto' },

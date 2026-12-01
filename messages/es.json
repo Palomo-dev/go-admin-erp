@@ -35565,7 +35565,8 @@
       "sinExportar": "No tienes permiso para exportar.",
       "bloqueado": "No puedes abrir este reporte",
       "bloqueadoPlan": "Este reporte se activa al contratar el módulo.",
-      "bloqueadoAlcance": "Requiere acceso a todas las sucursales."
+      "bloqueadoAlcance": "Requiere acceso a todas las sucursales.",
+      "detalleRecuperadas": "{monto} · {pct} de {n, plural, one {# recordatorio} other {# recordatorios}}"
     },
     "favoritos": {
       "titulo": "{n} favoritos",

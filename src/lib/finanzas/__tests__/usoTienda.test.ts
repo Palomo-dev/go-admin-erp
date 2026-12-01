@@ -32,10 +32,13 @@ describe('«Cobrar dentro de la tienda» (settings.cobrar_en_tienda, sin migraci
     expect(CLAVE_COBRAR_EN_TIENDA).toBe('cobrar_en_tienda');
   });
 
-  test('solo Bold (bold_link) lo muestra por ahora', () => {
+  test('Bold (bold_link) y Wompi (wompi, wompi_co) lo muestran', () => {
     expect(admiteCobroEnTienda('bold_link')).toBe(true);
     expect(marcaCobroEnTienda('bold_link')).toBe('Bold');
-    for (const c of ['bold_qr', 'wompi_co', 'mp', 'cash', '', null, undefined, 'toString']) {
+    expect(admiteCobroEnTienda('wompi')).toBe(true);
+    expect(marcaCobroEnTienda('wompi')).toBe('Wompi');
+    expect(marcaCobroEnTienda('wompi_co')).toBe('Wompi');
+    for (const c of ['bold_qr', 'payu', 'cash', '', null, undefined, 'toString']) {
       expect(admiteCobroEnTienda(c)).toBe(false);
       expect(marcaCobroEnTienda(c)).toBe('');
     }

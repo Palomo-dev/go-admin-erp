@@ -19,7 +19,7 @@ import type { AjusteRecordatorio, TipoRecordatorio } from '@/lib/correo/recordat
  * Recordatorios con fila propia (Figma 3336:98648, D1): «Tu compra quedó pendiente» sale del envío
  * fijo y tiene su interruptor, prendido por defecto para no quitar nada.
  */
-const RECORDATORIOS_VISIBLES: readonly TipoRecordatorio[] = ['compra_pendiente'];
+const RECORDATORIOS_VISIBLES: readonly TipoRecordatorio[] = ['carrito', 'compra_pendiente'];
 
 /**
  * Configuración › POS › Avisos al cliente (Figma 464:241318): seis momentos

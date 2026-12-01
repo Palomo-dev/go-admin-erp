@@ -3,8 +3,9 @@
  *
  * «Cobrar dentro de la tienda» en el diálogo del método de pago (Figma «16 Sitio web» › «Pagar sin
  * salir de la tienda», pantalla 12; aprobado 2026-11-30, punto 1: Bold en ventana encima de la
- * tienda). Solo Bold lo muestra; viene prendido; apagado se guarda `settings.cobrar_en_tienda =
- * false` y la tienda redirige como antes. Las demás claves de `settings` se conservan.
+ * tienda; 2026-11-30 también Wompi en su Widget). Bold y Wompi lo muestran; viene prendido; apagado
+ * se guarda `settings.cobrar_en_tienda = false` y la tienda redirige como antes. Las demás claves de
+ * `settings` se conservan.
  */
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { renderConIdioma } from '@/test-utils/renderConIdioma';
@@ -84,8 +85,14 @@ test('Bold: guardado apagado, se abre apagado', () => {
   expect(screen.getByRole('switch', { name: 'Cobrar dentro de la tienda' }).getAttribute('aria-checked')).toBe('false');
 });
 
-test('otra pasarela (Wompi): sin interruptor y sin la clave al guardar', async () => {
-  abrir(metodo('wompi_co', { gateway: 'Wompi' }));
+test('Wompi: el mismo interruptor, prendido, con su marca', () => {
+  abrir(metodo('wompi', { gateway: 'Wompi' }));
+  expect(screen.getByRole('switch', { name: 'Cobrar dentro de la tienda' }).getAttribute('aria-checked')).toBe('true');
+  expect(screen.getByText(/Wompi se abre en una ventana encima de tu tienda/)).toBeTruthy();
+});
+
+test('otra pasarela (PayU): sin interruptor y sin la clave al guardar', async () => {
+  abrir(metodo('payu', { gateway: 'PayU' }));
   expect(screen.queryByRole('switch', { name: 'Cobrar dentro de la tienda' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
   await waitFor(() => expect(actualizaciones.length).toBe(1));

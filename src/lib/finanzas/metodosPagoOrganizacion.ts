@@ -77,13 +77,16 @@ export function claveErrorMetodoPago(error: unknown): ClaveErrorMetodoPago | nul
  * «Cobrar dentro de la tienda» (Figma «16 Sitio web» › «Pagar sin salir de la tienda», pantalla 12;
  * aprobado 2026-11-30): la pasarela se abre encima del checkout de la tienda en vez de llevar al
  * comprador a su página. Se guarda en `settings.cobrar_en_tienda` de la fila de la organización (sin
- * migración) y lo lee la tienda (goadmin-websites, lib/payments/boldVentana.ts). Prendido por
+ * migración) y lo lee la tienda (goadmin-websites, lib/payments/cobroEnTiendaServidor.ts). Prendido por
  * defecto: solo `false` lo apaga (y se cobra como antes, redirigiendo).
  */
 export const CLAVE_COBRAR_EN_TIENDA = 'cobrar_en_tienda';
 
-/** Métodos con el interruptor y la marca que ve el comercio: hoy solo el Botón de pagos de Bold. */
-export const PASARELAS_COBRO_EN_TIENDA: Readonly<Record<string, string>> = { bold_link: 'Bold' };
+/**
+ * Métodos con el interruptor y la marca que ve el comercio: el Botón de pagos de Bold (ventana encima
+ * de la tienda) y Wompi (su Widget encima de la tienda; códigos `wompi` y `wompi_co`).
+ */
+export const PASARELAS_COBRO_EN_TIENDA: Readonly<Record<string, string>> = { bold_link: 'Bold', wompi: 'Wompi', wompi_co: 'Wompi' };
 
 export function admiteCobroEnTienda(codigo: string | null | undefined): boolean {
   return Object.prototype.hasOwnProperty.call(PASARELAS_COBRO_EN_TIENDA, String(codigo ?? ''));

@@ -35564,7 +35564,8 @@
       "sinExportar": "You do not have permission to export.",
       "bloqueado": "You cannot open this report",
       "bloqueadoPlan": "This report turns on when the module is contracted.",
-      "bloqueadoAlcance": "It requires access to every branch."
+      "bloqueadoAlcance": "It requires access to every branch.",
+      "detalleRecuperadas": "{monto} · {pct} of {n, plural, one {# reminder} other {# reminders}}"
     },
     "favoritos": {
       "titulo": "{n} favorites",

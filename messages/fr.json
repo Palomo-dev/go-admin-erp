@@ -35564,7 +35564,8 @@
       "sinExportar": "Vous n'avez pas la permission d'exporter.",
       "bloqueado": "Vous ne pouvez pas ouvrir ce rapport",
       "bloqueadoPlan": "Ce rapport s'active en souscrivant le module.",
-      "bloqueadoAlcance": "Il exige l'accès à toutes les succursales."
+      "bloqueadoAlcance": "Il exige l'accès à toutes les succursales.",
+      "detalleRecuperadas": "{monto} · {pct} de {n, plural, one {# rappel} other {# rappels}}"
     },
     "favoritos": {
       "titulo": "{n} favoris",

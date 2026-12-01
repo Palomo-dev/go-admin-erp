@@ -278,6 +278,11 @@ export function VisorReporte({
                     <span key={k.titulo} className="rounded-xl border border-line bg-surface p-3">
                       <span className="block text-xs text-fg-secondary">{k.titulo}</span>
                       <span className="block text-lg font-semibold tabular-nums text-fg">{formato.valor(k.valor, k.formato)}</span>
+                      {k.detalle?.clave === 'recuperadas' && (
+                        <span className="block text-xs text-fg-secondary">
+                          {t('visor.detalleRecuperadas', { monto: formato.valor(k.detalle.monto, 'moneda'), pct: formato.porcentaje(k.detalle.porcentaje), n: k.detalle.recordatorios })}
+                        </span>
+                      )}
                       {variacion?.porcentaje != null && (
                         <span className={variacion.porcentaje >= 0 ? 'text-xs text-success-text' : 'text-xs text-danger-text'}>
                           {variacion.porcentaje >= 0 ? '↑ ' : '↓ '}

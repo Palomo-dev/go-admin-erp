@@ -35565,7 +35565,8 @@
       "sinExportar": "Você não tem permissão para exportar.",
       "bloqueado": "Você não pode abrir este relatório",
       "bloqueadoPlan": "Este relatório se ativa ao contratar o módulo.",
-      "bloqueadoAlcance": "Exige acesso a todas as filiais."
+      "bloqueadoAlcance": "Exige acesso a todas as filiais.",
+      "detalleRecuperadas": "{monto} · {pct} de {n, plural, one {# lembrete} other {# lembretes}}"
     },
     "favoritos": {
       "titulo": "{n} favoritos",

@@ -72,7 +72,12 @@ const PLANES = [
   { code: 'medida', name: 'A medida', max_modules: null, price_cop_month: 0, is_active: true, is_custom_enterprise: true, module_config: {} },
 ];
 
-function preparar({ plan = 'pro', cargo = null as string | null, accesoCargo = [] as { module_code: string; can_access: boolean; can_view: boolean }[] } = {}) {
+function preparar({
+  plan = 'pro',
+  cargo = null as string | null,
+  accesoCargo = [] as { module_code: string; can_access: boolean; can_view: boolean }[],
+  delTipo = [] as string[],
+} = {}) {
   const activos = ['pos', 'finance'].map((c) => ({ organization_id: ORG, module_code: c, is_active: true, modules: modulo(c) }));
   sesion = fakeTablas(
     {
@@ -87,6 +92,7 @@ function preparar({ plan = 'pro', cargo = null as string | null, accesoCargo = [
     },
     {
       fn_create_org_notification: () => 'n-1',
+      fn_modulos_del_tipo: (a) => (a.p_organization_id === ORG ? delTipo : []),
       check_user_permission: (a) => a.p_user_id === GESTOR && a.p_permission_code === 'hr.positions.edit',
     },
   );
@@ -177,6 +183,21 @@ describe('GET /api/modules/acceso — matriz causa × rol', () => {
     const { body } = await consultar('/app/crm');
     expect(body.acceso).toMatchObject({ causa: 'limite', puedeAvisar: true, plan: null, planesConCupo: [], opcionalesEncendidos: [] });
     expect(JSON.stringify(body.acceso)).not.toMatch(/Básico|Ultimate|"Pro"/);
+  });
+
+  it('módulo del tipo de la organización: se enciende aunque el plan no tenga cupo', async () => {
+    preparar({ plan: 'basico', delTipo: ['crm'] });
+    guion.roleId = 1;
+    const { body } = await consultar('/app/crm');
+    expect(body.acceso.causa).toBe('apagado');
+  });
+
+  it('módulo del tipo de la organización: no cuenta en el cupo usado', async () => {
+    preparar({ plan: 'basico', delTipo: ['pos'] });
+    guion.roleId = 1;
+    const { body } = await consultar('/app/crm');
+    expect(body.acceso.causa).toBe('apagado');
+    expect(body.acceso.plan).toEqual({ nombre: 'Básico', cupo: 2, usados: 1 });
   });
 
   it('sin plan → otroPlan', async () => {

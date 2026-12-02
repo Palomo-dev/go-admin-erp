@@ -37,7 +37,7 @@ import { clavePagina, hrefInicioModulo, moduloPorCodigo, paginasPropias } from '
 import { paginaActiva } from '@/lib/navigation/paginaActiva';
 import { moduloDeRuta, paginaDeRuta } from '@/lib/navigation/rutasModulos';
 import { defaultLocale, isValidLocale, type Locale } from '@/i18n/config';
-import { cupoOpcionales, estadoModulo, opcionalesActivos, type ContextoModulos, type ModuloBase, type PlanModulos } from './modulos';
+import { cupoOpcionales, esDelTipo, estadoModulo, opcionalesActivos, type ContextoModulos, type ModuloBase, type PlanModulos } from './modulos';
 import {
   TIPO_AVISO,
   bloqueoGate,
@@ -270,11 +270,18 @@ export async function resolverAccesoModulo(ctx: Ctx, rutaPedida: string, ahora: 
   const paginasCatalogo = (moduloPorCodigo(codigo)?.paginas ?? []).filter((p) => p.enMenu !== false).map((p) => p.href);
 
   if (bloqueo === 'modulo' && modulo) {
-    const plan = await leerPlanActual(getServiceClient(), ctx.organizationId);
-    const { data: planes } = await db
-      .from('plans')
-      .select('code, name, max_modules, price_cop_month, is_active, is_custom_enterprise, module_config');
-    const ctxModulos: ContextoModulos = { modulos: modulos as ModuloBase[], activos, plan, planes: (planes ?? []) as PlanModulos[] };
+    const [plan, { data: planes }, delTipo] = await Promise.all([
+      leerPlanActual(getServiceClient(), ctx.organizationId),
+      db.from('plans').select('code, name, max_modules, price_cop_month, is_active, is_custom_enterprise, module_config'),
+      moduleManagementService.getTypeModules(ctx.organizationId, db),
+    ]);
+    const ctxModulos: ContextoModulos = {
+      modulos: modulos as ModuloBase[],
+      activos,
+      plan,
+      planes: (planes ?? []) as PlanModulos[],
+      delTipo: new Set(delTipo),
+    };
     const causa = causaDeEstado(estadoModulo(modulo, ctxModulos));
     if (!causa) return VACIO(ctx, codigo, pagina);
     resultado.causa = causa;
@@ -291,7 +298,9 @@ export async function resolverAccesoModulo(ctx: Ctx, rutaPedida: string, ahora: 
           .map((p) => ({ codigo: p.code, nombre: p.name, cupo: p.max_modules == null ? null : Math.max(0, p.max_modules - basicos) }))
           .filter((p) => p.cupo === null || p.cupo > usados)
           .sort((a, b) => (a.cupo ?? Infinity) - (b.cupo ?? Infinity));
-        resultado.opcionalesEncendidos = ctxModulos.modulos.filter((m) => !m.is_core && activos.has(m.code)).map((m) => m.code);
+        resultado.opcionalesEncendidos = ctxModulos.modulos
+          .filter((m) => !m.is_core && activos.has(m.code) && !esDelTipo(ctxModulos, m.code))
+          .map((m) => m.code);
       }
     }
   } else if (bloqueo === 'cargo') {
@@ -430,17 +439,19 @@ export async function modulosNoUsados(ctx: Ctx): Promise<{ puedeEncender: boolea
   const puedeEncender = await hasOrgAdminOrPermission(ctx);
   if (!puedeEncender) return { puedeEncender, plan: null, modulos: [] };
   const db = ctx.supabase;
-  const [modulos, activosLista, plan, planes] = await Promise.all([
+  const [modulos, activosLista, plan, planes, delTipo] = await Promise.all([
     moduleManagementService.getAllModules(db),
     moduleManagementService.getActiveModules(ctx.organizationId, db),
     leerPlanActual(getServiceClient(), ctx.organizationId),
     db.from('plans').select('code, name, max_modules, price_cop_month, is_active, is_custom_enterprise, module_config'),
+    moduleManagementService.getTypeModules(ctx.organizationId, db),
   ]);
   const ctxModulos: ContextoModulos = {
     modulos: modulos as ModuloBase[],
     activos: new Set(activosLista.map((m) => m.code)),
     plan,
     planes: (planes.data ?? []) as PlanModulos[],
+    delTipo: new Set(delTipo),
   };
   const lista: ModuloNoUsado[] = [];
   for (const m of ctxModulos.modulos) {

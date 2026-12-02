@@ -61,6 +61,8 @@ interface Datos {
   activos: Set<string>;
   ocultas: Record<string, string[]>;
   planes: PlanModulos[];
+  /** Módulos del tipo de la organización: fuera del cupo del plan. */
+  delTipo: Set<string>;
 }
 
 function Modulos({ organizationId, pedidoRestablecer }: { organizationId: number; pedidoRestablecer: number }) {
@@ -86,17 +88,19 @@ function Modulos({ organizationId, pedidoRestablecer }: { organizationId: number
   const cargar = useCallback(async () => {
     setError(false);
     try {
-      const [modulos, ocultas, activos, planes] = await Promise.all([
+      const [modulos, ocultas, activos, planes, delTipo] = await Promise.all([
         moduleManagementService.getAllModules(),
         moduleManagementService.getHiddenModulePages(organizationId),
         moduleManagementService.getActiveModules(organizationId),
         supabase.from('plans').select('code, name, max_modules, price_cop_month, is_active, is_custom_enterprise, module_config'),
+        moduleManagementService.getTypeModules(organizationId),
       ]);
       setDatos({
         modulos,
         ocultas,
         activos: new Set(activos.map((m) => m.code)),
         planes: (planes.data ?? []) as PlanModulos[],
+        delTipo: new Set(delTipo),
       });
     } catch (e) {
       console.warn('[modulos] carga', e instanceof Error ? e.message : e);
@@ -133,7 +137,7 @@ function Modulos({ organizationId, pedidoRestablecer }: { organizationId: number
     [datos?.planes, cupo.datos?.plan?.codigo],
   );
   const ctx = useMemo(
-    () => (datos ? { modulos: datos.modulos, activos: datos.activos, plan: planActual, planes: datos.planes } : null),
+    () => (datos ? { modulos: datos.modulos, activos: datos.activos, plan: planActual, planes: datos.planes, delTipo: datos.delTipo } : null),
     [datos, planActual],
   );
 

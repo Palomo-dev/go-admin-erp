@@ -7,6 +7,7 @@ import {
   codigoCanonico,
   coincideModulo,
   cupoOpcionales,
+  esDelTipo,
   estadoModulo,
   moduloEnCatalogo,
   opcionalesActivos,
@@ -79,6 +80,24 @@ describe('módulos', () => {
     const lleno = { ...ctx, activos: new Set(['organizations', 'pos', 'inventory']) };
     const otro: ModuloBase = { code: 'crm', name: 'CRM', is_core: false };
     expect(estadoModulo(otro, { ...lleno, plan: { ...BASICO, module_config: { available_modules: ['pos', 'inventory', 'crm'] } } })).toEqual({ tipo: 'limite' });
+  });
+
+  test('módulos del tipo de la organización: fuera del cupo y sin importar el plan', () => {
+    const delTipo = new Set(['pos', 'memberships']);
+    const activos = new Set(['organizations', 'pos', 'inventory']);
+    // `pos` es del tipo: solo `inventory` ocupa cupo.
+    expect(opcionalesActivos({ modulos: MODULOS, activos, delTipo })).toBe(1);
+    expect(opcionalesActivos({ modulos: MODULOS, activos })).toBe(2);
+    // El alias viejo (`gym`) también cuenta como del tipo.
+    expect(esDelTipo({ delTipo }, 'gym')).toBe(true);
+    expect(esDelTipo({}, 'pos')).toBe(false);
+    // Sin cupo y sin plan, el del tipo sigue disponible; el que no es del tipo, no.
+    const lleno = { modulos: MODULOS, activos, plan: { ...BASICO, max_modules: 2 }, planes: PLANES, delTipo: new Set(['pos', 'pms_hotel']) };
+    expect(estadoModulo(MODULOS[3], lleno)).toEqual({ tipo: 'disponible' });
+    expect(estadoModulo(MODULOS[3], { ...lleno, plan: null })).toEqual({ tipo: 'disponible' });
+    expect(estadoModulo(MODULOS[3], { ...lleno, delTipo: new Set<string>() })).toEqual({ tipo: 'limite' });
+    // El del tipo apagado a propósito sigue apagado: no se prende solo.
+    expect(estadoModulo(MODULOS[1], { ...lleno, activos: new Set(['organizations']) })).toEqual({ tipo: 'disponible' });
   });
 
   test('agrupados por vertical: básicos primero, luego por sección del menú, otros al final', () => {

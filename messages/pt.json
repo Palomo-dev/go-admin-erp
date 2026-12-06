@@ -10590,7 +10590,102 @@
       "sinPrecio": "Sem preço",
       "sinImagen": "Sem imagem",
       "padreConVariantes": "Publicado por meio das variantes",
-      "padreInactivo": "O produto pai está inativo"
+      "padreInactivo": "O produto pai está inativo",
+      "excluidoOrganizacion": "Excluído pela organização"
+    },
+    "seleccion": {
+      "ayudaNoOculta": "Excluir um produto do feed NÃO o oculta nem o apaga da sua loja: ele continua ativo, visível e à venda, com preços, estoque, imagens e pedidos. Só muda o que a Meta (Facebook e Instagram) recebe.",
+      "llegaMeta": "As alterações chegam à Meta em menos de 1–2 horas.",
+      "noDisponible": "Product selection is not active on this account yet (a database update is pending). Meanwhile the feed works as always: every product that meets Meta's rules.",
+      "noDisponibleTitulo": "Product selection is not active yet",
+      "errorGuardar": "Could not save the feed selection",
+      "modo": "Which products go into the feed",
+      "modos": {
+        "todos_menos_excluidos": "Todos menos os excluídos",
+        "solo_seleccionados": "Somente os selecionados"
+      },
+      "modosAyuda": {
+        "todos_menos_excluidos": "Everything Meta can publish goes in, except what you mark as excluded.",
+        "solo_seleccionados": "Only the products you mark as included go in."
+      },
+      "modoGuardado": {
+        "todos_menos_excluidos": "The feed now carries all products except the excluded ones",
+        "solo_seleccionados": "The feed now carries only the selected products"
+      },
+      "confirmarModo": {
+        "boton": "Change mode",
+        "todos_menos_excluidos": {
+          "titulo": "Switch to «All except excluded»?",
+          "desc": "Every product Meta can publish will go into the feed, except those you excluded in this mode. The «Only selected» marks are kept in case you come back."
+        },
+        "solo_seleccionados": {
+          "titulo": "Switch to «Only selected»?",
+          "desc": "Only the products you mark as included in this mode will go into the feed. If you haven't marked any yet, Meta will receive an empty catalog. The «All except excluded» marks are kept in case you come back."
+        }
+      },
+      "conteo": "Entram {productos, plural, one {# produto} other {# produtos}} / {filas, plural, one {# linha} other {# linhas}} do feed",
+      "parcialesTitulo": "{n, plural, one {# product was} other {# products were}} left with loose variants",
+      "parcialesAyuda": "Only some of its variants go in: on Meta the product will show part of its options. Include or exclude the whole group if that wasn't intended.",
+      "parcialFila": "{nombre}: {incluidas} of {total} variants go in",
+      "grupoIncluir": "Include all",
+      "grupoExcluir": "Exclude all",
+      "vista": "View",
+      "vistas": {
+        "elegir": "Escolher produtos",
+        "entran": "Os que entram",
+        "excluidos": "Excluídos"
+      },
+      "buscar": "Search by name or SKU…",
+      "categoria": "Category",
+      "todasCategorias": "All categories",
+      "etiqueta": "Tag",
+      "todasEtiquetas": "All tags",
+      "alcanceMarcados": "Buttons apply to {n, plural, one {# marked product} other {# marked products}} (with all their variants).",
+      "alcanceFiltrados": "With nothing marked, buttons apply to {n, plural, one {# result} other {the # results}} of the filter (with all their variants).",
+      "incluir": "Incluir ({n})",
+      "excluir": "Excluir ({n})",
+      "quitarMarca": "Remover marca ({n})",
+      "marcarTodos": "Mark all results",
+      "entra": "Goes in · {n, plural, one {# row} other {# rows}}",
+      "noEntra": "Not going in",
+      "marcaIncluido": "Marked: included",
+      "marcaExcluido": "Marked: excluded",
+      "mostrando": "Showing {n} of {total}. Use search or filters to narrow down.",
+      "sinResultados": "No products match that filter.",
+      "restablecerTodo": "Clear all marks in this mode",
+      "restablecerTitulo": "Clear all marks?",
+      "restablecerDesc": {
+        "todos_menos_excluidos": "Every product Meta can publish goes back into the feed. Nothing changes in the store or the products.",
+        "solo_seleccionados": "All selected products are unmarked: Meta will receive an empty catalog until you mark others. Nothing changes in the store or the products."
+      },
+      "hecho": {
+        "incluir": "{n, plural, one {# product marked} other {# products marked}} as included in the feed",
+        "excluir": "{n, plural, one {# product marked} other {# products marked}} as excluded from the feed",
+        "restablecer": "{n, plural, one {Cleared the mark on # product} other {Cleared the mark on # products}}"
+      },
+      "arrastradas": "{n, plural, one {Includes # variant} other {Includes # variants}} of products with variants.",
+      "exportarExcel": "Exportar para Excel",
+      "hojaProductos": "Products going in",
+      "hojaFilas": "Feed rows (CSV)",
+      "columnas": {
+        "sku": "SKU",
+        "nombre": "Name",
+        "categoria": "Category",
+        "variantes": "Variants",
+        "filas": "Feed rows",
+        "precio": "Price"
+      }
+    },
+    "catalogo": {
+      "incluir": "Incluir no feed da Meta",
+      "quitar": "Remover do feed da Meta",
+      "hechoIncluir": "{n, plural, one {# product included} other {# products included}} in the Meta feed",
+      "hechoQuitar": "{n, plural, one {# product removed} other {# products removed}} from the Meta feed (still in your store)",
+      "arrastradas": "{n, plural, one {Includes # variant} other {Includes # variants}} of products with variants.",
+      "llegaMeta": "As alterações chegam à Meta em menos de 1–2 horas.",
+      "parciales": "{n, plural, one {# product was} other {# products were}} left with loose variants in the feed",
+      "noDisponible": "Feed product selection is not active yet",
+      "error": "Could not change the Meta feed"
     }
   },
   "productoDetalle": {

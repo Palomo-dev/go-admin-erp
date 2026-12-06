@@ -21,6 +21,10 @@
  * Lo que Meta no puede publicar se EXCLUYE con su motivo (el diálogo lo muestra).
  */
 
+import { decisionEfectiva, SELECCION_POR_DEFECTO, type GrupoParcial, type ModoSeleccionFeed, type SeleccionFeed } from './seleccionFeed';
+
+export type { GrupoParcial, ModoSeleccionFeed, SeleccionFeed } from './seleccionFeed';
+
 /** Columnas del CSV. Las 31 de siempre, en el mismo orden, más `additional_image_link` al final. */
 export const COLUMNAS_META = [
   'id',
@@ -101,7 +105,15 @@ export interface ContextoMeta {
   ahora?: Date;
 }
 
-export type MotivoExclusion = 'inactivo' | 'servicio' | 'sinPrecio' | 'sinImagen' | 'padreConVariantes' | 'padreInactivo';
+export type MotivoExclusion =
+  | 'inactivo'
+  | 'servicio'
+  | 'sinPrecio'
+  | 'sinImagen'
+  | 'padreConVariantes'
+  | 'padreInactivo'
+  /** La organización lo dejó fuera del feed (pestaña Productos de «Meta y canales» o el catálogo). */
+  | 'excluidoOrganizacion';
 
 export interface ProductoExcluido {
   id: number;
@@ -110,9 +122,40 @@ export interface ProductoExcluido {
   motivo: MotivoExclusion;
 }
 
+/**
+ * Un producto de primer nivel (simple o padre con sus variantes) visto desde el feed:
+ * lo que lista la pestaña Productos para elegir y la vista «Los que sí entran».
+ */
+export interface FamiliaFeed {
+  id: number;
+  sku: string;
+  nombre: string;
+  categoria: string | null;
+  etiquetas: string[];
+  /** Tiene variantes activas (sale por ellas). */
+  esPadre: boolean;
+  /** Filas que aporta al feed (0 = no entra). */
+  filas: number;
+  /** Variantes que entran (filas con `item_group_id`). */
+  variantes: number;
+  /** Precio vigente más bajo de sus filas, en la moneda del feed (0 si no entra). */
+  precio: number;
+  /** Ya con moneda y decimales del feed («100000 COP»); vacío si no entra. */
+  precioTexto: string;
+  /** Marca propia de la organización en el modo vigente (`null` = sin marca). */
+  marca: boolean | null;
+  /** Por qué no entra (o por qué no entra alguna variante), si aplica. */
+  motivo: MotivoExclusion | null;
+}
+
 export interface ResultadoFeedMeta {
   filas: FilaMeta[];
+  /** Mismo orden que `filas`: de qué producto sale cada una y su producto de primer nivel. */
+  origen: { productoId: number; raizId: number }[];
   excluidos: ProductoExcluido[];
+  familias: FamiliaFeed[];
+  /** Padres con variantes mezcladas por la selección (unas entran y otras no). */
+  gruposParciales: GrupoParcial[];
   resumen: {
     incluidos: number;
     excluidos: number;
@@ -120,6 +163,9 @@ export interface ResultadoFeedMeta {
     variantes: number;
     agotados: number;
     sinEnlace: boolean;
+    /** Productos de primer nivel que aportan al menos una fila. */
+    productos: number;
+    modo: ModoSeleccionFeed;
   };
 }
 
@@ -248,25 +294,52 @@ function fila(p: ProductoMeta, padre: ProductoMeta | null, ctx: ContextoMeta): F
   return r;
 }
 
+/** Precio vigente con el que sale la fila (el de la variante o, sin él, el del padre), en la moneda del feed. */
+function precioFila(p: ProductoMeta, padre: ProductoMeta | null, ctx: ContextoMeta): number {
+  return (p.precio > 0 ? p.precio : padre?.precio ?? 0) * (ctx.factor ?? 1);
+}
+
 /**
  * Filas del catálogo + excluidos con motivo. `productos` es la lista completa
  * de la organización (padres, simples y variantes, de cualquier estado); la
  * función decide.
+ *
+ * `seleccion` (opcional): lo que la organización eligió para el feed. Sin ella, o con
+ * el modo «todos menos los excluidos» y sin marcas, el resultado es exactamente el de
+ * siempre. Las reglas de Meta (activo, no servicio, precio, imagen) van primero: un
+ * producto que no las cumple conserva su motivo aunque la organización lo haya marcado.
  */
-export function construirFeedMeta(productos: ProductoMeta[], ctx: ContextoMeta): ResultadoFeedMeta {
+export function construirFeedMeta(productos: ProductoMeta[], ctx: ContextoMeta, seleccion: SeleccionFeed = SELECCION_POR_DEFECTO): ResultadoFeedMeta {
   const porId = new Map(productos.map((p) => [p.id, p]));
   const hijos = new Map<number, ProductoMeta[]>();
   for (const p of productos) {
     if (p.parent_product_id == null) continue;
     hijos.set(p.parent_product_id, [...(hijos.get(p.parent_product_id) ?? []), p]);
   }
+  const padreDe = (id: number) => porId.get(id)?.parent_product_id ?? null;
   const activo = (p: ProductoMeta) => (p.status ?? 'active') === 'active';
   const filas: FilaMeta[] = [];
+  const origen: ResultadoFeedMeta['origen'] = [];
   const excluidos: ProductoExcluido[] = [];
-  const excluir = (p: ProductoMeta, motivo: MotivoExclusion) => excluidos.push({ id: p.id, sku: p.sku, nombre: p.name, motivo });
+  const familias: FamiliaFeed[] = [];
+  // Por padre directo: variantes que entran y variantes que la organización dejó fuera.
+  const mezcla = new Map<number, { padre: ProductoMeta; incluidas: number; excluidas: number }>();
   let variantes = 0;
+  let familia: FamiliaFeed | null = null;
 
-  const evaluar = (p: ProductoMeta, padre: ProductoMeta | null) => {
+  const excluir = (p: ProductoMeta, motivo: MotivoExclusion) => {
+    excluidos.push({ id: p.id, sku: p.sku, nombre: p.name, motivo });
+    if (familia && motivo !== 'padreConVariantes' && !familia.motivo) familia.motivo = motivo;
+  };
+  const contarMezcla = (padre: ProductoMeta | null, entra: boolean) => {
+    if (!padre) return;
+    const m = mezcla.get(padre.id) ?? { padre, incluidas: 0, excluidas: 0 };
+    if (entra) m.incluidas++;
+    else m.excluidas++;
+    mezcla.set(padre.id, m);
+  };
+
+  const evaluar = (p: ProductoMeta, padre: ProductoMeta | null, raiz: ProductoMeta) => {
     if (!activo(p)) return excluir(p, 'inactivo');
     if (padre && !activo(padre)) return excluir(p, 'padreInactivo');
     if ((p.product_type ?? padre?.product_type) === 'service') return excluir(p, 'servicio');
@@ -274,30 +347,68 @@ export function construirFeedMeta(productos: ProductoMeta[], ctx: ContextoMeta):
     if (!(precio > 0)) return excluir(p, 'sinPrecio');
     const imagenes = p.imagenes.length ? p.imagenes : padre?.imagenes ?? [];
     if (!imagenes.length) return excluir(p, 'sinImagen');
+    if (!decisionEfectiva(p.id, padreDe, seleccion)) {
+      contarMezcla(padre, false);
+      return excluir(p, 'excluidoOrganizacion');
+    }
+    contarMezcla(padre, true);
     filas.push(fila(p, padre, ctx));
+    origen.push({ productoId: p.id, raizId: raiz.id });
     if (padre) variantes++;
+    if (familia) {
+      familia.filas++;
+      if (padre) familia.variantes++;
+      const valor = precioFila(p, padre, ctx);
+      if (familia.precio === 0 || valor < familia.precio) familia.precio = valor;
+    }
   };
 
   for (const p of productos) {
     if (p.parent_product_id != null && porId.has(p.parent_product_id)) continue; // se evalúa con su padre
     const propios = hijos.get(p.id) ?? [];
     const hijosActivos = propios.filter(activo);
+    familia = {
+      id: p.id,
+      sku: p.sku,
+      nombre: p.name,
+      categoria: p.categoria,
+      etiquetas: p.etiquetas,
+      esPadre: hijosActivos.length > 0 && activo(p),
+      filas: 0,
+      variantes: 0,
+      precio: 0,
+      precioTexto: '',
+      marca: seleccion.decisiones.get(p.id) ?? null,
+      motivo: null,
+    };
     if (hijosActivos.length > 0 && activo(p)) {
       excluir(p, 'padreConVariantes');
       // Sin fotos propias, el padre presta las de sus variantes activas.
       const padre = p.imagenes.length > 0 ? p : { ...p, imagenes: imagenesDeVariantes(hijosActivos) };
-      for (const h of propios) evaluar(h, padre);
+      for (const h of propios) evaluar(h, padre, p);
     } else {
-      evaluar(p, null);
-      for (const h of propios) evaluar(h, p);
+      evaluar(p, null, p);
+      for (const h of propios) evaluar(h, p, p);
     }
+    if (familia.filas > 0) familia.precioTexto = formatearPrecioMeta(familia.precio, ctx.moneda, ctx.decimales);
+    familias.push(familia);
+    familia = null;
   }
+
+  const gruposParciales: GrupoParcial[] = [];
+  for (const m of mezcla.values()) {
+    if (m.incluidas > 0 && m.excluidas > 0) gruposParciales.push({ id: m.padre.id, sku: m.padre.sku, nombre: m.padre.name, incluidas: m.incluidas, excluidas: m.excluidas });
+  }
+  gruposParciales.sort((a, b) => a.nombre.localeCompare(b.nombre));
 
   const porMotivo: Partial<Record<MotivoExclusion, number>> = {};
   for (const e of excluidos) porMotivo[e.motivo] = (porMotivo[e.motivo] ?? 0) + 1;
   return {
     filas,
+    origen,
     excluidos,
+    familias,
+    gruposParciales,
     resumen: {
       incluidos: filas.length,
       excluidos: excluidos.filter((e) => e.motivo !== 'padreConVariantes').length,
@@ -305,6 +416,8 @@ export function construirFeedMeta(productos: ProductoMeta[], ctx: ContextoMeta):
       variantes,
       agotados: filas.filter((f) => f.availability === 'out of stock').length,
       sinEnlace: !ctx.dominio,
+      productos: familias.filter((f) => f.filas > 0).length,
+      modo: seleccion.modo,
     },
   };
 }

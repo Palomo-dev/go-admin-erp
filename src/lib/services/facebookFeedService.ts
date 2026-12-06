@@ -4,7 +4,12 @@
  * - `generateFacebookFeedCSV(org, moneda?)`: el CSV del feed público por token
  *   y de la exportación con sesión. Mismo generador para ambos (formato en
  *   `facebookCatalog/formatoMeta.ts`, fuente única).
- * - `diagnosticarFeed(org, moneda?)`: incluidos, excluidos y por qué.
+ * - Diagnóstico (`generarFeedMeta` → resumen, excluidos con motivo, familias): el
+ *   mismo generador, así que respeta la misma selección que el CSV y el feed.
+ * - Selección de productos del feed (`cargarSeleccionFeed`, `guardarSeleccionFeed`,
+ *   `guardarModoSeleccionFeed`): modo en `organization_preferences.settings`
+ *   (`facebook_feed_seleccion_modo`) y marcas por producto en `product_feed_selections`.
+ *   Si la tabla todavía no existe (migración sin aplicar), el feed sale como siempre.
  * - Token por organización en `organization_preferences.settings`
  *   (`facebook_feed_token`, `facebook_feed_token_created_at`) y última lectura
  *   del feed (`facebook_feed_last_read`).
@@ -28,6 +33,17 @@ import {
   type ProductoMeta,
   type ResultadoFeedMeta,
 } from '@/lib/services/facebookCatalog/formatoMeta';
+import {
+  CANAL_META,
+  CLAVE_MODO_SELECCION,
+  MODO_SELECCION_POR_DEFECTO,
+  conDescendientes,
+  gruposParciales,
+  modoDesdeAjustes,
+  type GrupoParcial,
+  type ModoSeleccionFeed,
+  type SeleccionFeed,
+} from '@/lib/services/facebookCatalog/seleccionFeed';
 
 /** @deprecated usar `COLUMNAS_META` de `facebookCatalog/formatoMeta`. */
 export const FACEBOOK_CATALOG_HEADERS: readonly string[] = COLUMNAS_META;
@@ -196,24 +212,249 @@ export interface FeedGenerado extends ResultadoFeedMeta {
   moneda: string;
   monedaBase: string;
   rateDate?: string;
+  /** `false` si la selección de productos no está activa (migración sin aplicar). */
+  seleccionDisponible: boolean;
 }
 
 export async function generarFeedMeta(organizationId: number, monedaDestino?: string | null): Promise<FeedGenerado> {
   const sb = db();
-  const [moneda, productos, dominio, nombre] = await Promise.all([
+  const [moneda, productos, dominio, nombre, seleccion] = await Promise.all([
     resolverMonedaFeed(organizationId, monedaDestino, sb),
     cargarProductosMeta(organizationId, sb),
     dominioVerificado(organizationId, sb),
     nombreOrganizacion(organizationId, sb),
+    cargarSeleccionFeed(organizationId, sb),
   ]);
-  const resultado = construirFeedMeta(productos, {
+  const resultado = construirFeedMeta(
+    productos,
+    {
+      moneda: moneda.moneda,
+      decimales: moneda.decimales,
+      factor: moneda.factor,
+      dominio,
+      nombreOrganizacion: nombre,
+    },
+    seleccion.seleccion,
+  );
+  return {
+    ...resultado,
+    csv: csvMeta(resultado.filas),
     moneda: moneda.moneda,
-    decimales: moneda.decimales,
-    factor: moneda.factor,
-    dominio,
-    nombreOrganizacion: nombre,
-  });
-  return { ...resultado, csv: csvMeta(resultado.filas), moneda: moneda.moneda, monedaBase: moneda.monedaBase, rateDate: moneda.rateDate };
+    monedaBase: moneda.monedaBase,
+    rateDate: moneda.rateDate,
+    seleccionDisponible: seleccion.disponible,
+  };
+}
+
+// ─── Selección de productos del feed ────────────────────────────────────────
+
+/** Tabla de marcas por producto (migración `20261206150000_feed_meta_seleccion_productos`). */
+const TABLA_SELECCION = 'product_feed_selections';
+
+export class SeleccionNoDisponibleError extends Error {
+  code = 'SELECCION_NO_DISPONIBLE' as const;
+  constructor() {
+    super('La selección de productos del feed todavía no está activa: falta aplicar la migración «product_feed_selections».');
+    this.name = 'SeleccionNoDisponibleError';
+  }
+}
+
+export class ProductosAjenosError extends Error {
+  code = 'FOREIGN_PRODUCTS' as const;
+  constructor(public cantidad: number) {
+    super(`${cantidad} producto(s) no son de esta organización`);
+    this.name = 'ProductosAjenosError';
+  }
+}
+
+export interface SeleccionCargada {
+  seleccion: SeleccionFeed;
+  /** `false` si la tabla no existe o no se pudo leer: el feed sale en el modo por defecto. */
+  disponible: boolean;
+  /** Modo guardado en la organización (aunque la tabla no esté disponible). */
+  modoGuardado: ModoSeleccionFeed;
+}
+
+async function leerMarcas(organizationId: number, modo: ModoSeleccionFeed, sb: SupabaseClient): Promise<Map<number, boolean>> {
+  const marcas = new Map<number, boolean>();
+  for (let desde = 0; ; desde += PAGINA) {
+    const { data, error } = await sb
+      .from(TABLA_SELECCION)
+      .select('product_id, included')
+      .eq('organization_id', organizationId)
+      .eq('channel', CANAL_META)
+      .eq('mode', modo)
+      .order('product_id', { ascending: true })
+      .range(desde, desde + PAGINA - 1);
+    if (error) throw new SeleccionNoDisponibleError();
+    const pagina = (data ?? []) as { product_id: number; included: boolean }[];
+    for (const f of pagina) marcas.set(Number(f.product_id), !!f.included);
+    if (pagina.length < PAGINA) break;
+  }
+  return marcas;
+}
+
+/**
+ * Modo y marcas de la organización. Nunca rompe el feed: si la tabla no existe o
+ * falla, devuelve el modo por defecto sin marcas (= el feed de siempre).
+ */
+export async function cargarSeleccionFeed(organizationId: number, sb: SupabaseClient = db()): Promise<SeleccionCargada> {
+  let modoGuardado: ModoSeleccionFeed = MODO_SELECCION_POR_DEFECTO;
+  try {
+    const { ajustes } = await leerAjustes(organizationId, sb);
+    modoGuardado = modoDesdeAjustes(ajustes);
+  } catch (err) {
+    console.warn('[facebookFeed] No se pudo leer el modo de selección:', err instanceof Error ? err.message : err);
+  }
+  try {
+    const decisiones = await leerMarcas(organizationId, modoGuardado, sb);
+    return { seleccion: { modo: modoGuardado, decisiones }, disponible: true, modoGuardado };
+  } catch (err) {
+    if (!(err instanceof SeleccionNoDisponibleError)) console.warn('[facebookFeed] No se pudo leer la selección del feed:', err instanceof Error ? err.message : err);
+    return { seleccion: { modo: MODO_SELECCION_POR_DEFECTO, decisiones: new Map() }, disponible: false, modoGuardado };
+  }
+}
+
+interface NodoSeleccion {
+  id: number;
+  parent_product_id: number | null;
+  sku: string | null;
+  name: string | null;
+  status: string | null;
+}
+
+/** Estructura padre/variantes de la organización (sin eliminados), solo lo necesario para marcar. */
+async function cargarEstructura(organizationId: number, sb: SupabaseClient): Promise<NodoSeleccion[]> {
+  const nodos: NodoSeleccion[] = [];
+  for (let desde = 0; ; desde += PAGINA) {
+    const { data, error } = await sb
+      .from('products')
+      .select('id, parent_product_id, sku, name, status')
+      .eq('organization_id', organizationId)
+      .neq('status', 'deleted')
+      .order('id', { ascending: true })
+      .range(desde, desde + PAGINA - 1);
+    if (error) throw new Error(error.message);
+    const pagina = (data ?? []) as NodoSeleccion[];
+    nodos.push(...pagina);
+    if (pagina.length < PAGINA) break;
+  }
+  return nodos;
+}
+
+/** Comprueba que la tabla exista (lectura de 0 filas). */
+async function seleccionDisponible(sb: SupabaseClient): Promise<boolean> {
+  const { error } = await sb.from(TABLA_SELECCION).select('product_id').limit(1);
+  return !error;
+}
+
+/**
+ * Cambia el modo de la organización. Exige la tabla: sin ella, «Solo los
+ * seleccionados» dejaría el feed vacío.
+ */
+export async function guardarModoSeleccionFeed(organizationId: number, modo: ModoSeleccionFeed): Promise<{ modo: ModoSeleccionFeed }> {
+  const sb = db();
+  if (!(await seleccionDisponible(sb))) throw new SeleccionNoDisponibleError();
+  await guardarAjustes(organizationId, { [CLAVE_MODO_SELECCION]: modo }, sb);
+  return { modo };
+}
+
+export type AccionSeleccionFeed = 'incluir' | 'excluir' | 'restablecer';
+
+export interface ResultadoGuardarSeleccion {
+  modo: ModoSeleccionFeed;
+  accion: AccionSeleccionFeed;
+  /** Productos pedidos (de esta organización). */
+  pedidos: number;
+  /** Filas marcadas o desmarcadas, contando las variantes arrastradas. */
+  afectados: number;
+  /** Variantes añadidas por arrastre (marcar un padre marca todas sus variantes). */
+  arrastrados: number;
+  /** Padres que, tras el cambio, quedan con variantes mezcladas (unas entran y otras no). */
+  gruposParciales: GrupoParcial[];
+}
+
+const LOTE_ESCRITURA = 500;
+
+/**
+ * Marca (incluir/excluir) o quita la marca (restablecer) de productos en el modo
+ * vigente de la organización. Los padres arrastran a todas sus variantes, de todos
+ * los niveles. `todos: true` con `restablecer` borra todas las marcas del modo.
+ *
+ * Solo escribe en `product_feed_selections` (filtrado por `organization_id`): nunca
+ * toca el producto, su estado, la tienda web, precios, stock, imágenes ni pedidos.
+ */
+export async function guardarSeleccionFeed(
+  organizationId: number,
+  accion: AccionSeleccionFeed,
+  productIds: readonly number[],
+  opciones: { todos?: boolean; userId?: string | null } = {},
+): Promise<ResultadoGuardarSeleccion> {
+  const sb = db();
+  if (!(await seleccionDisponible(sb))) throw new SeleccionNoDisponibleError();
+  const { ajustes } = await leerAjustes(organizationId, sb);
+  const modo = modoDesdeAjustes(ajustes);
+  const estructura = await cargarEstructura(organizationId, sb);
+  const propios = new Set(estructura.map((n) => n.id));
+
+  if (accion === 'restablecer' && opciones.todos) {
+    const { error, count } = await sb
+      .from(TABLA_SELECCION)
+      .delete({ count: 'exact' })
+      .eq('organization_id', organizationId)
+      .eq('channel', CANAL_META)
+      .eq('mode', modo);
+    if (error) throw new Error(error.message);
+    return { modo, accion, pedidos: 0, afectados: count ?? 0, arrastrados: 0, gruposParciales: [] };
+  }
+
+  const pedidos = Array.from(new Set(productIds.filter((id) => Number.isInteger(id) && id > 0)));
+  const ajenos = pedidos.filter((id) => !propios.has(id));
+  if (ajenos.length) throw new ProductosAjenosError(ajenos.length);
+  const ids = conDescendientes(pedidos, estructura);
+
+  if (accion === 'restablecer') {
+    for (let i = 0; i < ids.length; i += LOTE_ESCRITURA) {
+      const { error } = await sb
+        .from(TABLA_SELECCION)
+        .delete()
+        .eq('organization_id', organizationId)
+        .eq('channel', CANAL_META)
+        .eq('mode', modo)
+        .in('product_id', ids.slice(i, i + LOTE_ESCRITURA));
+      if (error) throw new Error(error.message);
+    }
+  } else {
+    const ahora = new Date().toISOString();
+    const filas = ids.map((product_id) => ({
+      organization_id: organizationId,
+      channel: CANAL_META,
+      mode: modo,
+      product_id,
+      included: accion === 'incluir',
+      updated_by: opciones.userId ?? null,
+      updated_at: ahora,
+    }));
+    for (let i = 0; i < filas.length; i += LOTE_ESCRITURA) {
+      const { error } = await sb.from(TABLA_SELECCION).upsert(filas.slice(i, i + LOTE_ESCRITURA), { onConflict: 'organization_id,channel,mode,product_id' });
+      if (error) throw new Error(error.message);
+    }
+  }
+
+  // Aviso de variantes sueltas: solo los grupos tocados por este cambio.
+  const marcas = await leerMarcas(organizationId, modo, sb);
+  const tocados = new Set<number>();
+  const porId = new Map(estructura.map((n) => [n.id, n]));
+  for (const id of ids) {
+    let actual = porId.get(id)?.parent_product_id ?? null;
+    while (actual != null && !tocados.has(actual)) {
+      tocados.add(actual);
+      actual = porId.get(actual)?.parent_product_id ?? null;
+    }
+    tocados.add(id);
+  }
+  const parciales = gruposParciales(estructura, { modo, decisiones: marcas }).filter((g) => tocados.has(g.id));
+  return { modo, accion, pedidos: pedidos.length, afectados: ids.length, arrastrados: ids.length - pedidos.length, gruposParciales: parciales };
 }
 
 /** Compatibilidad con la firma anterior (la usa la ruta del feed). */

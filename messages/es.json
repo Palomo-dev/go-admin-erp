@@ -17927,7 +17927,102 @@
       "sinPrecio": "Sin precio",
       "sinImagen": "Sin imagen",
       "padreConVariantes": "Sale por sus variantes",
-      "padreInactivo": "Su producto padre está inactivo"
+      "padreInactivo": "Su producto padre está inactivo",
+      "excluidoOrganizacion": "Excluido por la organización"
+    },
+    "seleccion": {
+      "ayudaNoOculta": "Excluir un producto del feed NO lo oculta ni lo borra de tu tienda: sigue activo, visible y a la venta, con sus precios, stock, imágenes y pedidos (contraentrega, Efecty y demás siguen su curso). Solo cambia lo que recibe Meta (Facebook e Instagram).",
+      "llegaMeta": "Los cambios llegan a Meta en menos de 1–2 horas.",
+      "noDisponible": "La selección de productos todavía no está activa en esta cuenta (falta aplicar la actualización de la base de datos). Mientras tanto el feed sale como siempre: todos los productos que cumplen las reglas de Meta.",
+      "noDisponibleTitulo": "La selección de productos todavía no está activa",
+      "errorGuardar": "No se pudo guardar la selección del feed",
+      "modo": "Qué productos entran al feed",
+      "modos": {
+        "todos_menos_excluidos": "Todos menos los excluidos",
+        "solo_seleccionados": "Solo los seleccionados"
+      },
+      "modosAyuda": {
+        "todos_menos_excluidos": "Entra todo lo que Meta puede publicar, salvo lo que marques como excluido.",
+        "solo_seleccionados": "Solo entran los productos que marques como incluidos."
+      },
+      "modoGuardado": {
+        "todos_menos_excluidos": "El feed lleva ahora todos los productos menos los excluidos",
+        "solo_seleccionados": "El feed lleva ahora solo los productos seleccionados"
+      },
+      "confirmarModo": {
+        "boton": "Cambiar modo",
+        "todos_menos_excluidos": {
+          "titulo": "¿Pasar a «Todos menos los excluidos»?",
+          "desc": "Entrarán al feed todos los productos que Meta puede publicar, salvo los que hayas excluido en este modo. Las marcas de «Solo los seleccionados» se guardan por si vuelves."
+        },
+        "solo_seleccionados": {
+          "titulo": "¿Pasar a «Solo los seleccionados»?",
+          "desc": "Solo entrarán al feed los productos que marques como incluidos en este modo. Si aún no has marcado ninguno, Meta recibirá el catálogo vacío. Las marcas de «Todos menos los excluidos» se guardan por si vuelves."
+        }
+      },
+      "conteo": "Entran {productos, plural, one {# producto} other {# productos}} / {filas, plural, one {# fila} other {# filas}} del feed",
+      "parcialesTitulo": "{n, plural, one {# producto quedó} other {# productos quedaron}} con variantes sueltas",
+      "parcialesAyuda": "Entran solo algunas de sus variantes: en Meta el producto saldrá con parte de sus opciones. Incluye o excluye el grupo completo si no era lo que querías.",
+      "parcialFila": "{nombre}: entran {incluidas} de {total} variantes",
+      "grupoIncluir": "Incluir todas",
+      "grupoExcluir": "Excluir todas",
+      "vista": "Vista",
+      "vistas": {
+        "elegir": "Elegir productos",
+        "entran": "Los que sí entran",
+        "excluidos": "Excluidos"
+      },
+      "buscar": "Buscar por nombre o SKU…",
+      "categoria": "Categoría",
+      "todasCategorias": "Todas las categorías",
+      "etiqueta": "Etiqueta",
+      "todasEtiquetas": "Todas las etiquetas",
+      "alcanceMarcados": "Los botones se aplican a {n, plural, one {# producto marcado} other {# productos marcados}} (con todas sus variantes).",
+      "alcanceFiltrados": "Sin productos marcados, los botones se aplican a {n, plural, one {# resultado} other {los # resultados}} del filtro (con todas sus variantes).",
+      "incluir": "Incluir ({n})",
+      "excluir": "Excluir ({n})",
+      "quitarMarca": "Quitar marca ({n})",
+      "marcarTodos": "Marcar todos los resultados",
+      "entra": "Entra · {n, plural, one {# fila} other {# filas}}",
+      "noEntra": "No entra",
+      "marcaIncluido": "Marcado: incluido",
+      "marcaExcluido": "Marcado: excluido",
+      "mostrando": "Mostrando {n} de {total}. Usa el buscador o los filtros para acotar.",
+      "sinResultados": "No hay productos con ese filtro.",
+      "restablecerTodo": "Quitar todas las marcas de este modo",
+      "restablecerTitulo": "¿Quitar todas las marcas?",
+      "restablecerDesc": {
+        "todos_menos_excluidos": "Vuelven a entrar al feed todos los productos que Meta puede publicar. No cambia nada en la tienda ni en los productos.",
+        "solo_seleccionados": "Se desmarcan todos los productos seleccionados: Meta recibirá el catálogo vacío hasta que marques otros. No cambia nada en la tienda ni en los productos."
+      },
+      "hecho": {
+        "incluir": "{n, plural, one {# producto marcado} other {# productos marcados}} como incluidos en el feed",
+        "excluir": "{n, plural, one {# producto marcado} other {# productos marcados}} como excluidos del feed",
+        "restablecer": "{n, plural, one {Se quitó la marca a # producto} other {Se quitó la marca a # productos}}"
+      },
+      "arrastradas": "{n, plural, one {Incluye # variante} other {Incluye # variantes}} de los productos con variantes.",
+      "exportarExcel": "Exportar a Excel",
+      "hojaProductos": "Productos que entran",
+      "hojaFilas": "Filas del feed (CSV)",
+      "columnas": {
+        "sku": "SKU",
+        "nombre": "Nombre",
+        "categoria": "Categoría",
+        "variantes": "Variantes",
+        "filas": "Filas del feed",
+        "precio": "Precio"
+      }
+    },
+    "catalogo": {
+      "incluir": "Incluir en el feed de Meta",
+      "quitar": "Quitar del feed de Meta",
+      "hechoIncluir": "{n, plural, one {# producto incluido} other {# productos incluidos}} en el feed de Meta",
+      "hechoQuitar": "{n, plural, one {# producto quitado} other {# productos quitados}} del feed de Meta (sigue en tu tienda)",
+      "arrastradas": "{n, plural, one {Incluye # variante} other {Incluye # variantes}} de los productos con variantes.",
+      "llegaMeta": "Los cambios llegan a Meta en menos de 1–2 horas.",
+      "parciales": "{n, plural, one {# producto quedó} other {# productos quedaron}} con variantes sueltas en el feed",
+      "noDisponible": "La selección de productos del feed todavía no está activa",
+      "error": "No se pudo cambiar el feed de Meta"
     }
   },
   "productoDetalle": {

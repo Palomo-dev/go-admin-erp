@@ -2,16 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { AlertTriangle, Check, Copy, Download, ExternalLink, Link2, Loader2, RefreshCw, Share2, Info, EyeOff } from 'lucide-react';
+import { AlertTriangle, Check, Copy, Download, ExternalLink, Link2, Loader2, RefreshCw, Share2, Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from '@/components/ui/use-toast';
-import { FormField, KpiStrip, PanelAdaptable, SearchInput, StatCard, TabBar, idPanel, idPestana } from '@/components/kit';
+import { FormField, PanelAdaptable, TabBar, idPanel, idPestana } from '@/components/kit';
 import { useFormatDate } from '@/lib/context/OrganizationTimezoneContext';
 import { formatPlainDate } from '@/lib/utils/dateDisplay';
-import { normalizarNombre } from '@/lib/inventario/importacion/texto';
+import { SeleccionFeedMeta, type ResumenSeleccion } from './SeleccionFeedMeta';
 
 /**
  * «Meta y canales» (Figma `09-meta`): feed por URL para Commerce Manager y
@@ -20,7 +20,9 @@ import { normalizarNombre } from '@/lib/inventario/importacion/texto';
  *
  * Todo pasa por el servidor con la organización de la sesión:
  *   - `/api/facebook-feed/token` (token, monedas, moneda por defecto, regenerar);
- *   - `/api/inventario/productos/facebook` (CSV y diagnóstico, mismo generador que el feed).
+ *   - `/api/inventario/productos/facebook` (CSV y diagnóstico, mismo generador que el feed);
+ *   - pestaña Productos (`SeleccionFeedMeta`): qué productos entran al feed (modo y marcas por
+ *     organización, `/api/inventario/productos/facebook/seleccion`).
  */
 export type PestanaMeta = 'feed' | 'exportar' | 'productos';
 
@@ -46,12 +48,6 @@ interface ConfigFeed {
   rate_date: string | null;
   default_currency: string | null;
   base_currency: string;
-}
-
-interface Diagnostico {
-  moneda: string;
-  resumen: { incluidos: number; excluidos: number; porMotivo: Record<string, number>; variantes: number; agotados: number; sinEnlace: boolean };
-  excluidos: { id: number; sku: string; nombre: string; motivo: string }[];
 }
 
 async function pedir<T>(url: string, orgId: number | undefined, init?: RequestInit): Promise<T> {
@@ -102,9 +98,8 @@ export function FacebookFeedDialog({ open, onOpenChange, organizationId, pestana
   const [guardandoMoneda, setGuardandoMoneda] = useState(false);
   const [monedaExport, setMonedaExport] = useState<string>('');
   const [exportando, setExportando] = useState(false);
-  const [diag, setDiag] = useState<Diagnostico | null>(null);
-  const [cargandoDiag, setCargandoDiag] = useState(false);
-  const [busqueda, setBusqueda] = useState('');
+  // Resumen de la pestaña Productos (contador de la pestaña); lo calcula `SeleccionFeedMeta`.
+  const [resumenProductos, setResumenProductos] = useState<ResumenSeleccion | null>(null);
 
   useEffect(() => {
     if (open) setPestana(pestanaInicial);
@@ -127,22 +122,6 @@ export function FacebookFeedDialog({ open, onOpenChange, organizationId, pestana
   useEffect(() => {
     if (open && !config) void cargar();
   }, [open, config, cargar]);
-
-  const cargarDiagnostico = useCallback(async () => {
-    setCargandoDiag(true);
-    try {
-      const moneda = monedaExport ? `&currency=${encodeURIComponent(monedaExport)}` : '';
-      setDiag(await pedir<Diagnostico>(`/api/inventario/productos/facebook?formato=resumen${moneda}`, organizationId));
-    } catch (e) {
-      toast({ variant: 'destructive', title: t('errores.diagnostico'), description: e instanceof Error ? e.message : String(e) });
-    } finally {
-      setCargandoDiag(false);
-    }
-  }, [organizationId, monedaExport, t]);
-
-  useEffect(() => {
-    if (open && pestana === 'productos' && !diag && !cargandoDiag) void cargarDiagnostico();
-  }, [open, pestana, diag, cargandoDiag, cargarDiagnostico]);
 
   const origen = typeof window !== 'undefined' ? window.location.origin : '';
   const urlFeed = (moneda?: string) =>
@@ -207,11 +186,6 @@ export function FacebookFeedDialog({ open, onOpenChange, organizationId, pestana
     }
   };
 
-  const excluidosFiltrados = useMemo(() => {
-    const q = normalizarNombre(busqueda);
-    return (diag?.excluidos ?? []).filter((e) => !q || normalizarNombre(`${e.nombre} ${e.sku}`).includes(q));
-  }, [diag, busqueda]);
-
   const selectorMoneda = (valor: string, onChange: (v: string) => void, id: string, deshabilitado?: boolean) => (
     <Select value={valor || undefined} onValueChange={onChange} disabled={deshabilitado}>
       <SelectTrigger id={id}>
@@ -246,7 +220,7 @@ export function FacebookFeedDialog({ open, onOpenChange, organizationId, pestana
             pestanas={[
               { valor: 'feed', etiqueta: t('pestanas.feed') },
               { valor: 'exportar', etiqueta: t('pestanas.exportar') },
-              { valor: 'productos', etiqueta: t('pestanas.productos'), contador: diag ? diag.resumen.incluidos : undefined },
+              { valor: 'productos', etiqueta: t('pestanas.productos'), contador: resumenProductos ? resumenProductos.incluidos : undefined },
             ]}
           />
         }
@@ -333,7 +307,7 @@ export function FacebookFeedDialog({ open, onOpenChange, organizationId, pestana
             {pestana === 'exportar' && (
               <div role="tabpanel" id={idPanel('meta', 'exportar')} aria-labelledby={idPestana('meta', 'exportar')} className="flex flex-col gap-4">
                 <p className="text-sm text-fg-secondary">{t('exportar.descripcion')}</p>
-                <FormField etiqueta={t('exportar.moneda')}>{(c) => selectorMoneda(monedaExport, (v) => { setMonedaExport(v); setDiag(null); }, c.id)}</FormField>
+                <FormField etiqueta={t('exportar.moneda')}>{(c) => selectorMoneda(monedaExport, (v) => setMonedaExport(v), c.id)}</FormField>
                 <p className="flex items-start gap-2 rounded-lg bg-info-subtle p-3 text-xs text-info-text">
                   <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> {t('exportar.correccion')}
                 </p>
@@ -345,55 +319,7 @@ export function FacebookFeedDialog({ open, onOpenChange, organizationId, pestana
 
             {pestana === 'productos' && (
               <div role="tabpanel" id={idPanel('meta', 'productos')} aria-labelledby={idPestana('meta', 'productos')} className="flex flex-col gap-4">
-                {cargandoDiag || !diag ? (
-                  <p className="flex items-center gap-2 text-sm text-fg-secondary" role="status">
-                    <Loader2 className="size-4 animate-spin" aria-hidden="true" /> {t('productos.calculando')}
-                  </p>
-                ) : (
-                  <>
-                    <KpiStrip etiqueta={t('pestanas.productos')}>
-                      <StatCard etiqueta={t('productos.incluidos')} valor={String(diag.resumen.incluidos)} tono="exito" detalle={t('productos.variantes', { n: diag.resumen.variantes })} />
-                      <StatCard etiqueta={t('productos.agotados')} valor={String(diag.resumen.agotados)} tono="advertencia" />
-                      <StatCard etiqueta={t('productos.excluidos')} valor={String(diag.resumen.excluidos)} tono="peligro" icono={EyeOff} />
-                    </KpiStrip>
-                    {diag.resumen.sinEnlace && (
-                      <p className="flex items-start gap-2 rounded-lg bg-warning-subtle p-3 text-xs text-warning-text" role="status">
-                        <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> {t('productos.sinEnlace')}
-                      </p>
-                    )}
-                    {Object.entries(diag.resumen.porMotivo).filter(([m]) => m !== 'padreConVariantes').length > 0 && (
-                      <ul className="flex flex-wrap gap-2">
-                        {Object.entries(diag.resumen.porMotivo)
-                          .filter(([m]) => m !== 'padreConVariantes')
-                          .map(([m, n]) => (
-                            <li key={m} className="rounded-full bg-subtle px-3 py-1 text-xs text-fg-secondary">
-                              {t(`motivos.${m}`)}: <span className="font-semibold text-fg">{n}</span>
-                            </li>
-                          ))}
-                      </ul>
-                    )}
-                    {!!diag.resumen.porMotivo.padreConVariantes && <p className="text-xs text-fg-muted">{t('productos.padres', { n: diag.resumen.porMotivo.padreConVariantes })}</p>}
-                    {diag.excluidos.length > 0 && (
-                      <>
-                        <SearchInput value={busqueda} onChange={setBusqueda} onValueChange={setBusqueda} placeholder={t('productos.buscar')} atajo={false} />
-                        <ul className="max-h-72 divide-y divide-line overflow-y-auto rounded-lg border border-line">
-                          {excluidosFiltrados.map((e) => (
-                            <li key={e.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                              <span className="min-w-0">
-                                <span className="block truncate text-fg">{e.nombre}</span>
-                                <span className="block truncate font-mono text-xs text-fg-muted">{e.sku}</span>
-                              </span>
-                              <span className="shrink-0 text-xs text-fg-secondary">{t(`motivos.${e.motivo}`)}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </>
-                    )}
-                    <Button variant="ghost" size="sm" className="self-start" onClick={() => void cargarDiagnostico()}>
-                      <RefreshCw className="size-4" aria-hidden="true" /> {t('productos.recalcular')}
-                    </Button>
-                  </>
-                )}
+                <SeleccionFeedMeta organizationId={organizationId} moneda={monedaExport} onResumen={setResumenProductos} />
               </div>
             )}
           </>

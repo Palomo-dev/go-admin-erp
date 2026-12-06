@@ -6,11 +6,13 @@ import {
   Barcode,
   Copy,
   DollarSign,
+  EyeOff,
   Hash,
   Info,
   Loader2,
   Power,
   Printer,
+  Share2,
   SlidersHorizontal,
   Tags,
   Trash,
@@ -75,6 +77,11 @@ interface AccionesMasivasProps {
   onImprimirEtiquetas?: (ids: number[]) => void;
   /** «⋯ › Generar códigos de barras» de los seleccionados que no tienen. */
   onGenerarCodigos?: (ids: number[]) => void;
+  /**
+   * «⋯ › Incluir en el feed de Meta / Quitar del feed de Meta» de los seleccionados.
+   * Solo cambia lo que recibe Meta: no toca el producto ni la tienda web.
+   */
+  onFeedMeta?: (ids: number[], incluir: boolean) => void;
 }
 
 type DialogType = 'precios' | 'stock' | 'categoria' | 'estado' | 'eliminar' | 'copiarComparacion' | 'redondear' | null;
@@ -98,10 +105,12 @@ const AccionesMasivas: React.FC<AccionesMasivasProps> = ({
   onActionComplete,
   onImprimirEtiquetas,
   onGenerarCodigos,
+  onFeedMeta,
 }) => {
   const tEtq = useTranslations('inventarioEtiquetas.catalogo');
   const tCat = useTranslations('inventarioEtiquetas.categoria');
   const t = useTranslations('productos.masivas');
+  const tFeed = useTranslations('productosFacebook.catalogo');
   const tk = useKitT();
   const entero = useFormatoEntero();
   const { organization } = useOrganization();
@@ -325,6 +334,12 @@ const AccionesMasivas: React.FC<AccionesMasivasProps> = ({
       : []),
     { id: 'comparacion', etiqueta: t('acciones.comparacion'), icono: Copy, onSelect: () => setActiveDialog('copiarComparacion'), separadorAntes: !!(onImprimirEtiquetas || onGenerarCodigos) },
     { id: 'redondear', etiqueta: t('acciones.redondear'), icono: Hash, onSelect: () => setActiveDialog('redondear') },
+    ...(onFeedMeta
+      ? [
+          { id: 'feed-meta-incluir', etiqueta: tFeed('incluir'), icono: Share2, onSelect: () => onFeedMeta(selectedIds, true), separadorAntes: true },
+          { id: 'feed-meta-quitar', etiqueta: tFeed('quitar'), icono: EyeOff, onSelect: () => onFeedMeta(selectedIds, false) },
+        ]
+      : []),
   ];
 
   const pieDialogo = (textoPrimario: string, onAplicar: () => void, destructiva = false) => (

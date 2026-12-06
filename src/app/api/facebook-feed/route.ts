@@ -17,7 +17,9 @@ import {
  * sirve: se busca el token guardado para `org_id` y se compara con el recibido.
  *
  * Qué sale: solo productos `active`, no servicios, con precio e imagen, de
- * `org_id` (las variantes agrupadas por `item_group_id`). Nada de costos,
+ * `org_id` (las variantes agrupadas por `item_group_id`), y de ellos solo los que
+ * la organización deja entrar (pestaña Productos de «Meta y canales»: modo y marcas
+ * en `facebookCatalog/seleccionFeed.ts`; sin marcas, todos). Nada de costos,
  * proveedores ni notas. Formato y exclusiones en `facebookCatalog/formatoMeta.ts`.
  *
  * Moneda: la de `currency` si viene; si no, la moneda por defecto elegida en el

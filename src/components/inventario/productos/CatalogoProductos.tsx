@@ -34,6 +34,7 @@ import FiltrosProductosComponent, { type VistaCatalogo } from './FiltrosProducto
 import ProductosTable from './ProductosTable';
 import AccionesMasivas from './bulk/AccionesMasivas';
 import { FacebookFeedDialog, type PestanaMeta } from './FacebookFeedDialog';
+import { guardarSeleccionFeedMeta } from './SeleccionFeedMeta';
 import { ImprimirEtiquetasDialog } from './etiquetas/ImprimirEtiquetasDialog';
 import { GenerarCodigosDialog } from './etiquetas/GenerarCodigosDialog';
 import type { CodigoAsignado } from '@/lib/services/codigosBarrasService';
@@ -137,6 +138,7 @@ const CatalogoProductos: React.FC = () => {
   const tEtq = useTranslations('inventarioEtiquetas.catalogo');
   const t = useTranslations('productos');
   const tImp = useTranslations('productosImportar');
+  const tFeedMeta = useTranslations('productosFacebook.catalogo');
   const fmt = useFormatoEntero();
   // Lo que se lleva escrito en el buscador: filtra al instante lo cargado
   // mientras el debounce (400 ms) confirma la búsqueda en el servidor.
@@ -682,6 +684,35 @@ const CatalogoProductos: React.FC = () => {
     setIsFacebookFeedOpen(true);
   };
 
+  // «⋯ › Incluir en / Quitar del feed de Meta»: solo cambia lo que recibe Meta (modo vigente
+  // de la organización); el producto sigue igual en el catálogo y en la tienda web.
+  const marcarFeedMeta = useCallback(
+    async (ids: number[], incluir: boolean) => {
+      if (ids.length === 0) return;
+      try {
+        const r = await guardarSeleccionFeedMeta(organization?.id, { accion: incluir ? 'incluir' : 'excluir', productIds: ids });
+        toast({
+          title: tFeedMeta(incluir ? 'hechoIncluir' : 'hechoQuitar', { n: r.afectados }),
+          description: [r.arrastrados > 0 ? tFeedMeta('arrastradas', { n: r.arrastrados }) : '', tFeedMeta('llegaMeta')].filter(Boolean).join(' '),
+        });
+        if (r.gruposParciales?.length) {
+          toast({
+            variant: 'destructive',
+            title: tFeedMeta('parciales', { n: r.gruposParciales.length }),
+            description: r.gruposParciales
+              .slice(0, 3)
+              .map((g) => g.nombre)
+              .join(' · '),
+          });
+        }
+      } catch (e) {
+        const status = (e as { status?: number }).status;
+        toast({ variant: 'destructive', title: status === 409 ? tFeedMeta('noDisponible') : tFeedMeta('error'), description: e instanceof Error ? e.message : String(e) });
+      }
+    },
+    [organization?.id, tFeedMeta],
+  );
+
   const recargar = () => setRefreshKey((k) => k + 1);
   const registrarImagenFallida = useCallback((id: string) => {
     setImagenesFallidas((prev) => {
@@ -793,6 +824,7 @@ const CatalogoProductos: React.FC = () => {
         onActionComplete={() => fetchProductos('silencioso')}
         onImprimirEtiquetas={setIdsEtiquetas}
         onGenerarCodigos={setIdsCodigos}
+        onFeedMeta={(ids, incluir) => void marcarFeedMeta(ids, incluir)}
       />
 
       <ImprimirEtiquetasDialog

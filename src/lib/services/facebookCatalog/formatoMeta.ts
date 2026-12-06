@@ -294,6 +294,30 @@ function fila(p: ProductoMeta, padre: ProductoMeta | null, ctx: ContextoMeta): F
   return r;
 }
 
+/**
+ * La variante-padre completada con lo de su padre (para sus propias variantes): precio
+ * (con su comparación y vigencia) si no tiene, descripción, marca, categoría, etiquetas,
+ * tipo y control de stock. Si el padre está inactivo, ella cuenta como inactiva.
+ */
+function heredarDePadre(h: ProductoMeta, padre: ProductoMeta | null): ProductoMeta {
+  if (!padre) return h;
+  const precioPropio = h.precio > 0;
+  return {
+    ...h,
+    status: (padre.status ?? 'active') === 'active' ? h.status : padre.status,
+    product_type: h.product_type ?? padre.product_type,
+    track_stock: h.track_stock ?? padre.track_stock,
+    description: h.description || padre.description,
+    brand: h.brand || padre.brand,
+    categoria: h.categoria || padre.categoria,
+    etiquetas: h.etiquetas.length ? h.etiquetas : padre.etiquetas,
+    precio: precioPropio ? h.precio : padre.precio,
+    precioComparacion: precioPropio ? h.precioComparacion : padre.precioComparacion,
+    precioDesde: precioPropio ? h.precioDesde : padre.precioDesde,
+    precioHasta: precioPropio ? h.precioHasta : padre.precioHasta,
+  };
+}
+
 /** Precio vigente con el que sale la fila (el de la variante o, sin él, el del padre), en la moneda del feed. */
 function precioFila(p: ProductoMeta, padre: ProductoMeta | null, ctx: ContextoMeta): number {
   return (p.precio > 0 ? p.precio : padre?.precio ?? 0) * (ctx.factor ?? 1);
@@ -363,6 +387,30 @@ export function construirFeedMeta(productos: ProductoMeta[], ctx: ContextoMeta, 
     }
   };
 
+  /**
+   * Una variante que a su vez tiene variantes (abuelo → variante-padre → «nietas», p. ej.
+   * «Silla Playera» → «Silla Playera Baru» → colores): antes salía ella como artículo y
+   * sus variantes se saltaban. Ahora sale por sus variantes, como cualquier padre: cada
+   * nieta con `item_group_id` = SKU de su padre directo, heredando lo que le falte
+   * (precio, fotos, descripción, marca, categoría, etiquetas) de su padre y, si este no
+   * lo tiene, del abuelo. Un ancestro inactivo deja fuera a toda la rama (padreInactivo).
+   */
+  const evaluarRama = (h: ProductoMeta, padre: ProductoMeta | null, raiz: ProductoMeta) => {
+    const propios = hijos.get(h.id) ?? [];
+    if (propios.length === 0) return evaluar(h, padre, raiz);
+    const heredado = heredarDePadre(h, padre);
+    const activos = propios.filter(activo);
+    if (activos.length > 0 && activo(heredado)) {
+      excluir(h, 'padreConVariantes');
+      const fotosHijas = imagenesDeVariantes(activos);
+      const grupo = heredado.imagenes.length > 0 ? heredado : { ...heredado, imagenes: fotosHijas.length > 0 ? fotosHijas : padre?.imagenes ?? [] };
+      for (const n of propios) evaluarRama(n, grupo, raiz);
+    } else {
+      evaluar(h, padre, raiz);
+      for (const n of propios) evaluarRama(n, heredado, raiz);
+    }
+  };
+
   for (const p of productos) {
     if (p.parent_product_id != null && porId.has(p.parent_product_id)) continue; // se evalúa con su padre
     const propios = hijos.get(p.id) ?? [];
@@ -385,10 +433,10 @@ export function construirFeedMeta(productos: ProductoMeta[], ctx: ContextoMeta, 
       excluir(p, 'padreConVariantes');
       // Sin fotos propias, el padre presta las de sus variantes activas.
       const padre = p.imagenes.length > 0 ? p : { ...p, imagenes: imagenesDeVariantes(hijosActivos) };
-      for (const h of propios) evaluar(h, padre, p);
+      for (const h of propios) evaluarRama(h, padre, p);
     } else {
       evaluar(p, null, p);
-      for (const h of propios) evaluar(h, p, p);
+      for (const h of propios) evaluarRama(h, p, p);
     }
     if (familia.filas > 0) familia.precioTexto = formatearPrecioMeta(familia.precio, ctx.moneda, ctx.decimales);
     familias.push(familia);

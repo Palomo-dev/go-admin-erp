@@ -73,10 +73,10 @@ describe('modo por defecto («todos menos los excluidos» sin marcas)', () => {
 
   it('cuenta productos de primer nivel y filas («Entran X productos / Y filas»)', () => {
     const r = construirFeedMeta(catalogo(), ctx);
-    // filas: 1, 2, 11, 12, 13, 21, 22, 31 (la variante-padre sale como variante del abuelo hoy)
-    expect(r.filas.map((f) => f.id)).toEqual(['S-1', 'S-2', 'S-11', 'S-12', 'S-13', 'S-21', 'S-22', 'S-31']);
+    // filas: 1, 2, 11, 12, 13, 21, 22 y las nietas 32, 33 (la variante-padre 31 sale por ellas)
+    expect(r.filas.map((f) => f.id)).toEqual(['S-1', 'S-2', 'S-11', 'S-12', 'S-13', 'S-21', 'S-22', 'S-32', 'S-33']);
     expect(r.resumen.productos).toBe(5); // 1, 2, padre A, padre B, abuelo
-    expect(r.origen.map((o) => o.raizId)).toEqual([1, 2, 10, 10, 10, 20, 20, 30]);
+    expect(r.origen.map((o) => o.raizId)).toEqual([1, 2, 10, 10, 10, 20, 20, 30, 30]);
     const a = r.familias.find((f) => f.id === 10);
     expect(a).toMatchObject({ esPadre: true, filas: 3, variantes: 3, precioTexto: '10000 COP' });
     expect(r.familias.find((f) => f.id === 3)).toMatchObject({ filas: 0, motivo: 'inactivo' });
@@ -94,13 +94,14 @@ describe('«Todos menos los excluidos» con marcas', () => {
 
   it('un padre excluido arrastra a todas sus variantes, aunque no tengan marca propia', () => {
     const r = construirFeedMeta(catalogo(), ctx, sel('todos_menos_excluidos', { 10: false }));
-    expect(r.filas.map((f) => f.id)).toEqual(['S-1', 'S-2', 'S-21', 'S-22', 'S-31']);
+    expect(r.filas.map((f) => f.id)).toEqual(['S-1', 'S-2', 'S-21', 'S-22', 'S-32', 'S-33']);
     expect(r.gruposParciales).toEqual([]);
   });
 
-  it('un abuelo excluido arrastra también a la variante-padre', () => {
+  it('un abuelo excluido arrastra también a la variante-padre y a sus nietas', () => {
     const r = construirFeedMeta(catalogo(), ctx, sel('todos_menos_excluidos', { 30: false }));
-    expect(r.filas.map((f) => f.id)).not.toContain('S-31');
+    expect(r.filas.map((f) => f.id)).not.toContain('S-32');
+    expect(r.filas.map((f) => f.id)).not.toContain('S-33');
   });
 
   it('excluir todas las variantes deja fuera al padre (viceversa)', () => {
@@ -140,7 +141,7 @@ describe('«Solo los seleccionados»', () => {
       ['S-22', 'S-20'],
     ]);
     expect(r.resumen).toMatchObject({ incluidos: 6, productos: 3, variantes: 5 });
-    expect(r.excluidos.filter((e) => e.motivo === 'excluidoOrganizacion').map((e) => e.id)).toEqual([2, 31]);
+    expect(r.excluidos.filter((e) => e.motivo === 'excluidoOrganizacion').map((e) => e.id)).toEqual([2, 32, 33]);
   });
 
   it('desmarcar (false) en este modo no afecta a «todos menos los excluidos»: cada modo tiene su lista', () => {
@@ -189,5 +190,66 @@ describe('utilidades de selección', () => {
     expect(gruposParciales(nodos, sel('todos_menos_excluidos', { 32: false }))).toEqual([{ id: 31, sku: 'S-31', nombre: 'Producto 31', incluidas: 1, excluidas: 1 }]);
     expect(gruposParciales(nodos, sel('todos_menos_excluidos', { 31: false }))).toEqual([]);
     expect(gruposParciales(nodos, sel('solo_seleccionados', { 10: true }))).toEqual([]);
+  });
+});
+
+describe('variantes «nietas» (abuelo → variante-padre → variantes)', () => {
+  it('salen las nietas agrupadas por su padre directo y la variante-padre no sale como artículo', () => {
+    const r = construirFeedMeta(catalogo(), ctx);
+    expect(r.filas.filter((f) => ['S-32', 'S-33'].includes(f.id)).map((f) => [f.id, f.item_group_id, f.color])).toEqual([
+      ['S-32', 'S-31', 'Negro'],
+      ['S-33', 'S-31', 'Blanco'],
+    ]);
+    expect(r.excluidos.filter((e) => e.id === 30 || e.id === 31).map((e) => [e.id, e.motivo])).toEqual([
+      [30, 'padreConVariantes'],
+      [31, 'padreConVariantes'],
+    ]);
+    expect(r.familias.find((f) => f.id === 30)).toMatchObject({ filas: 2, variantes: 2 });
+  });
+
+  it('la nieta sin precio ni fotos hereda de la variante-padre y, si tampoco tiene, del abuelo', () => {
+    const r = construirFeedMeta(
+      [
+        p({ id: 30, is_parent: true, precio: 50000, imagenes: ['https://img/abuelo.jpg'], description: 'Desc abuelo', brand: 'Marca', categoria: 'Muebles' }),
+        p({ id: 31, parent_product_id: 30, precio: 0, imagenes: [], description: null, categoria: null }),
+        p({ id: 32, parent_product_id: 31, precio: 0, imagenes: [], categoria: null, variant_data: { Color: 'Negro' } }),
+        p({ id: 33, parent_product_id: 31, precio: 42000, imagenes: ['https://img/33.jpg'], categoria: null, variant_data: { Color: 'Blanco' } }),
+      ],
+      ctx,
+    );
+    expect(r.filas.map((f) => [f.id, f.item_group_id, f.price, f.image_link, f.description, f.brand, f.google_product_category])).toEqual([
+      // sin fotos propias ni del padre: toma las de sus hermanas activas (como un padre de un nivel)
+      ['S-32', 'S-31', '50000 COP', 'https://img/33.jpg', 'Desc abuelo', 'Marca', 'Muebles'],
+      ['S-33', 'S-31', '42000 COP', 'https://img/33.jpg', 'Desc abuelo', 'Marca', 'Muebles'],
+    ]);
+  });
+
+  it('un abuelo inactivo deja fuera a toda la rama con «padre inactivo»', () => {
+    const r = construirFeedMeta(
+      [p({ id: 30, status: 'inactive' }), p({ id: 31, parent_product_id: 30 }), p({ id: 32, parent_product_id: 31 }), p({ id: 33, parent_product_id: 31 })],
+      ctx,
+    );
+    expect(r.filas).toHaveLength(0);
+    expect(r.excluidos.map((e) => [e.id, e.motivo])).toEqual([
+      [30, 'inactivo'],
+      [31, 'padreInactivo'],
+      [32, 'padreInactivo'],
+      [33, 'padreInactivo'],
+    ]);
+  });
+
+  it('una variante-padre inactiva deja fuera a sus nietas y las demás variantes siguen', () => {
+    const r = construirFeedMeta(
+      [p({ id: 30 }), p({ id: 31, parent_product_id: 30, status: 'inactive' }), p({ id: 32, parent_product_id: 31 }), p({ id: 34, parent_product_id: 30 })],
+      ctx,
+    );
+    expect(r.filas.map((f) => [f.id, f.item_group_id])).toEqual([['S-34', 'S-30']]);
+    expect(r.excluidos.filter((e) => e.id === 31 || e.id === 32).map((e) => e.motivo)).toEqual(['inactivo', 'padreInactivo']);
+  });
+
+  it('sin nietas el feed es idéntico (un solo nivel de variantes no cambia)', () => {
+    const unNivel = catalogo().filter((x) => x.id < 30);
+    const r = construirFeedMeta(unNivel, ctx);
+    expect(r.filas.map((f) => f.id)).toEqual(['S-1', 'S-2', 'S-11', 'S-12', 'S-13', 'S-21', 'S-22']);
   });
 });

@@ -6,9 +6,11 @@
 -- seguimiento de pedidos y pagos en curso). Con esta tabla cada organización
 -- marca qué productos entran o no al feed, sin tocar el producto.
 --
--- PENDIENTE: NO aplicada. Requiere el OK de Juan. Reversión en
--- 20261206150000_feed_meta_seleccion_productos_rollback.sql (misma carpeta).
--- Mientras no se aplique, el ERP funciona igual que antes: el feed sale con
+-- APLICADA en producción el 6-dic-2026 con el OK de Juan (versión 20261206214620,
+-- feed_meta_seleccion_productos). Antes se probó migración + reversión + migración
+-- en un bloque que terminó en excepción (todo revertido). Reversión en
+-- supabase/rollbacks/20261206150000_feed_meta_seleccion_productos_rollback.sql.
+-- Si la tabla no existiera (otro entorno), el ERP funciona igual que antes: el feed sale con
 -- «Todos menos los excluidos» y sin marcas (el de siempre), y la pantalla avisa
 -- que la selección todavía no está activa.
 --

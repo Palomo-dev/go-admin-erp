@@ -113,6 +113,25 @@ export function codigoDeSeleccion(seleccion: string | null | undefined): string 
   return (seleccion || '').trim().toLowerCase().replace(/-yearly$/, '');
 }
 
+/**
+ * Periodo de la selección del selector: las tarjetas anuales llevan el id
+ * `code-yearly`; el plan solo anual también. Si no, el periodo elegido.
+ */
+export function periodoDeSeleccion(
+  seleccion: string | null | undefined,
+  elegido: 'monthly' | 'yearly',
+  plan?: FilaPlan | null,
+): 'monthly' | 'yearly' {
+  if (/-yearly$/i.test((seleccion || '').trim())) return 'yearly';
+  return esPlanSoloAnual(plan) ? 'yearly' : elegido;
+}
+
+/** Precio (USD) del plan para ese periodo, de la fila de `plans`. */
+export function precioDelPlan(plan: FilaPlan | null | undefined, periodo: 'monthly' | 'yearly'): number | null {
+  const v = periodo === 'yearly' ? plan?.price_usd_year : plan?.price_usd_month;
+  return num(v);
+}
+
 /** Fecha de la marca en la zona de respaldo de la plataforma (DEFAULT_TIMEZONE): `2026_12_07`. */
 export function fechaMarcaBogota(ahora: Date): string {
   const partes = new Intl.DateTimeFormat('en-CA', { timeZone: DEFAULT_TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit' })

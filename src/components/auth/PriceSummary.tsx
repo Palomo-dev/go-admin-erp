@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase/config';
 import { TagIcon, CheckCircle2 } from 'lucide-react';
 import { cn } from '@/utils/Utils';
 import { useTranslations } from 'next-intl';
-import { anioGratisSinTarjeta, codigoDeSeleccion, esPlanSoloAnual, type FilaPlan } from '@/lib/planes/catalogoPlanes';
+import { anioGratisSinTarjeta, codigoDeSeleccion, periodoDeSeleccion, precioDelPlan, type FilaPlan } from '@/lib/planes/catalogoPlanes';
 import { formatMoneda } from '@/lib/utils/moneda';
 import { MONEDA_PLAN_SAAS } from '@/lib/organizacion/plan';
 
@@ -59,10 +59,7 @@ export default function PriceSummary({
       if (data) {
         setFila(data);
         setPlanName(data.name ?? data.code);
-        const price = billingPeriod === 'yearly' || esPlanSoloAnual(data)
-          ? parseFloat(String(data.price_usd_year))
-          : parseFloat(String(data.price_usd_month));
-        setPlanPrice(price);
+        setPlanPrice(precioDelPlan(data, periodoDeSeleccion(subscriptionPlan, billingPeriod, data)));
       }
     };
     fetchPlanPrice().catch((e) => console.error('[PriceSummary] No se pudo leer el plan:', e));
@@ -94,7 +91,7 @@ export default function PriceSummary({
     );
   }
 
-  const anual = billingPeriod === 'yearly' || esPlanSoloAnual(fila);
+  const anual = periodoDeSeleccion(subscriptionPlan, billingPeriod, fila) === 'yearly';
   const periodLabel = anual ? '/año' : '/mes';
   const periodLabelShort = anual ? 'anual' : 'mensual';
 

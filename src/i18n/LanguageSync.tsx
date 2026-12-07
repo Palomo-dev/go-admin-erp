@@ -25,7 +25,7 @@ export function LanguageSync() {
           .from('profiles')
           .select('preferred_language')
           .eq('id', session.user.id)
-          .single();
+          .maybeSingle();
 
         if (error || !data) return;
 

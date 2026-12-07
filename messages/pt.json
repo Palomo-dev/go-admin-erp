@@ -215,7 +215,7 @@
       "subscription": {
         "selectPlan": "Selecione um plano",
         "selectPlanDescription": "Escolha o plano que melhor se adapta às necessidades da sua organização.",
-        "trialPeriod": "O plano {plan} inclui {days} dias de teste.",
+        "trialPeriod": "{plan} inclui {days} dias de teste.",
         "billingOption": "Como você quer começar?",
         "useTrial": "Usar período grátis",
         "useTrialDescription": "Experimente {days} dias grátis sem cobrança. Você será cobrado ao final do período.",

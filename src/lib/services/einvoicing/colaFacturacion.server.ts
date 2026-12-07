@@ -28,6 +28,7 @@ import { todayInTz, toPlainDate } from '@/lib/utils/dateDisplay';
 import { obtenerAccesoFactus, invalidarAcceso, FacturacionNoActivadaError, verificarPendientesDeActivacion, type AccesoFactus } from './accesoFactus.server';
 import { clasificarHttp, decidirTrasFallo, type ClaseFallo } from './politicaReintentos';
 import { leerResultadoFactus } from './respuestaFactus';
+import { consumirCupoFactura, debeRetenerPorCupo, HOLD_SIN_CUPO, liberarRetenidosSinCupo, SinCupoFacturasError } from './cupoFacturas.server';
 import { rutNoResponsableConIva } from '@/lib/clientes/facturacionElectronica';
 import {
   construirFactura,
@@ -112,6 +113,9 @@ export async function encolarDocumento(params: {
     throw new Error('Documento sin id para encolar');
   }
   const activo = await servicioActivo(db, organizationId);
+  // SG-38 §2.3: sin cupo de facturas el documento queda retenido (la venta no se bloquea).
+  const sinCupo = activo ? await debeRetenerPorCupo(db, organizationId) : false;
+  const retencion = activo ? (sinCupo ? HOLD_SIN_CUPO : null) : MOTIVO_RETENCION;
 
   const buscar = async (): Promise<JobCola | null> => {
     let q = db
@@ -138,7 +142,7 @@ export async function encolarDocumento(params: {
           next_retry_at: null,
           error_code: null,
           error_message: null,
-          hold_reason: activo ? null : MOTIVO_RETENCION,
+          hold_reason: retencion,
           ...(params.opciones ? { request_payload: { opciones: params.opciones } } : {}),
         })
         .eq('id', existente.id)
@@ -175,7 +179,7 @@ export async function encolarDocumento(params: {
       attempt_count: 0,
       max_attempts: 5,
       request_payload: params.opciones ? { opciones: params.opciones } : null,
-      hold_reason: activo ? null : MOTIVO_RETENCION,
+      hold_reason: retencion,
     })
     .select('*')
     .single();
@@ -649,6 +653,8 @@ export async function procesarJob(job: JobCola, worker: string, db: SupabaseClie
       validadoEn: r.validado ? new Date() : null,
       meta: { ...envio.meta, avisos: envio.avisos, notificaciones_dian: r.notificaciones, url_publica: r.urlPublica, ambiente: acceso.environment },
     });
+    // SG-38 §2.3: solo un documento validado por la DIAN consume cupo (idempotente por job).
+    if (estado === 'accepted') await consumirCupoFactura(db, job.organization_id, job.id);
     return { jobId: job.id, estado, numero: r.numero, cufe: r.codigoUnico };
   } catch (err) {
     if (err instanceof FactusApiError && err.status === 401 && acceso) invalidarAcceso(acceso);
@@ -713,6 +719,20 @@ export async function procesarPendientes(limite = 10): Promise<{
   assertServerOnly();
   const db = getServiceClient();
   const verificadas = await verificarPendientesDeActivacion();
+  // SG-38 §2.3: el cupo del plan se renueva cada mes; los retenidos por cupo
+  // vuelven a la cola cuando hay cupo otra vez. Best-effort.
+  try {
+    const { data: conRetenidos } = await db
+      .from('electronic_invoicing_jobs')
+      .select('organization_id')
+      .eq('status', 'pending')
+      .eq('hold_reason', HOLD_SIN_CUPO)
+      .limit(200);
+    const orgs = Array.from(new Set(((conRetenidos ?? []) as Array<{ organization_id: number }>).map((f) => f.organization_id))).slice(0, 20);
+    for (const org of orgs) await liberarRetenidosSinCupo(db, org);
+  } catch (err) {
+    console.warn('[cola] No se revisaron los retenidos por cupo:', err instanceof Error ? err.message : err);
+  }
   const worker = `cron:${randomUUID()}`;
   const jobs = await reclamar(db, worker, limite);
   const resultados: ResultadoJob[] = [];
@@ -731,6 +751,16 @@ export async function procesarPendientes(limite = 10): Promise<{
 export async function liberarRetenido(params: { jobId: string; organizationId: number; actor: string }): Promise<JobCola> {
   assertServerOnly();
   const db = getServiceClient();
+  // SG-38 §2.3: un retenido por falta de cupo no se libera a mano mientras no haya cupo.
+  const { data: actual } = await db
+    .from('electronic_invoicing_jobs')
+    .select('hold_reason')
+    .eq('id', params.jobId)
+    .eq('organization_id', params.organizationId)
+    .maybeSingle();
+  if ((actual as { hold_reason?: string | null } | null)?.hold_reason === HOLD_SIN_CUPO && (await debeRetenerPorCupo(db, params.organizationId))) {
+    throw new SinCupoFacturasError();
+  }
   const { data, error } = await db.rpc('fn_einvoicing_liberar_job', {
     p_job_id: params.jobId,
     p_organization_id: params.organizationId,

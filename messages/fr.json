@@ -1169,7 +1169,35 @@
       "title": "Mon Forfait",
       "description": "Gérez votre forfait d'abonnement et les modules disponibles",
       "paymentSuccess": "Paiement effectué avec succès ! Votre forfait a été mis à jour.",
-      "paymentCanceled": "Le paiement a été annulé. Votre forfait n'a pas été modifié."
+      "paymentCanceled": "Le paiement a été annulé. Votre forfait n'a pas été modifié.",
+      "extras": {
+        "titulo": "Recharges et forfaits",
+        "descripcion": "Minutes de voix, factures électroniques et numéro de téléphone. Facturés dès maintenant, y compris pendant l'année gratuite ; la carte est demandée à l'achat.",
+        "comprar": "Acheter",
+        "masIva": "{precio} + TVA {iva} %",
+        "sinPermiso": "Vous n'avez pas l'autorisation d'acheter pour cette organisation.",
+        "error": "Impossible de lancer l'achat. Réessayez.",
+        "cancelado": "Paiement annulé.",
+        "exitoMinutos": "Paiement reçu. Les minutes s'ajoutent à votre solde dans quelques secondes.",
+        "exitoFacturas": "Paiement reçu. Le forfait s'ajoute à votre quota de factures dans quelques secondes.",
+        "noPermite": "Votre forfait actuel ne permet pas d'achats. Vérifiez l'état du forfait.",
+        "minutos": {
+          "titulo": "Minutes de voix",
+          "ayuda": "Chaque appel déduit les minutes qu'il dure. Sans minutes, les nouveaux appels sont bloqués. TVA {iva} % en sus.",
+          "paquete": "{n} minutes"
+        },
+        "facturas": {
+          "titulo": "Factures électroniques",
+          "ayuda": "Forfaits pour quand le quota de votre plan est épuisé, et la signature numérique Factus. Paiement en pesos colombiens.",
+          "precioPaquete": "{precio} ({unitario} par facture) · validité {meses} mois",
+          "precioFirma": "{precio} · validité {meses} mois"
+        },
+        "telefono": {
+          "titulo": "Numéro de téléphone local (Colombie)",
+          "ayuda": "{precio} par mois + TVA {iva} %. Minutes non incluses.",
+          "comprar": "Ajouter un numéro"
+        }
+      }
     },
     "myOrgs": {
       "title": "Mes Organisations",

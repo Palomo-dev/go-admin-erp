@@ -43,7 +43,8 @@ export const SUPPORTED_PROVIDERS: Record<ProviderCategory, string[]> = {
   voice: ['twilio'],
   stt: ['elevenlabs', 'google', 'openai', 'deepgram'],
   tts: ['elevenlabs'],
-  llm: ['openai', 'google'],
+  // SG-38 §2.2: Claude y Grok (sin modelos «pro» de OpenAI).
+  llm: ['openai', 'google', 'anthropic', 'xai'],
   email: ['resend'],
   whatsapp: ['meta', 'twilio'],
   sms: ['twilio'],
@@ -59,6 +60,8 @@ export const PROVIDER_LABELS: Record<string, string> = {
   elevenlabs: 'ElevenLabs',
   google: 'Google Gemini',
   openai: 'OpenAI',
+  anthropic: 'Anthropic Claude',
+  xai: 'xAI Grok',
   deepgram: 'Deepgram (legacy)',
   resend: 'Resend',
   meta: 'Meta WhatsApp Cloud API',
@@ -101,6 +104,12 @@ export const CREDENTIAL_FIELDS: Record<string, CredentialField[]> = {
   google: [
     { key: 'GOOGLE_AI_API_KEY', label: 'Google AI API Key', required: true },
   ],
+  anthropic: [
+    { key: 'ANTHROPIC_API_KEY', label: 'API Key', placeholder: 'sk-ant-…', required: true },
+  ],
+  xai: [
+    { key: 'XAI_API_KEY', label: 'API Key', placeholder: 'xai-…', required: true },
+  ],
   deepgram: [
     { key: 'DEEPGRAM_API_KEY', label: 'API Key', required: true },
   ],
@@ -141,6 +150,15 @@ export const SETTING_FIELDS: Partial<Record<`${ProviderCategory}:${string}`, Set
   ],
   'llm:google': [
     { key: 'model', label: 'Modelo', type: 'select', options: ['gemini-3.8-flash', 'gemini-2.5-flash'] },
+  ],
+  // Precios en provider_pricing (bloque A3 de SG-38): el costo real y los créditos salen de ahí.
+  'llm:anthropic': [
+    { key: 'conversation_model', label: 'Modelo de conversación', type: 'select', options: ['claude-sonnet-5.5', 'claude-haiku-5.5', 'claude-opus-5.5'] },
+    { key: 'cheap_model', label: 'Modelo para tareas', type: 'select', options: ['claude-haiku-5.5', 'claude-sonnet-5.5'] },
+  ],
+  'llm:xai': [
+    { key: 'conversation_model', label: 'Modelo de conversación', type: 'select', options: ['grok-4.7', 'grok-4.3'] },
+    { key: 'cheap_model', label: 'Modelo para tareas', type: 'select', options: ['grok-4.3', 'grok-4.7'] },
   ],
   'analysis:google': [
     { key: 'model', label: 'Modelo', type: 'select', options: ['gemini-3.8-flash', 'gemini-2.5-flash'] },

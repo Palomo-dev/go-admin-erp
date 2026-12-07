@@ -170,7 +170,7 @@ async function handleClientOriginated(input: {
       status: 'failed',
       metadata: { identity: from, reason: 'no_credits', caller_id_id: phoneNumberId, caller_id_source: callerIdSource, rejected_refs: refs.rejected },
     }).catch(() => null);
-    return xmlResponse(buildHangupTwiml('Su organización no tiene minutos de voz disponibles.'));
+    return xmlResponse(buildHangupTwiml('Su organización no tiene minutos de voz disponibles. Recargue minutos en Plan.'));
   }
 
   const callId = await insertCall(sb, {

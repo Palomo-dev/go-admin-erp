@@ -1169,7 +1169,35 @@
       "title": "Mi Plan",
       "description": "Gestiona tu plan de suscripción y módulos disponibles",
       "paymentSuccess": "¡Pago completado exitosamente! Tu plan ha sido actualizado.",
-      "paymentCanceled": "El pago fue cancelado. Tu plan no ha sido modificado."
+      "paymentCanceled": "El pago fue cancelado. Tu plan no ha sido modificado.",
+      "extras": {
+        "titulo": "Recargas y paquetes",
+        "descripcion": "Minutos de voz, facturas electrónicas y número de teléfono. Se cobran desde ya, también en el año gratis; la tarjeta se pide al comprar.",
+        "comprar": "Comprar",
+        "masIva": "{precio} + IVA {iva} %",
+        "sinPermiso": "No tienes permiso para comprar en esta organización.",
+        "error": "No se pudo iniciar la compra. Intenta de nuevo.",
+        "cancelado": "Pago cancelado.",
+        "exitoMinutos": "Pago recibido. Los minutos se suman a tu saldo en unos segundos.",
+        "exitoFacturas": "Pago recibido. El paquete se suma a tu cupo de facturas en unos segundos.",
+        "noPermite": "Tu plan actual no permite compras. Revisa el estado del plan.",
+        "minutos": {
+          "titulo": "Minutos de voz",
+          "ayuda": "Cada llamada descuenta los minutos que dura. Sin minutos no se pueden hacer llamadas nuevas. IVA {iva} % aparte.",
+          "paquete": "{n} minutos"
+        },
+        "facturas": {
+          "titulo": "Facturas electrónicas",
+          "ayuda": "Paquetes para cuando el cupo de tu plan se acaba, y la firma digital de Factus. Pago en pesos colombianos.",
+          "precioPaquete": "{precio} ({unitario} por factura) · vigencia {meses} meses",
+          "precioFirma": "{precio} · vigencia {meses} meses"
+        },
+        "telefono": {
+          "titulo": "Número de teléfono local (Colombia)",
+          "ayuda": "{precio} al mes + IVA {iva} %. No incluye minutos.",
+          "comprar": "Agregar número"
+        }
+      }
     },
     "myOrgs": {
       "title": "Mis Organizaciones",

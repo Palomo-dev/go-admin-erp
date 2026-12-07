@@ -58,7 +58,7 @@ export interface SubscriptionPlanSelectorProps {
 }
 
 /** Contacto de Enterprise: `features.contact_url` de la fila o el correo de ventas. */
-const CONTACTO_ENTERPRISE_RESPALDO = 'mailto:ventas@goadmin.io?subject=GO%20Admin%20Enterprise';
+const CONTACTO_ENTERPRISE_RESPALDO = 'mailto:servicio@goadmin.io?subject=GO%20Admin%20Enterprise';
 
 const numero = (v: unknown): number | null => {
   if (v == null || v === '') return null;

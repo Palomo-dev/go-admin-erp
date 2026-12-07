@@ -44,6 +44,14 @@ interface PrecioTipo {
   maximo: number | null;
 }
 
+/** Paquete de créditos IA del catálogo (`ai_credit_pack_catalog`, SG-38 §2.2). */
+interface PaqueteIa {
+  code: string;
+  credits: number;
+  priceCents: number;
+  currency: string;
+}
+
 export interface DialogoCompraProps {
   abierto: boolean;
   onAbiertoChange: (abierto: boolean) => void;
@@ -75,14 +83,19 @@ export function DialogoCompra({
   const [fase, setFase] = useState<FaseCompra>('elegir');
   const [cantidad, setCantidad] = useState<number | null>(PAQUETES[tipo][1]);
   const [precio, setPrecio] = useState<PrecioTipo | null>(null);
+  // SG-38 §2.2: con catálogo de paquetes solo se venden esos (sin cantidad libre).
+  const [paquetesIa, setPaquetesIa] = useState<PaqueteIa[]>([]);
+  const conCatalogo = tipo === 'creditos' && paquetesIa.length > 0;
+  const opciones: readonly number[] = conCatalogo ? paquetesIa.map((p) => p.credits) : PAQUETES[tipo];
   const [errorPrecio, setErrorPrecio] = useState(false);
   const [mensajeError, setMensajeError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!abierto) return;
     setFase(faseInicial ?? (noPermite ? 'noPermite' : 'elegir'));
-    setCantidad(PAQUETES[tipo][1]);
+    setCantidad(conCatalogo ? paquetesIa[0].credits : PAQUETES[tipo][1]);
     setMensajeError(null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [abierto, faseInicial, noPermite, tipo]);
 
   useEffect(() => {
@@ -91,8 +104,13 @@ export function DialogoCompra({
     fetch('/api/organizacion/compras/precio', { credentials: 'same-origin', cache: 'no-store' })
       .then(async (r) => {
         if (!r.ok) throw new Error(String(r.status));
-        const json = (await r.json()) as Record<TipoCompra, PrecioTipo>;
-        if (vivo) setPrecio(json[tipo]);
+        const json = (await r.json()) as Record<TipoCompra, PrecioTipo> & { paquetesCreditosIa?: PaqueteIa[] };
+        if (!vivo) return;
+        setPrecio(json[tipo]);
+        if (tipo === 'creditos' && Array.isArray(json.paquetesCreditosIa) && json.paquetesCreditosIa.length > 0) {
+          setPaquetesIa(json.paquetesCreditosIa);
+          setCantidad(json.paquetesCreditosIa[0].credits);
+        }
       })
       .catch(() => vivo && setErrorPrecio(true));
     return () => {
@@ -102,8 +120,15 @@ export function DialogoCompra({
 
   const minimo = precio?.minimo ?? (tipo === 'creditos' ? 100 : 1);
   const maximoCompra = precio?.maximo ?? null;
-  const valida = cantidad !== null && cantidadValida(cantidad, minimo, maximoCompra);
-  const desglose = desgloseCompra(cantidad ?? 0, precio?.unitarioCentavos ?? null);
+  const paqueteElegido = conCatalogo ? paquetesIa.find((p) => p.credits === cantidad) ?? null : null;
+  const valida = conCatalogo ? paqueteElegido !== null : cantidad !== null && cantidadValida(cantidad, minimo, maximoCompra);
+  const desglose = paqueteElegido
+    ? { cantidad: paqueteElegido.credits, unitario: paqueteElegido.priceCents / paqueteElegido.credits, total: paqueteElegido.priceCents }
+    : desgloseCompra(cantidad ?? 0, precio?.unitarioCentavos ?? null);
+  const precioOpcion = (n: number): number | null => {
+    if (conCatalogo) return paquetesIa.find((p) => p.credits === n)?.priceCents ?? null;
+    return precio ? n * precio.unitarioCentavos : null;
+  };
   const dinero = useMemo(() => {
     const moneda = (precio?.moneda ?? 'usd').toUpperCase();
     // Precios de cupo en centavos (USD hoy): se muestran con 2 decimales, y el
@@ -122,7 +147,7 @@ export function DialogoCompra({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(
           tipo === 'creditos'
-            ? { organizationId, creditsAmount: cantidad }
+            ? { organizationId, creditsAmount: cantidad, ...(paqueteElegido ? { packCode: paqueteElegido.code } : {}) }
             : { organizationId, addonType: tipo === 'usuarios' ? 'extra_users' : 'extra_branches', quantity: cantidad }
         ),
       });
@@ -245,7 +270,7 @@ export function DialogoCompra({
           <legend className="sr-only">{t('paquetes')}</legend>
           {resumenActual && <p className="text-[13px] text-fg-secondary">{resumenActual}</p>}
           <div className="grid grid-cols-2 gap-2">
-            {PAQUETES[tipo].map((n) => {
+            {opciones.map((n) => {
               const activo = cantidad === n;
               return (
                 <button
@@ -260,15 +285,19 @@ export function DialogoCompra({
                 >
                   <span className="text-sm font-semibold text-fg">{t(`paquete.${tipo}`, { n: entero(n) })}</span>
                   <span className="text-[13px] tabular-nums text-fg-secondary">
-                    {precio ? t(tipo === 'creditos' ? 'precioUnico' : 'precioMes', { precio: dinero(n * precio.unitarioCentavos) }) : '—'}
+                    {precioOpcion(n) !== null
+                      ? t(tipo === 'creditos' ? 'precioUnico' : 'precioMes', { precio: dinero(precioOpcion(n) as number) })
+                      : '—'}
                   </span>
                 </button>
               );
             })}
           </div>
-          <FormField etiqueta={t('cantidad')} ayuda={t('cantidadAyuda', { minimo: entero(minimo) })}>
-            <CampoNumero valor={cantidad} onValorChange={setCantidad} decimales={0} minimo={minimo} maximo={maximoCompra ?? undefined} alinear="izquierda" />
-          </FormField>
+          {!conCatalogo && (
+            <FormField etiqueta={t('cantidad')} ayuda={t('cantidadAyuda', { minimo: entero(minimo) })}>
+              <CampoNumero valor={cantidad} onValorChange={setCantidad} decimales={0} minimo={minimo} maximo={maximoCompra ?? undefined} alinear="izquierda" />
+            </FormField>
+          )}
 
           <dl className="flex flex-col gap-2 rounded-xl bg-subtle p-4 text-sm">
             <div className="flex justify-between gap-3">

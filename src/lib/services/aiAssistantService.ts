@@ -342,11 +342,15 @@ class AIAssistantService {
     let rawContent = '';
     let promptTokensUsed = 0;
     let completionTokensUsed = 0;
+    let reasoningTokensUsed = 0;
+    let cachedTokensUsed = 0;
     for await (const chunk of stream.chunks) {
       if (chunk.delta) rawContent += chunk.delta;
       if (chunk.usage) {
         promptTokensUsed += chunk.usage.promptTokens;
         completionTokensUsed += chunk.usage.completionTokens;
+        reasoningTokensUsed += chunk.usage.reasoningTokens ?? 0;
+        cachedTokensUsed += chunk.usage.cachedTokens ?? 0;
       }
     }
     if (!rawContent) rawContent = 'Lo siento, no pude procesar tu solicitud.';
@@ -364,6 +368,8 @@ class AIAssistantService {
         model: answeringModel,
         units: totalTokens,
         userId: options.userId,
+        // SG-38 §2.2: créditos por costo real; el log guarda tokens y cost_amount.
+        tokens: { input: promptTokensUsed, output: completionTokensUsed, reasoning: reasoningTokensUsed, cached: cachedTokensUsed },
         metadata: {
           prompt_tokens: usage?.prompt_tokens ?? 0,
           completion_tokens: usage?.completion_tokens ?? 0,

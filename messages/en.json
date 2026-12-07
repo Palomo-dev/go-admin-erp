@@ -1169,7 +1169,35 @@
       "title": "My Plan",
       "description": "Manage your subscription plan and available modules",
       "paymentSuccess": "Payment completed successfully! Your plan has been updated.",
-      "paymentCanceled": "Payment was canceled. Your plan has not been modified."
+      "paymentCanceled": "Payment was canceled. Your plan has not been modified.",
+      "extras": {
+        "titulo": "Top-ups and packs",
+        "descripcion": "Voice minutes, e-invoices and phone number. Charged right away, also during the free year; your card is requested at purchase.",
+        "comprar": "Buy",
+        "masIva": "{precio} + VAT {iva}%",
+        "sinPermiso": "You don't have permission to buy for this organization.",
+        "error": "Could not start the purchase. Try again.",
+        "cancelado": "Payment canceled.",
+        "exitoMinutos": "Payment received. Minutes are added to your balance in a few seconds.",
+        "exitoFacturas": "Payment received. The pack is added to your invoice quota in a few seconds.",
+        "noPermite": "Your current plan doesn't allow purchases. Check your plan status.",
+        "minutos": {
+          "titulo": "Voice minutes",
+          "ayuda": "Each call deducts the minutes it lasts. Without minutes, new calls are blocked. VAT {iva}% not included.",
+          "paquete": "{n} minutes"
+        },
+        "facturas": {
+          "titulo": "E-invoices",
+          "ayuda": "Packs for when your plan quota runs out, and the Factus digital signature. Paid in Colombian pesos.",
+          "precioPaquete": "{precio} ({unitario} per invoice) · valid {meses} months",
+          "precioFirma": "{precio} · valid {meses} months"
+        },
+        "telefono": {
+          "titulo": "Local phone number (Colombia)",
+          "ayuda": "{precio} per month + VAT {iva}%. Minutes not included.",
+          "comprar": "Add number"
+        }
+      }
     },
     "myOrgs": {
       "title": "My Organizations",

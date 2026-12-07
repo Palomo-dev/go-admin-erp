@@ -46,6 +46,7 @@ import { getServiceClient } from '@/lib/supabase/server-service'
 import { clienteDeAltaReclamable } from '@/lib/stripe/clienteDeAlta'
 import { routeErrorResponse } from '@/lib/security/orgGuards'
 import { OrgContextError } from '@/lib/utils/orgContext'
+import { anioGratisSinTarjeta, cambiosAnioGratisAlta, periodoDeCobro, type FilaPlan } from '@/lib/planes/catalogoPlanes'
 
 const RUTA = 'stripe/create-subscription'
 
@@ -80,6 +81,47 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Faltan campos requeridos: planCode, billingPeriod' }, { status: 400 })
     }
 
+    // SG-38: plan con el primer año gratis SIN tarjeta → sin Stripe. Se deja la
+    // suscripción local en prueba con la marca gratis_365_* (cliente de servicio,
+    // igual que el trigger create_default_subscription del bloque C).
+    const servicio = getServiceClient()
+    const { data: filaPlan } = await servicio
+      .from('plans')
+      .select('id, code, name, is_active, price_usd_month, price_usd_year, trial_days, features')
+      .eq('code', planCode)
+      .maybeSingle()
+    if (filaPlan && anioGratisSinTarjeta(filaPlan as FilaPlan)) {
+      const { data: local } = await servicio
+        .from('subscriptions')
+        .select('id, plan_id, stripe_subscription_id, created_at, metadata, trial_end')
+        .eq('organization_id', ctx.organizationId)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+      const cambios = local && local.plan_id === (filaPlan as FilaPlan).id
+        ? cambiosAnioGratisAlta(filaPlan as FilaPlan, local, new Date())
+        : null
+      if (cambios && local) {
+        const { plan_id: _plan, ...sinPlan } = cambios
+        void _plan
+        const { error: errLocal } = await servicio
+          .from('subscriptions')
+          .update({ ...sinPlan, updated_at: new Date().toISOString() })
+          .eq('id', local.id)
+        if (errLocal) {
+          console.error('[stripe/create-subscription] no se pudo marcar el año gratis', { organizationId: ctx.organizationId, error: errLocal.message })
+          return NextResponse.json({ error: 'No se pudo activar el año gratis' }, { status: 500 })
+        }
+      }
+      return NextResponse.json({
+        success: true,
+        freeYearNoCard: true,
+        subscriptionId: null,
+        customerId: null,
+        trialEnd: cambios?.trial_end ?? local?.trial_end ?? null,
+      })
+    }
+
     const customerEmail = ctx.userEmail
     if (!customerEmail) {
       return NextResponse.json({ error: 'La sesión no tiene correo' }, { status: 400 })
@@ -107,7 +149,8 @@ export async function POST(request: Request) {
     const subscriptionData: CreateSubscriptionData = {
       organizationId: ctx.organizationId,
       planCode,
-      billingPeriod,
+      // Un plan solo anual se cobra con su precio por año (stripe_price_yearly_id).
+      billingPeriod: periodoDeCobro(filaPlan as FilaPlan | null, billingPeriod),
       useTrial,
       customerEmail,
       customerName: texto(body.customerName),

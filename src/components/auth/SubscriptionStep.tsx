@@ -8,6 +8,19 @@ import { Ticket, CheckCircle2, XCircle, Loader2 } from 'lucide-react';
 import { clasesBoton } from '@/components/kit/botonClases';
 import { cn } from '@/utils/Utils';
 import PriceSummary from './PriceSummary';
+import {
+  anioGratisSinTarjeta,
+  codigoDeSeleccion,
+  diasDePruebaPlan,
+  esPlanSoloAnual,
+  planPorDefecto,
+  type FilaPlan,
+} from '@/lib/planes/catalogoPlanes';
+import { formatMoneda } from '@/lib/utils/moneda';
+import { MONEDA_PLAN_SAAS } from '@/lib/organizacion/plan';
+
+/** Id del selector para un plan: `code` o `code-yearly` si solo se cobra por año. */
+const idSeleccion = (p: FilaPlan) => (esPlanSoloAnual(p) ? `${p.code}-yearly` : p.code);
 
 export interface ValidatedCoupon {
   id: string;
@@ -26,6 +39,8 @@ export interface SubscriptionData {
   billingPeriod: 'monthly' | 'yearly';
   skipTrial: boolean;
   couponCode?: string;
+  /** El plan elegido da el primer año gratis SIN tarjeta: no hay paso de pago. */
+  anioGratisSinTarjeta?: boolean;
 }
 
 interface SubscriptionStepProps {
@@ -56,7 +71,9 @@ export default function SubscriptionStep({
 }: SubscriptionStepProps) {
   const t = useTranslations('auth.signup.subscription');
   const tc = useTranslations('common');
-  const [selectedPlan, setSelectedPlan] = useState(formData.subscriptionPlan || 'pro');
+  // SG-38: sin plan fijo por defecto; se elige el activo más barato del catálogo.
+  const [selectedPlan, setSelectedPlan] = useState(formData.subscriptionPlan || '');
+  const [catalogo, setCatalogo] = useState<FilaPlan[] | null>(null);
   const [billingPeriod, setBillingPeriod] = useState<'monthly' | 'yearly'>(
     formData.billingPeriod || 'monthly'
   );
@@ -69,22 +86,66 @@ export default function SubscriptionStep({
   const [couponError, setCouponError] = useState<string | null>(null);
   const [couponLoading, setCouponLoading] = useState(false);
 
-  // Obtener trial_days del plan seleccionado desde la BD
+  // Catálogo de planes (una sola consulta; el selector la reutiliza).
   useEffect(() => {
-    const fetchTrialDays = async () => {
-      const planCode = (selectedPlan || 'pro').replace('-yearly', '');
-      const { data } = await supabase
-        .from('plans')
-        .select('trial_days')
-        .eq('code', planCode)
-        .single();
-      if (data?.trial_days) {
-        setTrialDays(data.trial_days);
+    let vivo = true;
+    (async () => {
+      try {
+        const { data, error } = await supabase
+          .from('plans')
+          .select('*')
+          .or('is_active.eq.true,is_custom_enterprise.eq.true')
+          .order('price_usd_month', { ascending: true, nullsFirst: false });
+        if (!vivo) return;
+        if (error) throw error;
+        setCatalogo((data ?? []) as FilaPlan[]);
+      } catch (e) {
+        // El selector muestra su propio error de carga; aquí solo no se rompe el paso.
+        console.error('[alta] No se pudo cargar el catálogo de planes:', e instanceof Error ? e.message : e);
+        if (vivo) setCatalogo(null);
       }
+    })();
+    return () => {
+      vivo = false;
     };
-    fetchTrialDays();
-  }, [selectedPlan]);
-  
+  }, []);
+
+  const planElegido = catalogo?.find((p) => p.code === codigoDeSeleccion(selectedPlan)) ?? null;
+  const anioGratis = anioGratisSinTarjeta(planElegido);
+
+  // Plan por defecto: el activo más barato (no 'pro').
+  useEffect(() => {
+    if (!catalogo || selectedPlan) return;
+    const defecto = planPorDefecto(catalogo);
+    if (defecto) {
+      const id = idSeleccion(defecto);
+      setSelectedPlan(id);
+      updateFormData({ subscriptionPlan: id });
+    }
+  }, [catalogo, selectedPlan, updateFormData]);
+
+  // Días de prueba, periodo y «sin tarjeta» salen de la fila del plan.
+  useEffect(() => {
+    if (!planElegido) return;
+    setTrialDays(diasDePruebaPlan(planElegido));
+    if (anioGratisSinTarjeta(planElegido)) {
+      setSkipTrial(false);
+      if (esPlanSoloAnual(planElegido)) setBillingPeriod('yearly');
+      updateFormData({
+        skipTrial: false,
+        anioGratisSinTarjeta: true,
+        ...(esPlanSoloAnual(planElegido) ? { billingPeriod: 'yearly' as const } : {}),
+      });
+    } else {
+      if (esPlanSoloAnual(planElegido)) {
+        setBillingPeriod('yearly');
+        updateFormData({ billingPeriod: 'yearly', anioGratisSinTarjeta: false });
+      } else {
+        updateFormData({ anioGratisSinTarjeta: false });
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [planElegido?.code]);
 
   const handleSelectPlan = (planId: string) => {
     setSelectedPlan(planId);
@@ -95,6 +156,8 @@ export default function SubscriptionStep({
     setBillingPeriod(period);
     updateFormData({ billingPeriod: period });
     
+    // Un plan solo anual no cambia de id al mover el interruptor.
+    if (esPlanSoloAnual(planElegido)) return;
     // Update selected plan to match the billing period
     const currentPlanBase = selectedPlan.replace('-yearly', '');
     const newPlanId = period === 'yearly' ? `${currentPlanBase}-yearly` : currentPlanBase;
@@ -168,7 +231,7 @@ export default function SubscriptionStep({
           <h2 className="text-lg font-semibold text-fg sm:text-xl">{t('selectPlan')}</h2>
           <p className="mt-1 text-sm text-fg-secondary">
             {t('selectPlanDescription')}
-            <span className="mt-1 block text-xs">{t('trialPeriod', { days: trialDays })}</span>
+            {!anioGratis && <span className="mt-1 block text-xs">{t('trialPeriod', { days: trialDays })}</span>}
           </p>
         </div>
       )}
@@ -180,8 +243,17 @@ export default function SubscriptionStep({
           billingPeriod={billingPeriod}
           onChangeBillingPeriod={handleChangeBillingPeriod}
           enColumnas={enColumnas}
+          catalogo={catalogo}
         />
 
+        {anioGratis && planElegido ? (
+          <div className="rounded-xl border border-line-success bg-success-subtle p-3 text-sm text-success-text sm:p-4">
+            <p className="font-medium">
+              {t('freeYearThenPrice', { price: formatMoneda(Number(planElegido.price_usd_year ?? 0), MONEDA_PLAN_SAAS) })}
+            </p>
+            <p className="mt-0.5 text-xs">{t('freeYearNoCard')}</p>
+          </div>
+        ) : (
         <div className="rounded-xl border border-line p-3 sm:p-4">
           <p className="mb-3 text-sm font-medium text-fg">{t('billingOption')}</p>
           <div className="flex flex-col gap-2 sm:flex-row sm:gap-3">
@@ -223,6 +295,7 @@ export default function SubscriptionStep({
             </label>
           </div>
         </div>
+        )}
 
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 [&>:only-child]:md:col-span-2">
           <div className="rounded-xl border border-line bg-canvas p-3 sm:p-4">
@@ -296,6 +369,7 @@ export default function SubscriptionStep({
             billingPeriod={billingPeriod}
             skipTrial={skipTrial}
             coupon={validatedCoupon}
+            planFila={planElegido}
             className="mt-0 h-full"
           />
         </div>

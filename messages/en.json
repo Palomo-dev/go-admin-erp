@@ -224,7 +224,9 @@
         "couponTitle": "Have a discount coupon?",
         "couponPlaceholder": "Enter your code",
         "couponApply": "Apply",
-        "couponRemove": "Remove coupon"
+        "couponRemove": "Remove coupon",
+        "freeYearThenPrice": "Free for the first year, then {price}/year",
+        "freeYearNoCard": "No card needed to start. We only ask for one if you buy an add-on or when the free year ends."
       },
       "payment": {
         "title": "Payment Method",

@@ -13,6 +13,13 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { setOrganizationDefaultTaxByCode, type CodigoTarifaPorDefecto } from '@/lib/services/defaultTaxService';
+import {
+  anioGratisSinTarjeta,
+  codigoDeSeleccion,
+  esPlanSoloAnual,
+  planPorDefecto,
+  type FilaPlan,
+} from '@/lib/planes/catalogoPlanes';
 
 export interface DatosAltaOrganizacion {
   organizacion: {
@@ -73,13 +80,35 @@ export interface OrganizacionCreada {
   sucursalId: number;
 }
 
-/** Plan del selector (`pro`, `business-yearly`…) → código del catálogo. */
+/**
+ * Plan del selector (`pro`, `business-yearly`, `esencial-yearly`…) → código del
+ * catálogo. Sin lista fija de códigos (SG-38): si viene vacío o no está activo,
+ * `resolverPlanDeAlta` usa el plan activo más barato.
+ */
 export function codigoPlan(seleccion: string): string {
-  const s = (seleccion || '').toLowerCase();
-  if (s.startsWith('ultimate')) return 'ultimate';
-  if (s.startsWith('business')) return 'business';
-  if (s.startsWith('enterprise')) return 'enterprise';
-  return 'pro';
+  return codigoDeSeleccion(seleccion);
+}
+
+/**
+ * Plan con que se da de alta: el elegido si está activo; si no, el activo más
+ * barato. Ajusta el periodo (plan solo anual → 'yearly') y la prueba (año
+ * gratis sin tarjeta → con prueba). PURO.
+ */
+export function resolverPlanDeAlta(
+  datos: Pick<DatosAltaOrganizacion, 'planCodigo' | 'periodo' | 'sinPrueba'>,
+  catalogo: FilaPlan[] | null | undefined,
+): { planCodigo: string; periodo: 'monthly' | 'yearly'; sinPrueba: boolean; anioGratis: boolean } {
+  const filas = catalogo ?? [];
+  const elegido = filas.find((p) => p.code === datos.planCodigo && p.is_active !== false && !p.is_custom_enterprise);
+  const plan = elegido ?? planPorDefecto(filas);
+  if (!plan) return { planCodigo: datos.planCodigo, periodo: datos.periodo, sinPrueba: datos.sinPrueba, anioGratis: false };
+  const anioGratis = anioGratisSinTarjeta(plan);
+  return {
+    planCodigo: plan.code,
+    periodo: esPlanSoloAnual(plan) ? 'yearly' : datos.periodo,
+    sinPrueba: anioGratis ? false : datos.sinPrueba,
+    anioGratis,
+  };
 }
 
 /** Cuerpo de la RPC (claves en español, las que lee `fn_alta_organizacion`). */
@@ -136,6 +165,20 @@ export async function crearOrganizacionInicial(
   datos: DatosAltaOrganizacion,
   opciones: { fetchImpl?: typeof fetch } = {},
 ): Promise<OrganizacionCreada> {
+  // SG-38: el plan sale del catálogo (sin 'pro' fijo de respaldo).
+  let catalogo: FilaPlan[] | null = null;
+  try {
+    const { data: filas, error: errPlanes } = await supabase
+      .from('plans')
+      .select('id, code, name, is_active, is_custom_enterprise, price_usd_month, price_usd_year, trial_days, features')
+      .eq('is_active', true);
+    if (!errPlanes) catalogo = (filas ?? []) as FilaPlan[];
+  } catch (e) {
+    console.warn('[alta] No se pudo leer el catálogo de planes (se usa el elegido):', e);
+  }
+  const resuelto = resolverPlanDeAlta(datos, catalogo);
+  datos = { ...datos, planCodigo: resuelto.planCodigo, periodo: resuelto.periodo, sinPrueba: resuelto.sinPrueba };
+
   const { data, error } = await supabase.rpc('fn_alta_organizacion', { p_datos: cuerpoRpcAlta(datos) });
   if (error) throw new Error(error.message);
   const r = data as { organization_id: number; branch_id: number } | null;
@@ -184,7 +227,9 @@ export async function crearOrganizacionInicial(
       trialEnd?: string | null;
     };
     // Los datos de Stripe los guarda la propia ruta en el servidor: `subscriptions` no
-    // admite escritura desde el navegador.
+    // admite escritura desde el navegador. Con el año gratis sin tarjeta la ruta NO
+    // llama a Stripe: deja la suscripción local en prueba con la marca gratis_365_*
+    // (cliente de servicio), igual que el trigger create_default_subscription.
     if (!(res.ok && cuerpo.success)) {
       console.warn('[alta] Stripe no creó la suscripción (la organización queda en prueba):', res.status);
     }

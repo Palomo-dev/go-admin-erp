@@ -373,6 +373,7 @@ function ContenidoPlan({
           organizationId={organizationId}
           organizationName={nombreOrg}
           currentPlanId={plan?.codigo ?? 'free'}
+          permitirMismoPlan={estado === 'prueba' || estado === 'pruebaVencida'}
           onPlanChanged={() => {
             setCambiarPlan(false);
             void cupo.recargar();

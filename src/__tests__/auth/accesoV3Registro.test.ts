@@ -103,7 +103,9 @@ describe('alta de organización: datos', () => {
   test('un solo cuerpo para la RPC: plan por código del catálogo, no por id fijo', () => {
     expect(codigoPlan('business-yearly')).toBe('business');
     expect(codigoPlan('ultimate')).toBe('ultimate');
-    expect(codigoPlan('lo-que-sea')).toBe('pro');
+    // SG-38: sin lista fija; el código inválido lo resuelve resolverPlanDeAlta con el catálogo.
+    expect(codigoPlan('esencial-yearly')).toBe('esencial');
+    expect(codigoPlan('')).toBe('');
     const d = datosParaAlta(org, SUCURSAL_INICIAL, { ...PLAN_INICIAL, subscriptionPlan: 'business', billingPeriod: 'yearly' }, { zonaHoraria: 'America/Bogota', referido: 'VEND-001' });
     const cuerpo = cuerpoRpcAlta(d) as { plan_codigo: string; periodo: string; organizacion: Record<string, unknown>; sucursal: Record<string, unknown> };
     expect(cuerpo.plan_codigo).toBe('business');

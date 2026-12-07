@@ -4,6 +4,10 @@ import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase/config';
 import { TagIcon, CheckCircle2 } from 'lucide-react';
 import { cn } from '@/utils/Utils';
+import { useTranslations } from 'next-intl';
+import { anioGratisSinTarjeta, codigoDeSeleccion, esPlanSoloAnual, type FilaPlan } from '@/lib/planes/catalogoPlanes';
+import { formatMoneda } from '@/lib/utils/moneda';
+import { MONEDA_PLAN_SAAS } from '@/lib/organizacion/plan';
 
 export interface CouponData {
   code: string;
@@ -22,6 +26,8 @@ interface PriceSummaryProps {
   coupon?: CouponData | null;
   compact?: boolean;
   className?: string;
+  /** Fila del plan ya cargada (SG-38). Si falta, se consulta por código. */
+  planFila?: FilaPlan | null;
 }
 
 export default function PriceSummary({
@@ -31,38 +37,66 @@ export default function PriceSummary({
   coupon = null,
   compact = false,
   className,
+  planFila = null,
 }: PriceSummaryProps) {
+  const t = useTranslations('auth.signup.subscription');
   const [planPrice, setPlanPrice] = useState<number | null>(null);
   const [planName, setPlanName] = useState<string>('');
+  const [fila, setFila] = useState<FilaPlan | null>(planFila);
 
   useEffect(() => {
     const fetchPlanPrice = async () => {
-      const planCode = (subscriptionPlan || 'pro').replace('-yearly', '');
-      const { data } = await supabase
-        .from('plans')
-        .select('name, price_usd_month, price_usd_year')
-        .eq('code', planCode)
-        .single();
+      const planCode = codigoDeSeleccion(subscriptionPlan);
+      if (!planCode) return;
+      const data = planFila && planFila.code === planCode
+        ? planFila
+        : ((await supabase
+            .from('plans')
+            .select('code, name, price_usd_month, price_usd_year, features')
+            .eq('code', planCode)
+            .single()).data as FilaPlan | null);
 
       if (data) {
-        setPlanName(data.name);
-        const price = billingPeriod === 'yearly'
-          ? parseFloat(data.price_usd_year)
-          : parseFloat(data.price_usd_month);
+        setFila(data);
+        setPlanName(data.name ?? data.code);
+        const price = billingPeriod === 'yearly' || esPlanSoloAnual(data)
+          ? parseFloat(String(data.price_usd_year))
+          : parseFloat(String(data.price_usd_month));
         setPlanPrice(price);
       }
     };
-    fetchPlanPrice();
-  }, [subscriptionPlan, billingPeriod]);
+    fetchPlanPrice().catch((e) => console.error('[PriceSummary] No se pudo leer el plan:', e));
+  }, [subscriptionPlan, billingPeriod, planFila]);
 
   const padding = compact ? 'p-3' : 'p-4';
   const textSize = compact ? 'text-xs' : 'text-sm';
   const titleSize = compact ? 'text-sm' : 'text-base';
 
-  if (planPrice === null) return null;
+  if (planPrice === null || Number.isNaN(planPrice)) return null;
 
-  const periodLabel = billingPeriod === 'monthly' ? '/mes' : '/año';
-  const periodLabelShort = billingPeriod === 'monthly' ? 'mensual' : 'anual';
+  // Año gratis sin tarjeta: nada que pagar hoy.
+  if (anioGratisSinTarjeta(fila)) {
+    return (
+      <div className={cn('rounded-xl border border-line bg-canvas shadow-sm', padding, className)}>
+        <h4 className={cn('mb-3 flex items-center gap-1.5 font-semibold text-fg', titleSize)}>
+          <TagIcon className="size-4 text-brand" aria-hidden="true" />
+          {planName}
+        </h4>
+        <div className="flex items-center justify-between text-sm">
+          <span className="text-fg-secondary">Hoy</span>
+          <span className="font-semibold text-fg">{formatMoneda(0, MONEDA_PLAN_SAAS)}</span>
+        </div>
+        <p className="mt-2 flex items-center gap-1 text-xs text-success-text">
+          <CheckCircle2 className="size-3" aria-hidden="true" />
+          {t('freeYearThenPrice', { price: formatMoneda(planPrice, MONEDA_PLAN_SAAS) })}
+        </p>
+      </div>
+    );
+  }
+
+  const anual = billingPeriod === 'yearly' || esPlanSoloAnual(fila);
+  const periodLabel = anual ? '/año' : '/mes';
+  const periodLabelShort = anual ? 'anual' : 'mensual';
 
   let discountAmount = 0;
   let finalPrice = planPrice;

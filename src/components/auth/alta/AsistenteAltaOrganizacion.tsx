@@ -116,7 +116,8 @@ export function AsistenteAltaOrganizacion({ modo, correo, nombre, apellido, refe
         <SubscriptionStep
           formData={plan}
           updateFormData={(d) => setPlan((p) => ({ ...p, ...d }))}
-          onNext={() => ir(4)}
+          // SG-38: con el año gratis sin tarjeta no hay paso de pago.
+          onNext={() => (plan.anioGratisSinTarjeta ? void finalizar() : ir(4))}
           onBack={() => ir(2)}
           encabezado={modo === 'app'}
           enColumnas={modo === 'registro'}

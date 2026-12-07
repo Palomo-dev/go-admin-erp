@@ -22,6 +22,7 @@ import {
 } from './medioDePagoSuscripcion'
 import { createClient } from '@supabase/supabase-js'
 import { getEnterprisePricing } from '@/lib/services/pricingService'
+import { diasDePruebaPlan, periodoDeCobro, precioStripeDelPlan, type FilaPlan } from '@/lib/planes/catalogoPlanes'
 
 export interface CreateSubscriptionData {
   organizationId: number
@@ -77,7 +78,7 @@ export async function createSubscription(
     console.log('🔍 DEBUG createSubscription - Buscando plan:', data.planCode);
     const { data: plan, error: planError } = await supabase
       .from('plans')
-      .select('stripe_product_id, stripe_price_monthly_id, stripe_price_yearly_id, trial_days')
+      .select('code, stripe_product_id, stripe_price_monthly_id, stripe_price_yearly_id, trial_days, price_usd_month, price_usd_year, features')
       .eq('code', data.planCode)
       .single()
 
@@ -155,13 +156,15 @@ export async function createSubscription(
         throw new Error(`Plan ${data.planCode} no tiene producto de Stripe configurado`)
       }
 
-      priceId = data.billingPeriod === 'monthly' 
-        ? plan.stripe_price_monthly_id 
-        : plan.stripe_price_yearly_id
+      // SG-38: un plan solo anual (features.billing_period = 'annual') se cobra con
+      // stripe_price_yearly_id aunque llegue 'monthly'.
+      data = { ...data, billingPeriod: periodoDeCobro(plan as FilaPlan, data.billingPeriod) }
+      const elegido = precioStripeDelPlan(plan as FilaPlan, data.billingPeriod)
 
-      if (!priceId) {
+      if (!elegido) {
         throw new Error(`Plan ${data.planCode} no tiene precio ${data.billingPeriod} configurado en Stripe`)
       }
+      priceId = elegido
     }
 
     console.log('🔍 DEBUG createSubscription - priceId:', priceId);
@@ -250,7 +253,8 @@ export async function createSubscription(
       subscription = await stripe.subscriptions.create(parametrosSuscripcionEnPrueba({
         customerId,
         priceId,
-        trialDays: plan.trial_days || 15,
+        // trial_days del plan; 15 solo si es null.
+        trialDays: diasDePruebaPlan(plan as FilaPlan),
         paymentMethodId: medioId,
         couponId: stripeCouponId,
         metadata: {

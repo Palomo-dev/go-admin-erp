@@ -224,7 +224,9 @@
         "couponTitle": "¿Tienes un cupón de descuento?",
         "couponPlaceholder": "Ingresa tu código",
         "couponApply": "Aplicar",
-        "couponRemove": "Quitar cupón"
+        "couponRemove": "Quitar cupón",
+        "freeYearThenPrice": "Gratis el primer año, luego {price}/año",
+        "freeYearNoCard": "Sin tarjeta para empezar. La pedimos solo si compras un extra o cuando termine el año gratis."
       },
       "payment": {
         "title": "Método de Pago",

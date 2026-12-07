@@ -43,6 +43,8 @@ export interface PlanAlta {
   couponCode?: string;
   stripeCustomerId?: string;
   stripePaymentMethodId?: string;
+  /** SG-38: el plan da el primer año gratis sin tarjeta (sin paso de pago). */
+  anioGratisSinTarjeta?: boolean;
 }
 
 export const ORGANIZACION_INICIAL = (correo = ''): OrganizacionAlta => ({
@@ -74,8 +76,12 @@ export const SUCURSAL_INICIAL: SucursalAlta = {
   telefono: '',
 };
 
-/** Plan Pro mensual con «Pagar ahora» elegido. «Usar días gratis» sigue disponible. */
-export const PLAN_INICIAL: PlanAlta = { subscriptionPlan: 'pro', billingPeriod: 'monthly', skipTrial: true };
+/**
+ * Sin plan fijo: el paso de plan elige el activo más barato del catálogo (SG-38).
+ * «Pagar ahora» marcado para los planes con tarjeta; con el año gratis sin
+ * tarjeta el paso lo cambia a prueba.
+ */
+export const PLAN_INICIAL: PlanAlta = { subscriptionPlan: '', billingPeriod: 'monthly', skipTrial: true };
 
 /** Dígito de verificación del NIT (DIAN, módulo 11). */
 export function calcularDV(nit: string): string {
@@ -153,7 +159,7 @@ export function datosParaAlta(
     sucursal: sucursalEfectiva(org, suc),
     planCodigo: codigoPlan(plan.subscriptionPlan),
     periodo: plan.billingPeriod,
-    sinPrueba: plan.skipTrial,
+    sinPrueba: plan.anioGratisSinTarjeta ? false : plan.skipTrial,
     zonaHoraria: extra.zonaHoraria ?? null,
     tarifaPorDefecto: org.tarifa,
     referido: extra.referido ?? null,

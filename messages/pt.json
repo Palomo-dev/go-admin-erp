@@ -215,7 +215,7 @@
       "subscription": {
         "selectPlan": "Selecione um plano",
         "selectPlanDescription": "Escolha o plano que melhor se adapta às necessidades da sua organização.",
-        "trialPeriod": "Os planos incluem um período de teste de {days} dias.",
+        "trialPeriod": "O plano {plan} inclui {days} dias de teste.",
         "billingOption": "Como você quer começar?",
         "useTrial": "Usar período grátis",
         "useTrialDescription": "Experimente {days} dias grátis sem cobrança. Você será cobrado ao final do período.",
@@ -224,7 +224,9 @@
         "couponTitle": "Tem um cupom de desconto?",
         "couponPlaceholder": "Digite seu código",
         "couponApply": "Aplicar",
-        "couponRemove": "Remover cupom"
+        "couponRemove": "Remover cupom",
+        "freeYearThenPrice": "Grátis no primeiro ano, depois {price}/ano",
+        "freeYearNoCard": "Sem cartão para começar. Só pedimos se você comprar um extra ou quando o ano grátis terminar."
       },
       "payment": {
         "title": "Método de Pagamento",
@@ -1167,7 +1169,45 @@
       "title": "Meu Plano",
       "description": "Gerencie seu plano de assinatura e módulos disponíveis",
       "paymentSuccess": "Pagamento concluído com sucesso! Seu plano foi atualizado.",
-      "paymentCanceled": "O pagamento foi cancelado. Seu plano não foi modificado."
+      "paymentCanceled": "O pagamento foi cancelado. Seu plano não foi modificado.",
+      "extras": {
+        "titulo": "Recargas e pacotes",
+        "descripcion": "Minutos de voz, faturas eletrônicas e número de telefone. Cobrados desde já, também no ano grátis; o cartão é pedido na compra.",
+        "comprar": "Comprar",
+        "masIva": "{precio} + IVA {iva} %",
+        "sinPermiso": "Você não tem permissão para comprar nesta organização.",
+        "error": "Não foi possível iniciar a compra. Tente novamente.",
+        "cancelado": "Pagamento cancelado.",
+        "exitoMinutos": "Pagamento recebido. Os minutos são somados ao seu saldo em alguns segundos.",
+        "exitoFacturas": "Pagamento recebido. O pacote é somado à sua cota de faturas em alguns segundos.",
+        "noPermite": "Seu plano atual não permite compras. Verifique o status do plano.",
+        "minutos": {
+          "titulo": "Minutos de voz",
+          "ayuda": "Cada chamada desconta os minutos que dura. Sem minutos, novas chamadas ficam bloqueadas. IVA {iva} % à parte.",
+          "paquete": "{n} minutos"
+        },
+        "facturas": {
+          "titulo": "Faturas eletrônicas",
+          "ayuda": "Pacotes para quando a cota do seu plano acabar, e a assinatura digital da Factus. Pagamento em pesos colombianos.",
+          "precioPaquete": "{precio} ({unitario} por fatura) · validade {meses} meses",
+          "precioFirma": "{precio} · validade {meses} meses"
+        },
+        "telefono": {
+          "titulo": "Número de telefone local (Colômbia)",
+          "ayuda": "{precio} por mês + IVA {iva} %. Não inclui minutos.",
+          "comprar": "Adicionar número"
+        }
+      },
+      "comisionWeb": {
+        "titulo": "Comissão por vendas web",
+        "descripcion": "{pct} % do total de cada pedido web pago. Cobrada todo mês em uma fatura separada.",
+        "acumulado": "Acumulado do mês: {monto} ({pedidos} pedidos)",
+        "gratisHasta": "Grátis até {fecha}.",
+        "cobroDesde": "Cobrada desde {fecha}.",
+        "exonerada": "Neste mês você não paga {monto}: está no seu ano grátis.",
+        "pendiente": "Pendente de cobrança: {monto}.",
+        "nota": "Pedidos cancelados ou reembolsados antes da cobrança não são cobrados."
+      }
     },
     "myOrgs": {
       "title": "Minhas Organizações",

@@ -266,7 +266,7 @@ export async function initiateBridge(
 
   // 7. Créditos ANTES del proveedor (D6): 1 minuto por pata
   const reserved = await reserveVoiceMinutes(orgId, BRIDGE_RESERVED_MINUTES, supabase);
-  if (!reserved) throw new BridgeError('NO_CREDITS', 402, 'Sin minutos de voz disponibles');
+  if (!reserved) throw new BridgeError('NO_CREDITS', 402, 'Sin minutos de voz disponibles. Recarga minutos en Plan.');
 
   const nowIso = new Date().toISOString();
   const recordingEnabled = Boolean(settings.voice_recording_enabled);

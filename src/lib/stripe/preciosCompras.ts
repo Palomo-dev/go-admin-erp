@@ -11,13 +11,27 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-export type TipoComplemento = 'extra_users' | 'extra_branches';
+export type TipoComplemento = 'extra_users' | 'extra_branches' | 'phone_number';
 
-/** Respaldo si el plan no tiene fila en `addon_pricing` (centavos de USD). */
-export const PRECIO_COMPLEMENTO_RESPALDO: Record<TipoComplemento, number> = {
+export const TIPOS_COMPLEMENTO: readonly TipoComplemento[] = ['extra_users', 'extra_branches', 'phone_number'];
+
+/**
+ * Respaldo si el plan no tiene fila en `addon_pricing` (centavos de USD). La
+ * tabla manda siempre. El número de teléfono NO tiene respaldo: si su plan no
+ * lo tiene en `addon_pricing`, no se vende (SG-38 §2.4).
+ */
+export const PRECIO_COMPLEMENTO_RESPALDO: Partial<Record<TipoComplemento, number>> = {
   extra_users: 1000,
   extra_branches: 800,
 };
+
+/** El complemento no tiene precio para el plan de la organización. */
+export class PrecioNoDisponibleError extends Error {
+  constructor(tipo: string) {
+    super(`El complemento ${tipo} no está disponible para tu plan.`);
+    this.name = 'PrecioNoDisponibleError';
+  }
+}
 
 /** Respaldo si no hay `pricing_config` activo (centavos de USD por crédito). */
 export const PRECIO_CREDITO_RESPALDO = 4;
@@ -47,9 +61,11 @@ export async function precioComplemento(
     .eq('is_active', true)
     .maybeSingle();
 
+  const unitario = precio?.unit_price_monthly_cents || PRECIO_COMPLEMENTO_RESPALDO[tipo];
+  if (!unitario) throw new PrecioNoDisponibleError(tipo);
   return {
     planCode,
-    unitarioCentavos: precio?.unit_price_monthly_cents || PRECIO_COMPLEMENTO_RESPALDO[tipo],
+    unitarioCentavos: unitario,
     moneda: precio?.currency || 'usd',
     minimo: precio?.min_quantity || 1,
     maximo: precio?.max_quantity ?? null,
@@ -67,4 +83,113 @@ export async function precioCreditosIa(supabase: SupabaseClient): Promise<{ unit
     unitarioCentavos: data?.ai_credit_unit_price || PRECIO_CREDITO_RESPALDO,
     moneda: data?.currency || 'usd',
   };
+}
+
+// ─── SG-38 fase 2: catálogos de paquetes (pago único) ──────────────────────
+// Todas las cifras salen de tablas editables. Si la tabla no existe todavía
+// (SQL de SG-38 sin aplicar) devuelven [] y quien llama decide el respaldo.
+
+export interface PaqueteCreditosIa {
+  code: string;
+  name: string;
+  credits: number;
+  priceCents: number;
+  currency: string;
+}
+
+export async function paquetesCreditosIa(supabase: SupabaseClient): Promise<PaqueteCreditosIa[]> {
+  const { data, error } = await supabase
+    .from('ai_credit_pack_catalog')
+    .select('code, name, credits, price_cents, currency, sort_order')
+    .eq('is_active', true)
+    .order('sort_order', { ascending: true });
+  if (error || !Array.isArray(data)) return [];
+  return (data as Array<Record<string, unknown>>)
+    .map((f) => ({
+      code: String(f.code),
+      name: String(f.name ?? f.code),
+      credits: Number(f.credits),
+      priceCents: Number(f.price_cents),
+      currency: String(f.currency ?? 'usd'),
+    }))
+    .filter((p) => Number.isInteger(p.credits) && p.credits > 0 && Number.isFinite(p.priceCents) && p.priceCents >= 0)
+    .sort((a, b) => a.credits - b.credits);
+}
+
+export interface PaqueteRecargaComm {
+  code: string;
+  channel: 'sms' | 'whatsapp' | 'voice';
+  amount: number;
+  priceCents: number;
+  currency: string;
+}
+
+/** Recargas activas. Hoy solo voz (SMS y WhatsApp no tienen precio: no se ofrecen). */
+export async function recargasComm(supabase: SupabaseClient): Promise<PaqueteRecargaComm[]> {
+  const { data, error } = await supabase
+    .from('comm_recharge_catalog')
+    .select('code, channel, amount, price_cents, currency')
+    .eq('is_active', true)
+    .order('amount', { ascending: true });
+  if (error || !Array.isArray(data)) return [];
+  return (data as Array<Record<string, unknown>>)
+    .map((f) => ({
+      code: String(f.code),
+      channel: String(f.channel) as PaqueteRecargaComm['channel'],
+      amount: Number(f.amount),
+      priceCents: Number(f.price_cents),
+      currency: String(f.currency ?? 'usd'),
+    }))
+    .filter((p) => p.amount > 0 && p.priceCents > 0);
+}
+
+export interface PaqueteFacturas {
+  code: string;
+  kind: 'pack' | 'certificate';
+  name: string;
+  quantity: number | null;
+  unitPriceCop: number | null;
+  priceCop: number;
+  validMonths: number;
+  /** Moneda de las columnas `*_cop` del catálogo (pesos colombianos). */
+  moneda: string;
+}
+
+/** Las columnas del catálogo de facturas son en pesos (`price_cop`). */
+export const MONEDA_PAQUETES_FACTURAS = 'cop';
+
+export async function paquetesFacturas(supabase: SupabaseClient): Promise<PaqueteFacturas[]> {
+  const { data, error } = await supabase
+    .from('invoice_pack_catalog')
+    .select('code, kind, name, quantity, unit_price_cop, price_cop, valid_months')
+    .eq('is_active', true)
+    .order('price_cop', { ascending: true });
+  if (error || !Array.isArray(data)) return [];
+  return (data as Array<Record<string, unknown>>)
+    .map((f) => ({
+      code: String(f.code),
+      kind: (f.kind === 'certificate' ? 'certificate' : 'pack') as PaqueteFacturas['kind'],
+      name: String(f.name ?? f.code),
+      quantity: f.quantity == null ? null : Number(f.quantity),
+      unitPriceCop: f.unit_price_cop == null ? null : Number(f.unit_price_cop),
+      priceCop: Number(f.price_cop),
+      validMonths: Number(f.valid_months ?? 12) || 12,
+      moneda: MONEDA_PAQUETES_FACTURAS,
+    }))
+    .filter((p) => Number.isFinite(p.priceCop) && p.priceCop > 0);
+}
+
+/**
+ * IVA que se suma APARTE a las recargas de minutos y al número de teléfono
+ * (SG-38 §2.4, criterio del Contador). Editable por entorno
+ * (`SG38_IVA_RECARGAS_PCT`); 0 lo apaga.
+ */
+export function ivaRecargasPct(): number {
+  const v = Number(process.env.SG38_IVA_RECARGAS_PCT ?? '19');
+  return Number.isFinite(v) && v >= 0 && v <= 100 ? v : 19;
+}
+
+/** IVA en centavos sobre un neto en centavos (redondeo al centavo). */
+export function ivaCentavos(netoCentavos: number, pct: number = ivaRecargasPct()): number {
+  return Math.round((netoCentavos * pct) / 100);
 }

@@ -191,12 +191,14 @@ describe('Cupo', () => {
   test.each([
     [7, 'bg-brand-action'],
     [8, 'bg-warning'],
-    [10, 'bg-danger'],
+    // Lleno no es exceso (QA 7-dic): 10 de 10 queda en amarillo; rojo solo si se pasa.
+    [10, 'bg-warning'],
+    [11, 'bg-danger'],
   ])('medidor con %i de 10 → %s', (actual, clase) => {
     renderConIdioma(<MedidorUso etiqueta="Usuarios" actual={actual} maximo={10} valor={`${actual} de 10`} onComprar={() => undefined} />);
     const barra = screen.getByRole('progressbar', { name: 'Usuarios' });
     expect((barra.firstElementChild as HTMLElement).className).toContain(clase);
-    expect((barra.firstElementChild as HTMLElement).style.width).toBe(`${actual * 10}%`);
+    expect((barra.firstElementChild as HTMLElement).style.width).toBe(`${Math.min(100, actual * 10)}%`);
     expect(screen.getByRole('button', { name: /Comprar más/ })).toBeTruthy();
   });
 });

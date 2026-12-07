@@ -2,7 +2,7 @@
  * Cupo del plan y estado de la suscripción (Organización › Plan y facturación).
  * Lógica pura: los números vienen de `GET /api/me/plan`.
  */
-import { cupoSucursales, cupoUsuarios, nivelUso, porcentajeUso, UMBRAL_ADVERTENCIA, UMBRAL_PELIGRO } from '../cupo';
+import { cupoSucursales, cupoUsuarios, nivelUso, porcentajeUso, UMBRAL_ADVERTENCIA } from '../cupo';
 import {
   accionesPlan,
   avancePrueba,
@@ -30,14 +30,15 @@ describe('porcentajeUso y nivelUso', () => {
     expect(porcentajeUso(1, 0)).toBe(100);
   });
 
-  test('amarillo desde el 80 % y rojo desde el 95 % (Figma 08 · Uso del plan)', () => {
+  test('amarillo desde el 80 %; rojo solo con exceso (lleno no es exceso)', () => {
     expect(UMBRAL_ADVERTENCIA).toBe(80);
-    expect(UMBRAL_PELIGRO).toBe(95);
     expect(nivelUso(7, 10)).toBe('normal');
     expect(nivelUso(8, 10)).toBe('advertencia');
-    expect(nivelUso(94, 100)).toBe('advertencia');
-    expect(nivelUso(95, 100)).toBe('peligro');
-    expect(nivelUso(10, 10)).toBe('peligro');
+    expect(nivelUso(95, 100)).toBe('advertencia');
+    expect(nivelUso(10, 10)).toBe('advertencia');
+    expect(nivelUso(1, 1)).toBe('advertencia');
+    expect(nivelUso(11, 10)).toBe('peligro');
+    expect(nivelUso(1, 0)).toBe('peligro');
   });
 });
 

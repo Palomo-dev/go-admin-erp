@@ -11,7 +11,15 @@ import { createClient } from '@supabase/supabase-js';
 import { requireStripe, stripe } from '@/lib/stripe/server';
 import { contextoDeFacturacion } from '@/lib/stripe/contextoFacturacion';
 import { routeErrorResponse } from '@/lib/security/orgGuards';
-import { precioComplemento, type TipoComplemento } from '@/lib/stripe/preciosCompras';
+import {
+  ivaCentavos,
+  ivaRecargasPct,
+  precioComplemento,
+  PrecioNoDisponibleError,
+  TIPOS_COMPLEMENTO,
+  type TipoComplemento,
+} from '@/lib/stripe/preciosCompras';
+import { clienteStripeDeOrg, metadataDeCargo, vendedorDeOrg } from '@/lib/stripe/clienteStripeOrg';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -61,16 +69,24 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!['extra_users', 'extra_branches'].includes(addonType)) {
+    if (!(TIPOS_COMPLEMENTO as readonly string[]).includes(addonType)) {
       return NextResponse.json(
-        { error: 'addonType debe ser "extra_users" o "extra_branches"' },
+        { error: 'addonType debe ser "extra_users", "extra_branches" o "phone_number"' },
         { status: 400 }
       );
     }
 
     // Precio: la misma función que muestra el desglose del diálogo de compra
     // (`/api/organizacion/compras/precio`), para no cobrar otro número.
-    const precio = await precioComplemento(supabase, organizationId, addonType as TipoComplemento);
+    let precio;
+    try {
+      precio = await precioComplemento(supabase, organizationId, addonType as TipoComplemento);
+    } catch (err) {
+      if (err instanceof PrecioNoDisponibleError) {
+        return NextResponse.json({ error: err.message }, { status: 400 });
+      }
+      throw err;
+    }
     const unitPriceCents = precio.unitarioCentavos;
     const currency = precio.moneda;
     const maxQty = precio.maximo;
@@ -90,6 +106,9 @@ export async function POST(request: NextRequest) {
     }
 
     const totalPriceCents = unitPriceCents * quantity;
+    // SG-38 §2.4: el número de teléfono lleva IVA aparte (los demás extras no cambian).
+    const ivaPct = addonType === 'phone_number' ? ivaRecargasPct() : 0;
+    const ivaCents = ivaPct > 0 ? ivaCentavos(totalPriceCents, ivaPct) : 0;
 
     // Obtener datos de la organización
     const { data: org, error: orgError } = await supabase
@@ -105,40 +124,20 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Buscar customer_id existente en Stripe
-    const { data: currentSub } = await supabase
-      .from('subscriptions')
-      .select('stripe_customer_id')
-      .eq('organization_id', organizationId)
-      .not('stripe_customer_id', 'is', null)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .single();
-
-    let customerId = currentSub?.stripe_customer_id;
-
-    if (customerId) {
-      try {
-        await stripe.customers.retrieve(customerId);
-      } catch {
-        customerId = undefined;
-      }
-    }
-
-    if (!customerId) {
-      const customer = await stripe.customers.create({
-        email: org.email || `org-${organizationId}@placeholder.com`,
-        name: org.name,
-        metadata: {
-          organizationId: organizationId.toString(),
-          userId: effectiveUserId,
-        },
-      });
-      customerId = customer.id;
-    }
+    // Customer de Stripe: si la org no tiene (año gratis, suscripción solo
+    // local), se crea ahora y se guarda en la org (SG-38 §2.1).
+    const sellerId = await vendedorDeOrg(supabase, organizationId);
+    const customerId = await clienteStripeDeOrg(stripe, supabase, organizationId, effectiveUserId, org, sellerId);
+    const etiqueta = metadataDeCargo(organizationId, sellerId, addonType as TipoComplemento, {
+      addon_type: addonType,
+      quantity,
+      net_cents: totalPriceCents,
+      iva_cents: ivaCents || null,
+    });
 
     // Crear producto y precio recurrente (mensual) para el addon
-    const addonLabel = addonType === 'extra_users' ? 'Usuarios Extra' : 'Sucursales Extra';
+    const addonLabel =
+      addonType === 'extra_users' ? 'Usuarios Extra' : addonType === 'extra_branches' ? 'Sucursales Extra' : 'Número de teléfono local (Colombia)';
 
     const product = await stripe.products.create({
       name: `${addonLabel} - ${quantity} unidad(es)`,
@@ -148,6 +147,7 @@ export async function POST(request: NextRequest) {
         addon_type: addonType,
         quantity: String(quantity),
         type: 'addon_subscription',
+        ...etiqueta,
       },
     });
 
@@ -173,8 +173,29 @@ export async function POST(request: NextRequest) {
           price: price.id,
           quantity: 1,
         },
+        ...(ivaCents > 0
+          ? [
+              {
+                price_data: {
+                  currency,
+                  unit_amount: ivaCents,
+                  recurring: { interval: 'month' as const },
+                  product_data: { name: `IVA ${ivaPct} % — ${addonLabel}` },
+                },
+                quantity: 1,
+              },
+            ]
+          : []),
       ],
+      // Suscripción MENSUAL aparte de la del plan y SIN el trial del plan: los
+      // extras se cobran desde ya, también en el año gratis. Sin
+      // `organizationId` en esta metadata a propósito: el webhook la tomaría
+      // por la suscripción del plan.
+      subscription_data: {
+        metadata: { type: 'addon_subscription', ...etiqueta },
+      },
       metadata: {
+        ...etiqueta,
         organizationId: organizationId.toString(),
         addonType,
         quantity: quantity.toString(),

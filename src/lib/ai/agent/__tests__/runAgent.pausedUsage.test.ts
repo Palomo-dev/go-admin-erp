@@ -98,7 +98,8 @@ it('pausa una acción medium, cobra usage una sola vez y separa store privilegia
   expect(select).toHaveBeenCalledWith('id, expires_at');
   expect(chargeAiCredits).toHaveBeenCalledTimes(1);
   expect(chargeAiCredits).toHaveBeenCalledWith({ orgId: 120, userId: ctx.userId, actionType: 'assistant_chat',
-    model: 'modelo-que-respondio', units: 168, metadata: { prompt_tokens: 123, completion_tokens: 45,
+    model: 'modelo-que-respondio', units: 168,
+    tokens: { input: 123, output: 45, reasoning: 0, cached: 0 }, metadata: { prompt_tokens: 123, completion_tokens: 45,
       surface: 'header_assistant', model_source: 'organization', tools_offered: 2 } });
   expect(events.filter((event) => event.type === 'action')).toHaveLength(1);
   expect(events.filter((event) => event.type === 'usage')).toEqual([{

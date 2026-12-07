@@ -15,6 +15,11 @@ interface ChangePlanModalProps {
   organizationName: string;
   currentPlanId: string;
   onPlanChanged: () => void;
+  /**
+   * SG-38: en prueba (p. ej. el año gratis sin tarjeta) o con la prueba vencida
+   * se puede pagar el MISMO plan; no es un «cambio de plan».
+   */
+  permitirMismoPlan?: boolean;
 }
 
 export default function ChangePlanModal({
@@ -23,7 +28,8 @@ export default function ChangePlanModal({
   organizationId,
   organizationName,
   currentPlanId,
-  onPlanChanged
+  onPlanChanged,
+  permitirMismoPlan = false,
 }: ChangePlanModalProps) {
   const [selectedPlan, setSelectedPlan] = useState(currentPlanId);
   const [billingPeriod, setBillingPeriod] = useState<'monthly' | 'yearly'>(
@@ -54,7 +60,7 @@ export default function ChangePlanModal({
     
     const planCode = selectedPlan.replace('-yearly', '');
     
-    if (planCode === currentPlanId.replace('-yearly', '')) {
+    if (!permitirMismoPlan && planCode === currentPlanId.replace('-yearly', '')) {
       setError(t('samePlan'));
       return;
     }

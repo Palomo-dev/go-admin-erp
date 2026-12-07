@@ -156,6 +156,8 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentOutput> {
 
   let promptTokens = 0;
   let completionTokens = 0;
+  let reasoningTokens = 0;
+  let cachedTokens = 0;
   let finalContent = '';
   // El modelo que responde puede no ser el configurado: si falla al abrir el
   // stream, el adaptador cae al de emergencia. Se reporta el que respondio.
@@ -184,6 +186,8 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentOutput> {
       if (chunk.usage) {
         promptTokens += chunk.usage.promptTokens;
         completionTokens += chunk.usage.completionTokens;
+        reasoningTokens += chunk.usage.reasoningTokens ?? 0;
+        cachedTokens += chunk.usage.cachedTokens ?? 0;
       }
       if (chunk.delta) {
         content += chunk.delta;
@@ -353,6 +357,8 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentOutput> {
         model: answeringModel,
         units: totalTokens,
         userId: ctx.userId,
+        // SG-38 §2.2: créditos por costo real (entrada, salida y razonamiento de este turno).
+        tokens: { input: promptTokens, output: completionTokens, reasoning: reasoningTokens, cached: cachedTokens },
         metadata: {
           prompt_tokens: promptTokens,
           completion_tokens: completionTokens,

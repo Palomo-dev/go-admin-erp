@@ -22,6 +22,7 @@ import {
   requireOrgAdminOrPermission,
   OrgContextError,
 } from '@/lib/utils/orgContext'
+import { diasPruebaCheckout, periodoDeCobro, precioStripeDelPlan, type FilaPlan } from '@/lib/planes/catalogoPlanes'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -45,15 +46,17 @@ export async function POST(request: NextRequest) {
     }
     requireStripe()
 
+    const cuerpo = await request.json()
     const { 
       organizationId, 
       planCode, 
-      billingPeriod,
       successUrl,
       cancelUrl,
       enterpriseConfig,
       couponCode
-    } = await request.json()
+    } = cuerpo
+    // SG-38: `let` porque un plan solo anual lo fuerza a 'yearly' más abajo.
+    let billingPeriod: 'monthly' | 'yearly' | undefined = cuerpo.billingPeriod
 
     if (!organizationId || !planCode || !billingPeriod) {
       return NextResponse.json(
@@ -86,6 +89,8 @@ export async function POST(request: NextRequest) {
     const supabase = createSupabaseClient();
 
     let priceId: string
+    // Fila del plan (no Enterprise dinámico): sirve para el precio y los días de prueba.
+    let filaPlan: FilaPlan | null = null
 
     if (planCode === 'enterprise' && enterpriseConfig) {
       const pricing = await getEnterprisePricing();
@@ -140,9 +145,10 @@ export async function POST(request: NextRequest) {
         )
       }
 
-      priceId = billingPeriod === 'yearly' 
-        ? plan.stripe_price_yearly_id 
-        : plan.stripe_price_monthly_id
+      filaPlan = plan as FilaPlan
+      // SG-38: plan solo anual → precio por año (stripe_price_yearly_id), aunque llegue 'monthly'.
+      billingPeriod = periodoDeCobro(filaPlan, billingPeriod === 'yearly' ? 'yearly' : 'monthly')
+      priceId = precioStripeDelPlan(filaPlan, billingPeriod) as string
 
       if (!priceId) {
         return NextResponse.json(
@@ -209,6 +215,24 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Días de prueba del Checkout (SG-38): trial_days del plan (15 solo si es null);
+    // SIN prueba si ya hay suscripción de Stripe o si la organización ya tuvo el
+    // año gratis sin tarjeta (marca gratis_365_* / sin_tarjeta): al terminar el año
+    // se paga el año completo, sin otra prueba.
+    const { data: subLocal } = await supabase
+      .from('subscriptions')
+      .select('stripe_subscription_id, metadata')
+      .eq('organization_id', organizationId)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    const diasPrueba = filaPlan
+      ? diasPruebaCheckout(filaPlan, {
+          stripe_subscription_id: currentSub?.stripe_subscription_id ?? subLocal?.stripe_subscription_id ?? null,
+          metadata: (subLocal?.metadata as Record<string, unknown> | null) ?? null,
+        })
+      : (currentSub?.stripe_subscription_id ? 0 : 15)
+
     // Solo cancelar suscripción anterior si está activa o past_due (no si ya está canceled)
     if (currentSub?.stripe_subscription_id && currentSub.status !== 'canceled') {
       try {
@@ -267,7 +291,7 @@ export async function POST(request: NextRequest) {
           previousPlanId: currentSub?.plan_id?.toString() || '',
           ...(couponCode ? { couponCode: couponCode.toUpperCase() } : {}),
         },
-        ...(currentSub?.stripe_subscription_id ? {} : { trial_period_days: 15 }),
+        ...(diasPrueba > 0 ? { trial_period_days: diasPrueba } : {}),
       },
       metadata: {
         organizationId: organizationId.toString(),

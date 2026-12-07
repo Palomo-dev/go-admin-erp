@@ -35,6 +35,16 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { getUnitCost, round6 } from './pricingService';
 import { getAiUsageMonth, monthStartInTz } from './aiUsageStatsService';
 import { getOrgTimezoneServer } from './revenueOsService';
+import {
+  costoDeTokens,
+  creditosPorCosto,
+  cubreElCosto,
+  divisorCostoCredito,
+  esModeloProOpenAI,
+  proveedorDeModelo,
+  skuBaseDeModelo,
+  type TokensLlamada,
+} from './creditosPorCosto';
 
 export class InsufficientCreditsError extends Error {
   status = 402;
@@ -109,6 +119,21 @@ export interface ChargeAiInput {
   credits?: number;
   userId?: string | null;
   metadata?: Record<string, unknown>;
+  /**
+   * SG-38 §2.2: tokens reales de ESTA llamada. Si vienen y hay precio del
+   * modelo en `provider_pricing`, se cobra `max(1, ceil(costo / 0,07))` en vez
+   * de 1 crédito por cada 1 000 tokens, y el log guarda entrada, salida,
+   * razonamiento (en metadata) y `cost_amount`.
+   */
+  tokens?: TokensLlamada;
+}
+
+/** Los créditos a su precio de venta no cubren el costo real de la llamada (SG-38 §2.2). */
+export class CostoNoCubiertoError extends InsufficientCreditsError {
+  constructor(costUsd: number, credits: number) {
+    super('ai', `el costo de la llamada (US$${costUsd.toFixed(4)}) supera el valor de ${credits} crédito(s)`);
+    this.name = 'CostoNoCubiertoError';
+  }
 }
 
 export interface ChargeAiResult {
@@ -126,10 +151,38 @@ export function defaultCreditsForUnits(units: number): number {
 }
 
 function inferProvider(model: string): string {
-  const m = model.toLowerCase();
-  if (m.startsWith('gemini')) return 'google';
-  if (m.startsWith('scribe') || m.startsWith('eleven')) return 'elevenlabs';
-  return 'openai';
+  return proveedorDeModelo(model);
+}
+
+/** Precio de venta de 1 crédito en USD (pricing_config). null si no se pudo leer. */
+async function precioCreditoUsd(sb: SupabaseClient): Promise<number | null> {
+  try {
+    const { precioCreditosIa } = await import('@/lib/stripe/preciosCompras');
+    const { unitarioCentavos } = await precioCreditosIa(sb);
+    return unitarioCentavos > 0 ? unitarioCentavos / 100 : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * SG-38 §2.2: costo real y créditos de una llamada con tokens. `null` si el
+ * modelo no tiene precio de entrada y salida vigente (se cae a la regla vieja).
+ */
+async function cobroPorCosto(
+  provider: string,
+  model: string,
+  tokens: TokensLlamada,
+): Promise<{ costUsd: number; credits: number; skuBase: string } | null> {
+  const skuBase = skuBaseDeModelo(model);
+  const [pin, pout, pcached] = await Promise.all([
+    getUnitCost(provider, `${skuBase}_in`),
+    getUnitCost(provider, `${skuBase}_out`),
+    tokens.cached ? getUnitCost(provider, `${skuBase}_cached`) : Promise.resolve(null),
+  ]);
+  const costUsd = costoDeTokens(tokens, { input: pin, output: pout, cached: pcached });
+  if (costUsd == null) return null;
+  return { costUsd, credits: creditosPorCosto(costUsd), skuBase };
 }
 
 /** Mensaje del RPC anterior a la migración 39 cuando la org no tiene fila. */
@@ -218,7 +271,15 @@ async function assertWithinBudget(sb: SupabaseClient, orgId: number, estimatedUs
  */
 export async function chargeAiCredits(input: ChargeAiInput): Promise<ChargeAiResult> {
   assertValidCredits(input.units, 'unidades');
-  const credits = assertValidCredits(input.credits ?? defaultCreditsForUnits(input.units), 'créditos de IA');
+  if (esModeloProOpenAI(input.model)) {
+    throw new RangeError(`El modelo ${input.model} no está disponible (modelos «pro» de OpenAI excluidos)`);
+  }
+  const providerTokens = input.provider ?? inferProvider(input.model);
+  const porCosto = input.tokens ? await cobroPorCosto(providerTokens, input.model, input.tokens) : null;
+  const credits = assertValidCredits(
+    input.credits ?? porCosto?.credits ?? defaultCreditsForUnits(input.units),
+    'créditos de IA',
+  );
   // QA r3 punto 4: un `credits` explícito que redondea a 0 (0.4, 0) no es un
   // cobro; sin esta guarda el RPC recibía p_cost 0 (true, no-op) y quedaba un
   // log de 0 créditos. Los llamadores actuales garantizan >= 1 por sí mismos.
@@ -231,7 +292,14 @@ export async function chargeAiCredits(input: ChargeAiInput): Promise<ChargeAiRes
   // Precio unitario antes del cobro: hace falta para el presupuesto y se reutiliza en el log.
   let unitCost: number | null = null;
   let costAmount: number | null = null;
-  if (input.unitSku) {
+  if (porCosto) {
+    costAmount = porCosto.costUsd;
+    // Si créditos × precio de venta < costo real, la llamada no pasa (SG-38 §2.2).
+    const precio = await precioCreditoUsd(sb);
+    if (precio != null && !cubreElCosto(credits, precio, costAmount)) {
+      throw new CostoNoCubiertoError(costAmount, credits);
+    }
+  } else if (input.unitSku) {
     unitCost = await getUnitCost(provider, input.unitSku);
     if (unitCost != null) costAmount = round6(unitCost * input.units);
   }
@@ -280,6 +348,12 @@ export async function chargeAiCredits(input: ChargeAiInput): Promise<ChargeAiRes
         action_type: input.actionType,
         model: input.model,
         total_tokens: Math.round(input.units),
+        ...(input.tokens
+          ? {
+              prompt_tokens: Math.round(Math.max(0, input.tokens.input || 0)),
+              completion_tokens: Math.round(Math.max(0, input.tokens.output || 0)),
+            }
+          : {}),
         credits_consumed: credits,
         credits_before: previousBalance,
         credits_after: creditsAfter,
@@ -287,8 +361,19 @@ export async function chargeAiCredits(input: ChargeAiInput): Promise<ChargeAiRes
         metadata: {
           ...(input.metadata ?? {}),
           provider,
-          unit_sku: input.unitSku ?? null,
+          unit_sku: input.unitSku ?? (porCosto ? `${porCosto.skuBase}_in/_out` : null),
           units: input.units,
+          ...(input.tokens
+            ? {
+                input_tokens: input.tokens.input ?? 0,
+                output_tokens: input.tokens.output ?? 0,
+                reasoning_tokens: input.tokens.reasoning ?? 0,
+                cached_tokens: input.tokens.cached ?? 0,
+                reasoning_included_in_output: input.tokens.reasoningIncludedInOutput !== false,
+                credit_rule: porCosto ? 'cost_div' : 'tokens_1k',
+                credit_cost_divisor_usd: porCosto ? divisorCostoCredito() : null,
+              }
+            : {}),
           unit_cost_usd: unitCost,
           cost_amount: costAmount,
           cost_currency: 'USD',

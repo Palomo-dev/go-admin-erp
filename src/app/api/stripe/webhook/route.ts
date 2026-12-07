@@ -15,6 +15,11 @@ import { StripeEventType } from '@/lib/stripe/types'
 import { getServiceClient } from '@/lib/supabase/server-service'
 import { aplicarCheckoutDePlan } from '@/lib/stripe/aplicarCheckoutDePlan'
 import { aplicarCompraCreditosIa, esCheckoutDeCreditosIa } from '@/lib/stripe/aplicarCompraCreditosIa'
+import { aplicarCompraExtra, tipoCompraExtra } from '@/lib/stripe/aplicarComprasExtra'
+import { liberarRetenidosSinCupo } from '@/lib/services/einvoicing/cupoFacturas.server'
+import { aplicarReembolsoComision, registrarComisionExtra } from '@/lib/stripe/comisionVendedorExtra'
+import { vendedorDeOrg, type TipoCargoExtra } from '@/lib/stripe/clienteStripeOrg'
+import { esFacturaComisionWeb, liberarComisionWebAnulada, marcarComisionWebPagada } from '@/lib/stripe/comisionWeb.server'
 import { periodoSuscripcionISO } from '@/lib/stripe/periodoSuscripcion'
 import { avisoEventoIgnorado, protegerGratisVigente, type SuscripcionLocal } from '@/lib/stripe/protegerGratisVigente'
 import type Stripe from 'stripe'
@@ -26,6 +31,22 @@ type FacturaStripe = {
   total_paid_amount?: number
   amount_paid?: number
   total?: number
+  currency?: string
+  /** API nueva: la suscripción vive en parent.subscription_details. */
+  parent?: { subscription_details?: { subscription?: string | null; metadata?: Record<string, string> | null } | null } | null
+  subscription_details?: { metadata?: Record<string, string> | null } | null
+  metadata?: Record<string, string> | null
+  lines?: { data?: Array<{ invoice_item?: string | { id: string } | null; parent?: { invoice_item_details?: { invoice_item?: string | null } | null } | null }> }
+}
+
+/** Metadata de la suscripción que generó la factura (la de complementos lleva type = addon_subscription). */
+function metadataSuscripcionDeFactura(invoice: FacturaStripe): Record<string, string> | null {
+  return invoice.parent?.subscription_details?.metadata ?? invoice.subscription_details?.metadata ?? null
+}
+
+/** Suscripción de una factura (API vieja y nueva). */
+function suscripcionDeFactura(invoice: FacturaStripe): string | null {
+  return invoice.subscription ?? invoice.parent?.subscription_details?.subscription ?? null
 }
 
 
@@ -117,6 +138,7 @@ export async function POST(request: NextRequest) {
         const charge = event.data.object as Stripe.Charge
         console.log('💸 Cargo reembolsado:', charge.id)
         console.log('Monto reembolsado:', charge.amount_refunded)
+        await handleChargeRefundedCommission(charge)
 
         // Aquí podrías actualizar los balances en tu BD
         // y crear un registro de reembolso
@@ -136,6 +158,8 @@ export async function POST(request: NextRequest) {
           }
         } else if (esCheckoutDeCreditosIa(checkoutSession)) {
           await handleAiCreditPurchaseCompleted(checkoutSession)
+        } else if (tipoCompraExtra(checkoutSession)) {
+          await handleExtraPurchaseCompleted(checkoutSession)
         }
         break
       }
@@ -145,6 +169,8 @@ export async function POST(request: NextRequest) {
         const checkoutSession = event.data.object as Stripe.Checkout.Session
         if (esCheckoutDeCreditosIa(checkoutSession)) {
           await handleAiCreditPurchaseCompleted(checkoutSession)
+        } else if (tipoCompraExtra(checkoutSession)) {
+          await handleExtraPurchaseCompleted(checkoutSession)
         }
         break
       }
@@ -181,9 +207,31 @@ export async function POST(request: NextRequest) {
       case 'invoice.payment_succeeded': {
         const invoice = event.data.object as FacturaStripe
         console.log('✅ Pago de factura exitoso:', invoice.id)
-        if (invoice.subscription) {
-          console.log('   Para suscripción:', invoice.subscription)
-          await processSellerCommission(invoice, event.id)
+        const suscripcionFactura = suscripcionDeFactura(invoice)
+        if (!suscripcionFactura && esFacturaComisionWeb(invoice)) {
+          // SG-38 fase 3: factura independiente del 1 % → libro `invoiced`. No genera comisión de vendedor.
+          const marcadas = await marcarComisionWebPagada(getServiceClient(), invoice)
+          console.log('   Comisión web pagada, filas:', marcadas)
+        } else if (suscripcionFactura) {
+          console.log('   Para suscripción:', suscripcionFactura)
+          // SG-38 §2.5: la factura de COMPLEMENTOS no genera comisión de plan
+          // (antes se creaba una sin tipo); genera la del extra con su tipo.
+          const complemento =
+            (await complementoDeSuscripcion(suscripcionFactura)) ?? complementoDesdeMetadata(metadataSuscripcionDeFactura(invoice))
+          if (complemento) {
+            await handleAddonInvoiceCommission(invoice, suscripcionFactura, complemento, event.id)
+          } else {
+            await processSellerCommission({ ...invoice, subscription: suscripcionFactura }, event.id)
+          }
+        }
+        break
+      }
+
+      case 'invoice.voided': {
+        const invoice = event.data.object as FacturaStripe
+        if (esFacturaComisionWeb(invoice)) {
+          // La factura del 1 % se anuló: sus filas vuelven a pendientes y se cobran el mes siguiente.
+          await liberarComisionWebAnulada(getServiceClient(), invoice)
         }
         break
       }
@@ -257,6 +305,13 @@ async function updateSubscriptionInDatabase(
     // Service role estricto: desde 20261006041343 la escritura de subscriptions está cerrada
     // para anon/authenticated, así que degradar a la anon key fallaría en silencio.
     const supabase = getServiceClient()
+
+    // SG-38 §2.1: la suscripción MENSUAL de complementos (usuarios, sucursales,
+    // número) es aparte de la del plan y nunca toca su fila.
+    if (subscription.metadata?.type === 'addon_subscription') {
+      console.log('ℹ️ Suscripción de complementos; no toca la del plan:', subscription.id)
+      return
+    }
 
     // Obtener organization_id del metadata
     const organizationId = parseInt(subscription.metadata?.organizationId || '0')
@@ -623,7 +678,124 @@ async function handleAiCreditPurchaseCompleted(checkoutSession: Stripe.Checkout.
     console.log('⏳ Compra de créditos IA aún sin pagar:', checkoutSession.id)
   } else {
     console.log(`✅ Compra de créditos IA ${resultado.estado}: ${resultado.creditos} créditos, org ${resultado.organizationId}`)
+    if (resultado.estado === 'aplicado') await comisionDePagoUnico(checkoutSession, resultado.organizationId, 'ai_credits')
   }
+}
+
+/**
+ * SG-38 fase 2: recarga de minutos o paquete de facturas pagado. Lanza si falla
+ * la escritura (500 → Stripe reintenta; es idempotente por compra).
+ */
+async function handleExtraPurchaseCompleted(checkoutSession: Stripe.Checkout.Session) {
+  const resultado = await aplicarCompraExtra(getServiceClient(), checkoutSession)
+  if (resultado.estado === 'invalido') {
+    console.error('❌ Compra de extra no aplicable:', checkoutSession.id, resultado.motivo)
+  } else if (resultado.estado === 'sin_pagar') {
+    console.log('⏳ Compra de extra aún sin pagar:', checkoutSession.id)
+  } else {
+    console.log(`✅ Compra de extra ${resultado.estado} en ${resultado.tabla}, org ${resultado.organizationId}`)
+    if (resultado.estado === 'aplicado') {
+      await comisionDePagoUnico(
+        checkoutSession,
+        resultado.organizationId,
+        resultado.tabla === 'invoice_pack_purchases' ? 'invoice_pack' : 'voice_minutes',
+      )
+    }
+    if (resultado.tabla === 'invoice_pack_purchases') {
+      // Los documentos retenidos por falta de cupo vuelven a la cola (los envía el cron).
+      const liberados = await liberarRetenidosSinCupo(getServiceClient(), resultado.organizationId)
+      if (liberados > 0) console.log(`📄 ${liberados} documento(s) retenidos por cupo liberados, org ${resultado.organizationId}`)
+    }
+  }
+}
+
+// ─── SG-38 §2.5: comisión del vendedor sobre extras ─────────────────────────
+
+type ComplementoLocal = { organization_id: number; addon_type: string; quantity: number | null; unit_price_cents: number | null; currency: string | null }
+
+async function complementoDeSuscripcion(stripeSubscriptionId: string): Promise<ComplementoLocal | null> {
+  const { data } = await getServiceClient()
+    .from('subscription_addons')
+    .select('organization_id, addon_type, quantity, unit_price_cents, currency')
+    .eq('stripe_subscription_id', stripeSubscriptionId)
+    .limit(1)
+    .maybeSingle()
+  return (data as ComplementoLocal | null) ?? null
+}
+
+/**
+ * La primera factura puede llegar antes que checkout.session.completed (cuando
+ * aún no está el stripe_subscription_id en subscription_addons): se usa la
+ * metadata que puso create-addon-subscription en la suscripción.
+ */
+function complementoDesdeMetadata(m: Record<string, string> | null): ComplementoLocal | null {
+  if (!m || m.type !== 'addon_subscription') return null
+  const org = Number.parseInt(m.org_id ?? '', 10)
+  if (!Number.isInteger(org) || org <= 0) return null
+  const neto = Number(m.net_cents)
+  return {
+    organization_id: org,
+    addon_type: m.extra_type || m.addon_type || 'extra_users',
+    quantity: 1,
+    unit_price_cents: Number.isFinite(neto) && neto > 0 ? neto : null,
+    currency: null,
+  }
+}
+
+/** Factura mensual pagada de un complemento: comisión con source = la factura. */
+async function handleAddonInvoiceCommission(invoice: FacturaStripe, subId: string, addon: ComplementoLocal, eventId: string) {
+  const pagado = (invoice.amount_paid ?? invoice.total ?? 0) / 100
+  // Base sin IVA: lo neto del complemento, sin pasar de lo cobrado.
+  const neto = addon.unit_price_cents != null && addon.quantity != null ? (addon.unit_price_cents * addon.quantity) / 100 : pagado
+  const base = Math.min(pagado, neto)
+  if (!(base > 0)) return
+  const sb = getServiceClient()
+  const r = await registrarComisionExtra(sb, {
+    organizationId: addon.organization_id,
+    sellerId: await vendedorDeOrg(sb, addon.organization_id),
+    extraType: addon.addon_type as TipoCargoExtra,
+    baseAmount: base,
+    currency: invoice.currency ?? addon.currency ?? 'usd',
+    sourceType: 'stripe_invoice',
+    sourceId: invoice.id,
+    stripeSubscriptionId: subId,
+    stripeInvoiceId: invoice.id,
+    stripeEventId: eventId,
+  })
+  console.log(`ℹ️ Comisión de extra (${addon.addon_type}) factura ${invoice.id}: ${r}`)
+}
+
+/** Pago único de un extra (créditos, minutos, facturas): source = payment_intent (no hay factura). */
+async function comisionDePagoUnico(checkoutSession: Stripe.Checkout.Session, organizationId: number, extraType: TipoCargoExtra) {
+  const pi = typeof checkoutSession.payment_intent === 'string' ? checkoutSession.payment_intent : checkoutSession.payment_intent?.id
+  if (!pi) return
+  const m = checkoutSession.metadata ?? {}
+  const moneda = (checkoutSession.currency ?? 'usd').toLowerCase()
+  // Base sin IVA desde la metadata que puso el servidor; si falta, lo cobrado.
+  const base =
+    m.net_cop != null ? Number(m.net_cop) : m.net_cents != null ? Number(m.net_cents) / 100 : (checkoutSession.amount_total ?? 0) / 100
+  if (!(base > 0)) return
+  const sb = getServiceClient()
+  const r = await registrarComisionExtra(sb, {
+    organizationId,
+    sellerId: m.seller_id || (await vendedorDeOrg(sb, organizationId)),
+    extraType: (m.extra_type as TipoCargoExtra) || extraType,
+    baseAmount: base,
+    currency: moneda,
+    sourceType: 'stripe_payment_intent',
+    sourceId: pi,
+  })
+  console.log(`ℹ️ Comisión de extra (${extraType}) pago ${pi}: ${r}`)
+}
+
+/** Reembolso: descuenta de la base de la comisión de ESE cargo. */
+async function handleChargeRefundedCommission(charge: Stripe.Charge) {
+  const c = charge as Stripe.Charge & { invoice?: string | { id: string } | null }
+  const invoiceId = typeof c.invoice === 'string' ? c.invoice : c.invoice?.id ?? null
+  const pi = typeof charge.payment_intent === 'string' ? charge.payment_intent : charge.payment_intent?.id ?? null
+  const sb = getServiceClient()
+  if (invoiceId) await aplicarReembolsoComision(sb, 'stripe_invoice', invoiceId, charge.amount_refunded / 100, charge.amount / 100)
+  else if (pi) await aplicarReembolsoComision(sb, 'stripe_payment_intent', pi, charge.amount_refunded / 100, charge.amount / 100)
 }
 
 /**

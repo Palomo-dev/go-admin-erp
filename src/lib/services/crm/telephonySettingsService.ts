@@ -11,6 +11,7 @@ import { z } from 'zod';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getServiceClient } from '@/lib/supabase/server-service';
 import { getTelephonySettings, type TelephonySettings } from './voiceContextService';
+import { puedeGuardarTelefono } from '@/lib/planes/cupoTelefonos';
 
 export const CONSENT_VOICES = ['Polly.Mia-Neural', 'Polly.Andres-Neural', 'Polly.Lupe-Neural', 'Polly.Pedro-Neural'] as const;
 export const CONSENT_LANGUAGES = ['es-MX', 'es-US', 'es-ES'] as const;
@@ -88,6 +89,12 @@ export async function updateTelephonySettings(orgId: number, patch: TelephonyPat
   const consent = (patch.voice_consent_message ?? current.voice_consent_message ?? '').trim();
   if (recording && consent.length < 20) {
     throw new TelephonyValidationError('Con la grabación activa el mensaje de consentimiento debe tener al menos 20 caracteres');
+  }
+
+  // SG-38 §2.4: el mismo tope de teléfonos del plan que el trigger de phone_numbers.
+  if (patch.phone_number && patch.phone_number !== current.phone_number) {
+    const cupo = await puedeGuardarTelefono(sb, orgId, patch.phone_number);
+    if (!cupo.ok) throw new TelephonyValidationError(cupo.mensaje);
   }
 
   const row: Record<string, unknown> = { ...patch };

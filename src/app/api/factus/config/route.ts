@@ -27,6 +27,7 @@ import { getServiceClient } from '@/lib/supabase/server-service';
 import { obtenerAccesoFactus, verificarYActivar, FacturacionNoActivadaError } from '@/lib/services/einvoicing/accesoFactus.server';
 import { leerRangosFactus, sincronizarRangos } from '@/lib/services/einvoicing/rangosFactus.server';
 import { liberarRetenido, procesarAhora } from '@/lib/services/einvoicing/colaFacturacion.server';
+import { SinCupoFacturasError } from '@/lib/services/einvoicing/cupoFacturas.server';
 import { PERMISOS_FINANZAS, requireOrgPermission } from '@/lib/security/orgGuards';
 import { faltantesEmisor, type OrganizacionEmisor } from '@/lib/finanzas/facturacionElectronica/servicioLogica';
 import { MAX_LOTE } from '@/lib/finanzas/facturacionElectronica/bandejaLogica';
@@ -163,7 +164,11 @@ export const POST = withOrg(async (ctx, request) => {
               resultados.push({ jobId: id, ok: true, status: r?.estado ?? 'pending', message: r?.mensaje ?? null });
             } catch (err) {
               const code = (err as { code?: string } | null)?.code;
-              resultados.push({ jobId: id, ok: false, error: code === 'P0002' ? 'not_found' : code === '55000' ? 'invalid_state' : 'error' });
+              resultados.push({
+                jobId: id,
+                ok: false,
+                error: code === 'P0002' ? 'not_found' : code === '55000' ? 'invalid_state' : code === 'sin_cupo' ? 'sin_cupo' : 'error',
+              });
             }
           }
           const liberados = resultados.filter((r) => r.ok).length;
@@ -181,6 +186,9 @@ export const POST = withOrg(async (ctx, request) => {
     }
   } catch (error: unknown) {
     if (error instanceof OrgContextError) throw error;
+    if (error instanceof SinCupoFacturasError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: 409 });
+    }
     if (error instanceof FacturacionNoActivadaError) {
       return NextResponse.json({ error: error.message, code: error.code }, { status: 409 });
     }

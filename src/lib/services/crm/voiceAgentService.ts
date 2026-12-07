@@ -1799,7 +1799,7 @@ async function dialClaimedCall(p: DialParams): Promise<DialOutcome> {
   // D6: crédito reservado ANTES de gastar en el proveedor.
   const reserved = await reserveVoiceCredits(orgId, CREDITS_RESERVED_PER_CALL, supabase);
   if (!reserved) {
-    await releaseCall(supabase, vac.id, 'skipped', 'Sin minutos de voz disponibles', null);
+    await releaseCall(supabase, vac.id, 'skipped', 'Sin minutos de voz disponibles. Recarga minutos en Plan.', null);
     return { initiated: false, reason: 'sin créditos' };
   }
   // F-NEW-6: la reserva queda anotada en la fila para que al colgar se cobre

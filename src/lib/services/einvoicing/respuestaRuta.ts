@@ -21,6 +21,22 @@ export function respuestaDeEnvio(job: JobCola, resultado: ResultadoJob | null, s
     );
   }
 
+  if (job.hold_reason === 'sin_cupo') {
+    // SG-38 §2.3: sin cupo de facturas. La venta quedó registrada; no se bloquea nada.
+    return NextResponse.json(
+      {
+        success: true,
+        queued: true,
+        jobId: job.id,
+        status: 'sin_cupo',
+        code: 'sin_cupo',
+        message:
+          'Llegaste al cupo de facturas electrónicas de tu plan. La venta quedó registrada; compra un paquete de facturas en Plan para enviarla a la DIAN.',
+      },
+      { status: 202 },
+    );
+  }
+
   if (!resultado) {
     // Ya en vuelo, esperando su turno de reintento o retenido: sigue en la cola.
     return NextResponse.json(

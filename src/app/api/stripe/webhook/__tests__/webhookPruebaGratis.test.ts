@@ -168,3 +168,39 @@ describe('webhook sin protección: como siempre', () => {
     expect(base.escrituras.some((e) => e.tabla === 'organization_modules' && e.valores.is_active === false)).toBe(true);
   });
 });
+
+describe('SG-38 · plan anual al terminar el año gratis sin tarjeta', () => {
+  const ANIO = 86400 * 365;
+  const VENCIDO = '2026-11-01T05:00:00.000Z';
+
+  test('pago del plan anual (sin prueba): queda active y el periodo corre UN AÑO, no un mes', async () => {
+    base = baseFalsa({
+      subscriptions: [filaLocal({ stripe_subscription_id: null, trial_end: VENCIDO, current_period_end: VENCIDO, metadata: { gratis_365_2025_11_01: {}, sin_tarjeta: true } })],
+      plans: [{ id: 6, code: 'esencial' }],
+    });
+    const res = await POST(
+      peticion(
+        evento('customer.subscription.created', {
+          status: 'active',
+          trial_end: null,
+          current_period_start: HOY,
+          current_period_end: HOY + ANIO,
+          metadata: { organizationId: '120', planCode: 'esencial', billingPeriod: 'yearly' },
+        } as Partial<Stripe.Subscription>),
+      ),
+    );
+    expect(res.status).toBe(200);
+    const fila = base.tablas.subscriptions[0];
+    expect(fila).toMatchObject({ status: 'active', plan_id: 6, stripe_subscription_id: 'sub_120' });
+    const dias = (Date.parse(String(fila.current_period_end)) - Date.parse(String(fila.current_period_start))) / 86_400_000;
+    expect(dias).toBe(365);
+  });
+
+  test('suscripción de complementos (sin organizationId en su metadata) no toca la fila del plan', async () => {
+    base = baseFalsa({ subscriptions: [filaLocal({ stripe_subscription_id: null })], plans: [] });
+    const antes = { ...base.tablas.subscriptions[0] };
+    await POST(peticion(evento('customer.subscription.updated', { status: 'active', trial_end: null, metadata: {} })));
+    expect(base.tablas.subscriptions[0]).toEqual(antes);
+    expect(base.escrituras.filter((e) => e.tabla === 'subscriptions')).toEqual([]);
+  });
+});

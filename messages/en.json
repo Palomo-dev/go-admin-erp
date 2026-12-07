@@ -215,7 +215,7 @@
       "subscription": {
         "selectPlan": "Select a plan",
         "selectPlanDescription": "Choose the plan that best fits your organization's needs.",
-        "trialPeriod": "Plans include a {days}-day free trial.",
+        "trialPeriod": "The {plan} plan includes a {days}-day trial.",
         "billingOption": "How do you want to start?",
         "useTrial": "Use free trial",
         "useTrialDescription": "Try {days} days free with no charge. You'll be billed at the end of the trial.",
@@ -224,7 +224,9 @@
         "couponTitle": "Have a discount coupon?",
         "couponPlaceholder": "Enter your code",
         "couponApply": "Apply",
-        "couponRemove": "Remove coupon"
+        "couponRemove": "Remove coupon",
+        "freeYearThenPrice": "Free for the first year, then {price}/year",
+        "freeYearNoCard": "No card needed to start. We only ask for one if you buy an add-on or when the free year ends."
       },
       "payment": {
         "title": "Payment Method",
@@ -1167,7 +1169,45 @@
       "title": "My Plan",
       "description": "Manage your subscription plan and available modules",
       "paymentSuccess": "Payment completed successfully! Your plan has been updated.",
-      "paymentCanceled": "Payment was canceled. Your plan has not been modified."
+      "paymentCanceled": "Payment was canceled. Your plan has not been modified.",
+      "extras": {
+        "titulo": "Top-ups and packs",
+        "descripcion": "Voice minutes, e-invoices and phone number. Charged right away, also during the free year; your card is requested at purchase.",
+        "comprar": "Buy",
+        "masIva": "{precio} + VAT {iva}%",
+        "sinPermiso": "You don't have permission to buy for this organization.",
+        "error": "Could not start the purchase. Try again.",
+        "cancelado": "Payment canceled.",
+        "exitoMinutos": "Payment received. Minutes are added to your balance in a few seconds.",
+        "exitoFacturas": "Payment received. The pack is added to your invoice quota in a few seconds.",
+        "noPermite": "Your current plan doesn't allow purchases. Check your plan status.",
+        "minutos": {
+          "titulo": "Voice minutes",
+          "ayuda": "Each call deducts the minutes it lasts. Without minutes, new calls are blocked. VAT {iva}% not included.",
+          "paquete": "{n} minutes"
+        },
+        "facturas": {
+          "titulo": "E-invoices",
+          "ayuda": "Packs for when your plan quota runs out, and the Factus digital signature. Paid in Colombian pesos.",
+          "precioPaquete": "{precio} ({unitario} per invoice) · valid {meses} months",
+          "precioFirma": "{precio} · valid {meses} months"
+        },
+        "telefono": {
+          "titulo": "Local phone number (Colombia)",
+          "ayuda": "{precio} per month + VAT {iva}%. Minutes not included.",
+          "comprar": "Add number"
+        }
+      },
+      "comisionWeb": {
+        "titulo": "Web sales fee",
+        "descripcion": "{pct}% of the total of each paid web order. Billed monthly on a separate invoice.",
+        "acumulado": "This month so far: {monto} ({pedidos} orders)",
+        "gratisHasta": "Free until {fecha}.",
+        "cobroDesde": "Billed since {fecha}.",
+        "exonerada": "This month you don't pay {monto}: you're in your free year.",
+        "pendiente": "Pending to bill: {monto}.",
+        "nota": "Orders cancelled or refunded before billing are not charged."
+      }
     },
     "myOrgs": {
       "title": "My Organizations",

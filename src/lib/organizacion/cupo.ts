@@ -10,9 +10,12 @@
  * solo se deciden el porcentaje, el color y si queda sitio.
  */
 
-/** Umbrales del medidor (Figma 08 · «Uso del plan»): amarillo desde 80 %, rojo desde 95 %. */
+/**
+ * Umbral del medidor (Figma 08 · «Uso del plan»): amarillo desde 80 %.
+ * Rojo SOLO si hay exceso (más usados que el tope): el cupo lleno (1 de 1)
+ * está dentro del plan y no es un error (QA Soporte, 7-dic-2026).
+ */
 export const UMBRAL_ADVERTENCIA = 80;
-export const UMBRAL_PELIGRO = 95;
 
 export type NivelUso = 'normal' | 'advertencia' | 'peligro' | 'ilimitado';
 
@@ -27,7 +30,7 @@ export function porcentajeUso(actual: number, maximo: number | null | undefined)
 export function nivelUso(actual: number, maximo: number | null | undefined): NivelUso {
   const p = porcentajeUso(actual, maximo);
   if (p === null) return 'ilimitado';
-  if (p >= UMBRAL_PELIGRO) return 'peligro';
+  if (maximo != null && Math.max(0, actual) > Math.max(0, maximo)) return 'peligro';
   if (p >= UMBRAL_ADVERTENCIA) return 'advertencia';
   return 'normal';
 }

@@ -12,7 +12,8 @@ import { createClient } from '@supabase/supabase-js';
 import { requireStripe, stripe } from '@/lib/stripe/server';
 import { contextoDeFacturacion } from '@/lib/stripe/contextoFacturacion';
 import { routeErrorResponse } from '@/lib/security/orgGuards';
-import { precioCreditosIa } from '@/lib/stripe/preciosCompras';
+import { paquetesCreditosIa, precioCreditosIa } from '@/lib/stripe/preciosCompras';
+import { clienteStripeDeOrg, metadataDeCargo, vendedorDeOrg } from '@/lib/stripe/clienteStripeOrg';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -37,7 +38,7 @@ export async function POST(request: NextRequest) {
     }
     requireStripe();
 
-    let body: { organizationId?: unknown; creditsAmount?: unknown };
+    let body: { organizationId?: unknown; creditsAmount?: unknown; packCode?: unknown };
     try {
       body = await request.json();
     } catch {
@@ -50,21 +51,48 @@ export async function POST(request: NextRequest) {
     const ctx = await contextoDeFacturacion(body.organizationId, 'stripe/purchase-ai-credits');
     const organizationId = ctx.organizationId;
     const effectiveUserId = ctx.userId;
-    const creditsAmount = Number(body.creditsAmount);
+    let creditsAmount = Number(body.creditsAmount);
+    const packCode = typeof body.packCode === 'string' ? body.packCode : '';
 
     // Service role SOLO después de la comprobación.
     const supabase = createSupabaseClient();
 
-    if (!Number.isInteger(creditsAmount) || creditsAmount < 100) {
-      return NextResponse.json(
-        { error: 'Parámetros inválidos: organizationId y creditsAmount (min 100) son requeridos' },
-        { status: 400 }
-      );
-    }
+    // SG-38 §2.2: si hay catálogo de paquetes (`ai_credit_pack_catalog`), solo
+    // se venden esos paquetes y el mínimo es el más chico. Sin catálogo (SQL
+    // aún sin aplicar) sigue la compra libre con mínimo 100, como antes.
+    const paquetes = await paquetesCreditosIa(supabase);
+    const { unitarioCentavos: precioUnitarioTabla, moneda: monedaTabla } = await precioCreditosIa(supabase);
+    let unitPriceCents = precioUnitarioTabla;
+    let currency = monedaTabla;
+    let totalPriceCents: number;
+    let paqueteElegido: string | null = null;
 
-    // Precio: la misma función que muestra el desglose del diálogo de compra.
-    const { unitarioCentavos: unitPriceCents, moneda: currency } = await precioCreditosIa(supabase);
-    const totalPriceCents = creditsAmount * unitPriceCents;
+    if (paquetes.length > 0) {
+      const paquete = packCode
+        ? paquetes.find((p) => p.code === packCode)
+        : paquetes.find((p) => p.credits === creditsAmount);
+      if (!paquete) {
+        return NextResponse.json(
+          {
+            error: `Elige uno de los paquetes: ${paquetes.map((p) => p.credits).join(', ')} créditos (mínimo ${paquetes[0].credits})`,
+          },
+          { status: 400 }
+        );
+      }
+      creditsAmount = paquete.credits;
+      totalPriceCents = paquete.priceCents;
+      currency = paquete.currency;
+      unitPriceCents = Math.round(paquete.priceCents / paquete.credits);
+      paqueteElegido = paquete.code;
+    } else {
+      if (!Number.isInteger(creditsAmount) || creditsAmount < 100) {
+        return NextResponse.json(
+          { error: 'Parámetros inválidos: organizationId y creditsAmount (min 100) son requeridos' },
+          { status: 400 }
+        );
+      }
+      totalPriceCents = creditsAmount * unitPriceCents;
+    }
 
     // Validar monto mínimo de Stripe (50 centavos para USD)
     if (totalPriceCents < 50) {
@@ -88,38 +116,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Buscar customer_id existente en Stripe
-    const { data: currentSub } = await supabase
-      .from('subscriptions')
-      .select('stripe_customer_id')
-      .eq('organization_id', organizationId)
-      .not('stripe_customer_id', 'is', null)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .single();
-
-    let customerId = currentSub?.stripe_customer_id;
-
-    if (customerId) {
-      try {
-        await stripe.customers.retrieve(customerId);
-      } catch (retrieveErr: unknown) {
-        console.warn('⚠️ Stripe customer no encontrado, creando uno nuevo:', retrieveErr instanceof Error ? retrieveErr.message : String(retrieveErr));
-        customerId = undefined;
-      }
-    }
-
-    if (!customerId) {
-      const customer = await stripe.customers.create({
-        email: org.email || `org-${organizationId}@placeholder.com`,
-        name: org.name,
-        metadata: {
-          organizationId: organizationId.toString(),
-          userId: effectiveUserId,
-        },
-      });
-      customerId = customer.id;
-    }
+    // Customer de Stripe: se crea al primer pago si la org no tiene (año gratis).
+    const sellerId = await vendedorDeOrg(supabase, organizationId);
+    const customerId = await clienteStripeDeOrg(stripe, supabase, organizationId, effectiveUserId, org, sellerId);
+    const etiqueta = metadataDeCargo(organizationId, sellerId, 'ai_credits', {
+      pack_code: paqueteElegido,
+      credits: creditsAmount,
+      net_cents: totalPriceCents,
+    });
 
     // Crear producto y precio one-time para esta compra
     const product = await stripe.products.create({
@@ -129,6 +133,7 @@ export async function POST(request: NextRequest) {
         organization_id: String(organizationId),
         credits_amount: String(creditsAmount),
         type: 'ai_credit_purchase',
+        ...etiqueta,
       },
     });
 
@@ -152,7 +157,9 @@ export async function POST(request: NextRequest) {
           quantity: 1,
         },
       ],
+      payment_intent_data: { metadata: etiqueta },
       metadata: {
+        ...etiqueta,
         organizationId: organizationId.toString(),
         creditsAmount: creditsAmount.toString(),
         unitPriceCents: unitPriceCents.toString(),

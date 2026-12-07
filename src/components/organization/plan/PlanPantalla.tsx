@@ -56,6 +56,8 @@ import PaymentMethodCard from '../PaymentMethodCard';
 import { PantallaOrganizacion } from '../acceso/PantallaOrganizacion';
 import { MedidorUso } from '../acceso/Cupo';
 import { DialogoCompra } from '../acceso/DialogoCompra';
+import { ExtrasPlan } from './ExtrasPlan';
+import { ComisionWebPlan } from './ComisionWebPlan';
 import { useCupoPlan } from '../acceso/useCupoPlan';
 import { useAccesoOrganizacion } from '../acceso/useAccesoOrganizacion';
 
@@ -364,6 +366,10 @@ function ContenidoPlan({
         </Tarjeta>
       </div>
 
+      <ExtrasPlan organizationId={organizationId} puedeComprar={puedeComprar} />
+
+      <ComisionWebPlan />
+
       <PaymentMethodCard stripeCustomerId={plan?.clienteStripe ? 'cliente' : null} organizationId={organizationId} onPaymentMethodUpdated={() => void cupo.recargar()} />
 
       {cambiarPlan && (
@@ -373,6 +379,7 @@ function ContenidoPlan({
           organizationId={organizationId}
           organizationName={nombreOrg}
           currentPlanId={plan?.codigo ?? 'free'}
+          permitirMismoPlan={estado === 'prueba' || estado === 'pruebaVencida'}
           onPlanChanged={() => {
             setCambiarPlan(false);
             void cupo.recargar();

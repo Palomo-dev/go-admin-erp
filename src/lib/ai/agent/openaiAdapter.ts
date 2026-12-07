@@ -33,6 +33,41 @@ export function getOpenAIClient(): OpenAI {
 }
 
 /**
+ * SG-38 §2.2: Claude (Anthropic) y Grok (xAI) por su endpoint compatible con
+ * Chat Completions de OpenAI, con el mismo SDK. Cada uno con su propia llave
+ * (`ANTHROPIC_API_KEY`, `XAI_API_KEY`); sin llave, falla al abrir y se cae al
+ * modelo de emergencia como cualquier otro.
+ */
+export type ProveedorChat = 'openai' | 'anthropic' | 'xai';
+
+export function proveedorChatDeModelo(model: string): ProveedorChat {
+  const m = model.toLowerCase();
+  if (m.startsWith('claude')) return 'anthropic';
+  if (m.startsWith('grok')) return 'xai';
+  return 'openai';
+}
+
+const clientesExtra = new Map<ProveedorChat, OpenAI>();
+
+const EXTRA: Record<Exclude<ProveedorChat, 'openai'>, { env: string; baseURL: string }> = {
+  anthropic: { env: 'ANTHROPIC_API_KEY', baseURL: 'https://api.anthropic.com/v1/' },
+  xai: { env: 'XAI_API_KEY', baseURL: 'https://api.x.ai/v1' },
+};
+
+export function getChatClient(model: string): OpenAI {
+  const proveedor = proveedorChatDeModelo(model);
+  if (proveedor === 'openai') return getOpenAIClient();
+  const hit = clientesExtra.get(proveedor);
+  if (hit) return hit;
+  const cfg = EXTRA[proveedor];
+  const apiKey = process.env[cfg.env];
+  if (!apiKey) throw new Error(`Missing ${cfg.env} environment variable`);
+  const nuevo = new OpenAI({ apiKey, baseURL: cfg.baseURL });
+  clientesExtra.set(proveedor, nuevo);
+  return nuevo;
+}
+
+/**
  * Qué endpoint usa un modelo.
  *
  * Mismo criterio que `usaResponsesApi` en `supabase/functions/ai-auto-response`:
@@ -97,8 +132,12 @@ export interface AdapterChunk {
   delta?: string;
   /** Llamada a herramienta completa (solo cuando ya tiene todos sus argumentos). */
   toolCall?: { id: string; name: string; arguments: string };
-  /** `cachedTokens`: parte de `promptTokens` servida desde la caché de prompts de OpenAI. */
-  usage?: { promptTokens: number; completionTokens: number; cachedTokens?: number };
+  /**
+   * `cachedTokens`: parte de `promptTokens` servida desde la caché de prompts de OpenAI.
+   * `reasoningTokens`: tokens de razonamiento, ya INCLUIDOS en `completionTokens`
+   * (así los informan OpenAI y los endpoints compatibles). SG-38 §2.2.
+   */
+  usage?: { promptTokens: number; completionTokens: number; cachedTokens?: number; reasoningTokens?: number };
 }
 
 export interface AdapterRequest {
@@ -151,7 +190,8 @@ function toChatMessages(messages: AdapterMessage[]): OpenAI.Chat.Completions.Cha
 }
 
 async function* chatCompletionsStream(req: AdapterRequest): AsyncGenerator<AdapterChunk> {
-  const openai = getOpenAIClient();
+  const openai = getChatClient(req.model);
+  const esOpenAI = proveedorChatDeModelo(req.model) === 'openai';
   const stream = await openai.chat.completions.create({
     model: req.model,
     messages: toChatMessages(req.messages),
@@ -159,7 +199,7 @@ async function* chatCompletionsStream(req: AdapterRequest): AsyncGenerator<Adapt
     max_tokens: req.maxTokens,
     stream: true,
     stream_options: { include_usage: true },
-    ...(req.promptCacheKey ? { prompt_cache_key: req.promptCacheKey } : {}),
+    ...(req.promptCacheKey && esOpenAI ? { prompt_cache_key: req.promptCacheKey } : {}),
     ...(req.tools.length > 0
       ? {
           tools: req.tools.map((t) => ({
@@ -181,6 +221,7 @@ async function* chatCompletionsStream(req: AdapterRequest): AsyncGenerator<Adapt
           promptTokens: chunk.usage.prompt_tokens ?? 0,
           completionTokens: chunk.usage.completion_tokens ?? 0,
           cachedTokens: chunk.usage.prompt_tokens_details?.cached_tokens ?? 0,
+          reasoningTokens: chunk.usage.completion_tokens_details?.reasoning_tokens ?? 0,
         },
       };
     }
@@ -301,7 +342,12 @@ async function* responsesStream(req: AdapterRequest): AsyncGenerator<AdapterChun
 
     if (type === 'response.completed') {
       const usage = (event.response as Record<string, unknown> | undefined)?.usage as
-        | { input_tokens?: number; output_tokens?: number; input_tokens_details?: { cached_tokens?: number } }
+        | {
+            input_tokens?: number;
+            output_tokens?: number;
+            input_tokens_details?: { cached_tokens?: number };
+            output_tokens_details?: { reasoning_tokens?: number };
+          }
         | undefined;
       if (usage) {
         yield {
@@ -309,6 +355,7 @@ async function* responsesStream(req: AdapterRequest): AsyncGenerator<AdapterChun
             promptTokens: usage.input_tokens ?? 0,
             completionTokens: usage.output_tokens ?? 0,
             cachedTokens: usage.input_tokens_details?.cached_tokens ?? 0,
+            reasoningTokens: usage.output_tokens_details?.reasoning_tokens ?? 0,
           },
         };
       }

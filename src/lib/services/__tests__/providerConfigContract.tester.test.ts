@@ -165,7 +165,7 @@ describe('upsertProviderConfig — validación contra catálogo', () => {
   it('422 si el proveedor no está soportado en la categoría', async () => {
     const { sb } = fakeProviderDb([]);
     __setProviderCredentialsClient(sb);
-    await expect(upsertProviderConfig(7, { category: 'llm', provider: 'anthropic' })).rejects.toBeInstanceOf(ProviderValidationError);
+    await expect(upsertProviderConfig(7, { category: 'llm', provider: 'cohere' })).rejects.toBeInstanceOf(ProviderValidationError);
     await expect(upsertProviderConfig(7, { category: 'voice', provider: 'meta' })).rejects.toBeInstanceOf(ProviderValidationError);
   });
 

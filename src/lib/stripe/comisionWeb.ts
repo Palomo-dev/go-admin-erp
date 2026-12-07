@@ -7,8 +7,10 @@
  * `web_sales_commission_free_months`); nada fijo por plan.
  */
 
-/** Zona de corte del cobro mensual de la plataforma (el cron corre el día 1). */
-export const ZONA_CORTE_COMISION = 'America/Bogota';
+import { DEFAULT_TIMEZONE } from '@/lib/utils/dateCore';
+
+/** Zona de corte del cobro mensual de la plataforma (el cron corre el día 1): la de respaldo. */
+export const ZONA_CORTE_COMISION = DEFAULT_TIMEZONE;
 
 /** Metadata `type` de la factura INDEPENDIENTE del 1 % en Stripe. */
 export const TIPO_FACTURA_COMISION_WEB = 'platform_fee_web';

@@ -15,6 +15,7 @@
  * (CHECK subscriptions_billing_period_check). El periodo anual se guarda como
  * 'yearly'; 'annual' es solo el valor de `plans.features.billing_period`.
  */
+import { DEFAULT_TIMEZONE } from '@/lib/utils/dateCore';
 import { PREFIJO_MARCA_GRATIS } from '@/lib/stripe/protegerGratisVigente';
 
 export interface FilaPlan {
@@ -112,9 +113,9 @@ export function codigoDeSeleccion(seleccion: string | null | undefined): string 
   return (seleccion || '').trim().toLowerCase().replace(/-yearly$/, '');
 }
 
-/** Fecha de la marca en hora de Bogotá: `2026_12_07`. */
+/** Fecha de la marca en la zona de respaldo de la plataforma (DEFAULT_TIMEZONE): `2026_12_07`. */
 export function fechaMarcaBogota(ahora: Date): string {
-  const partes = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' })
+  const partes = new Intl.DateTimeFormat('en-CA', { timeZone: DEFAULT_TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit' })
     .format(ahora)
     .split('-');
   return partes.join('_');

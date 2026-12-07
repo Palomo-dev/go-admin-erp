@@ -1197,6 +1197,16 @@
           "ayuda": "{precio} al mes + IVA {iva} %. No incluye minutos.",
           "comprar": "Agregar número"
         }
+      },
+      "comisionWeb": {
+        "titulo": "Comisión por ventas web",
+        "descripcion": "{pct} % del total de cada pedido web pagado. Se cobra cada mes en una factura aparte.",
+        "acumulado": "Acumulado del mes: {monto} ({pedidos} pedidos)",
+        "gratisHasta": "Gratis hasta el {fecha}.",
+        "cobroDesde": "Se cobra desde el {fecha}.",
+        "exonerada": "Este mes no pagas {monto}: estás en tu año gratis.",
+        "pendiente": "Pendiente por cobrar: {monto}.",
+        "nota": "Los pedidos cancelados o reembolsados antes del cobro no se cobran."
       }
     },
     "myOrgs": {

@@ -19,6 +19,7 @@ import { aplicarCompraExtra, tipoCompraExtra } from '@/lib/stripe/aplicarCompras
 import { liberarRetenidosSinCupo } from '@/lib/services/einvoicing/cupoFacturas.server'
 import { aplicarReembolsoComision, registrarComisionExtra } from '@/lib/stripe/comisionVendedorExtra'
 import { vendedorDeOrg, type TipoCargoExtra } from '@/lib/stripe/clienteStripeOrg'
+import { esFacturaComisionWeb, liberarComisionWebAnulada, marcarComisionWebPagada } from '@/lib/stripe/comisionWeb.server'
 import { periodoSuscripcionISO } from '@/lib/stripe/periodoSuscripcion'
 import { avisoEventoIgnorado, protegerGratisVigente, type SuscripcionLocal } from '@/lib/stripe/protegerGratisVigente'
 import type Stripe from 'stripe'
@@ -34,6 +35,8 @@ type FacturaStripe = {
   /** API nueva: la suscripción vive en parent.subscription_details. */
   parent?: { subscription_details?: { subscription?: string | null; metadata?: Record<string, string> | null } | null } | null
   subscription_details?: { metadata?: Record<string, string> | null } | null
+  metadata?: Record<string, string> | null
+  lines?: { data?: Array<{ invoice_item?: string | { id: string } | null; parent?: { invoice_item_details?: { invoice_item?: string | null } | null } | null }> }
 }
 
 /** Metadata de la suscripción que generó la factura (la de complementos lleva type = addon_subscription). */
@@ -205,7 +208,11 @@ export async function POST(request: NextRequest) {
         const invoice = event.data.object as FacturaStripe
         console.log('✅ Pago de factura exitoso:', invoice.id)
         const suscripcionFactura = suscripcionDeFactura(invoice)
-        if (suscripcionFactura) {
+        if (!suscripcionFactura && esFacturaComisionWeb(invoice)) {
+          // SG-38 fase 3: factura independiente del 1 % → libro `invoiced`. No genera comisión de vendedor.
+          const marcadas = await marcarComisionWebPagada(getServiceClient(), invoice)
+          console.log('   Comisión web pagada, filas:', marcadas)
+        } else if (suscripcionFactura) {
           console.log('   Para suscripción:', suscripcionFactura)
           // SG-38 §2.5: la factura de COMPLEMENTOS no genera comisión de plan
           // (antes se creaba una sin tipo); genera la del extra con su tipo.
@@ -216,6 +223,15 @@ export async function POST(request: NextRequest) {
           } else {
             await processSellerCommission({ ...invoice, subscription: suscripcionFactura }, event.id)
           }
+        }
+        break
+      }
+
+      case 'invoice.voided': {
+        const invoice = event.data.object as FacturaStripe
+        if (esFacturaComisionWeb(invoice)) {
+          // La factura del 1 % se anuló: sus filas vuelven a pendientes y se cobran el mes siguiente.
+          await liberarComisionWebAnulada(getServiceClient(), invoice)
         }
         break
       }

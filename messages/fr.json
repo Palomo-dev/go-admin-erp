@@ -1197,6 +1197,16 @@
           "ayuda": "{precio} par mois + TVA {iva} %. Minutes non incluses.",
           "comprar": "Ajouter un numéro"
         }
+      },
+      "comisionWeb": {
+        "titulo": "Commission sur les ventes web",
+        "descripcion": "{pct} % du total de chaque commande web payée. Facturée chaque mois sur une facture séparée.",
+        "acumulado": "Cumul du mois : {monto} ({pedidos} commandes)",
+        "gratisHasta": "Gratuit jusqu'au {fecha}.",
+        "cobroDesde": "Facturée depuis le {fecha}.",
+        "exonerada": "Ce mois-ci vous ne payez pas {monto} : vous êtes dans votre année gratuite.",
+        "pendiente": "En attente de facturation : {monto}.",
+        "nota": "Les commandes annulées ou remboursées avant la facturation ne sont pas facturées."
       }
     },
     "myOrgs": {

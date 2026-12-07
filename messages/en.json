@@ -1197,6 +1197,16 @@
           "ayuda": "{precio} per month + VAT {iva}%. Minutes not included.",
           "comprar": "Add number"
         }
+      },
+      "comisionWeb": {
+        "titulo": "Web sales fee",
+        "descripcion": "{pct}% of the total of each paid web order. Billed monthly on a separate invoice.",
+        "acumulado": "This month so far: {monto} ({pedidos} orders)",
+        "gratisHasta": "Free until {fecha}.",
+        "cobroDesde": "Billed since {fecha}.",
+        "exonerada": "This month you don't pay {monto}: you're in your free year.",
+        "pendiente": "Pending to bill: {monto}.",
+        "nota": "Orders cancelled or refunded before billing are not charged."
       }
     },
     "myOrgs": {

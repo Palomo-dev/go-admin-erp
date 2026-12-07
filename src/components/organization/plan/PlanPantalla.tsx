@@ -57,6 +57,7 @@ import { PantallaOrganizacion } from '../acceso/PantallaOrganizacion';
 import { MedidorUso } from '../acceso/Cupo';
 import { DialogoCompra } from '../acceso/DialogoCompra';
 import { ExtrasPlan } from './ExtrasPlan';
+import { ComisionWebPlan } from './ComisionWebPlan';
 import { useCupoPlan } from '../acceso/useCupoPlan';
 import { useAccesoOrganizacion } from '../acceso/useAccesoOrganizacion';
 
@@ -366,6 +367,8 @@ function ContenidoPlan({
       </div>
 
       <ExtrasPlan organizationId={organizationId} puedeComprar={puedeComprar} />
+
+      <ComisionWebPlan />
 
       <PaymentMethodCard stripeCustomerId={plan?.clienteStripe ? 'cliente' : null} organizationId={organizationId} onPaymentMethodUpdated={() => void cupo.recargar()} />
 

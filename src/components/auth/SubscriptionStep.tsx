@@ -77,8 +77,9 @@ export default function SubscriptionStep({
   const [billingPeriod, setBillingPeriod] = useState<'monthly' | 'yearly'>(
     formData.billingPeriod || 'monthly'
   );
-  const [skipTrial, setSkipTrial] = useState(formData.skipTrial ?? true);
-  const [trialDays, setTrialDays] = useState<number>(15);
+  const [skipTrial, setSkipTrial] = useState(formData.skipTrial ?? false);
+  // Días de prueba del plan ELEGIDO (plans.trial_days); null hasta cargar el catálogo.
+  const [trialDays, setTrialDays] = useState<number | null>(null);
 
   // Estado de cupón
   const [couponInput, setCouponInput] = useState(formData.couponCode || '');
@@ -231,7 +232,9 @@ export default function SubscriptionStep({
           <h2 className="text-lg font-semibold text-fg sm:text-xl">{t('selectPlan')}</h2>
           <p className="mt-1 text-sm text-fg-secondary">
             {t('selectPlanDescription')}
-            {!anioGratis && <span className="mt-1 block text-xs">{t('trialPeriod', { days: trialDays })}</span>}
+            {!anioGratis && planElegido && trialDays ? (
+              <span className="mt-1 block text-xs">{t('trialPeriod', { days: trialDays, plan: planElegido.name ?? planElegido.code })}</span>
+            ) : null}
           </p>
         </div>
       )}
@@ -272,7 +275,7 @@ export default function SubscriptionStep({
               />
               <span>
                 <span className="block text-sm font-medium text-fg">{t('useTrial')}</span>
-                <span className="mt-0.5 block text-xs text-fg-secondary">{t('useTrialDescription', { days: trialDays })}</span>
+                <span className="mt-0.5 block text-xs text-fg-secondary">{t('useTrialDescription', { days: trialDays ?? 0 })}</span>
               </span>
             </label>
             <label

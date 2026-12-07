@@ -384,7 +384,20 @@ export const proceedWithLogin = async (rememberMe: boolean = false, email: strin
         
         // Pequeño delay adicional para asegurar que las cookies se establezcan
         await new Promise(resolve => setTimeout(resolve, 300));
-        
+
+        // QA Soporte 7-dic (sesión cerrada tras crear la organización: 400
+        // «Invalid Refresh Token: Already Used»): si una renovación del token
+        // arrancó durante las esperas de arriba (401 de /api/* o getSession con
+        // el token vencido) y la página se reemplaza a mitad, Supabase ya rotó
+        // el refresh token pero el nuevo no llega a guardarse; la página
+        // siguiente reusa el consumido y Auth cierra la sesión. getSession()
+        // espera el lock de auth, igual que cambiarOrganizacionActiva.
+        try {
+          await supabase.auth.getSession();
+        } catch (e) {
+          console.warn('getSession antes de redirigir falló:', e);
+        }
+
         sessionStorage.removeItem('redirectTo');
         window.location.replace(redirectTo);
       } else {

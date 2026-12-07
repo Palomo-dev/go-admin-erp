@@ -81,7 +81,8 @@ export const SUCURSAL_INICIAL: SucursalAlta = {
  * «Pagar ahora» marcado para los planes con tarjeta; con el año gratis sin
  * tarjeta el paso lo cambia a prueba.
  */
-export const PLAN_INICIAL: PlanAlta = { subscriptionPlan: '', billingPeriod: 'monthly', skipTrial: true };
+// «Usar días gratis» viene marcado por defecto (QA Soporte, 7-dic-2026): pagar hoy es opt-in.
+export const PLAN_INICIAL: PlanAlta = { subscriptionPlan: '', billingPeriod: 'monthly', skipTrial: false };
 
 /** Dígito de verificación del NIT (DIAN, módulo 11). */
 export function calcularDV(nit: string): string {

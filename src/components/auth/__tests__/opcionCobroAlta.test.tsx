@@ -1,8 +1,9 @@
 /**
  * @jest-environment jsdom
  *
- * Al elegir el plan, «Pagar ahora» viene marcado. Los días gratis siguen ahí
- * si la persona los elige.
+ * Al elegir el plan, «Usar días gratis» viene marcado (QA Soporte, 7-dic-2026;
+ * antes, desde 0313d13ff, venía «Pagar ahora»). Pagar hoy sigue ahí si la
+ * persona lo elige.
  */
 import type { ReactElement } from 'react';
 import { act, fireEvent, screen } from '@testing-library/react';
@@ -52,9 +53,18 @@ async function pintar(nodo: ReactElement) {
 }
 
 describe('opción de cobro al elegir el plan', () => {
-  it('deja «Pagar ahora» marcado cuando el alta no trae una elección', async () => {
+  it('deja «Usar días gratis» marcado cuando el alta no trae una elección', async () => {
     await pintar(
       <SubscriptionStep formData={{ subscriptionPlan: 'pro', billingPeriod: 'monthly' }} updateFormData={() => undefined} onNext={() => undefined} onBack={() => undefined} />,
+    );
+    const { gratis, ahora } = radios();
+    expect(gratis.checked).toBe(true);
+    expect(ahora.checked).toBe(false);
+  });
+
+  it('respeta «Pagar ahora» si ya venía elegido', async () => {
+    await pintar(
+      <SubscriptionStep formData={{ subscriptionPlan: 'pro', billingPeriod: 'monthly', skipTrial: true }} updateFormData={() => undefined} onNext={() => undefined} onBack={() => undefined} />,
     );
     const { gratis, ahora } = radios();
     expect(ahora.checked).toBe(true);

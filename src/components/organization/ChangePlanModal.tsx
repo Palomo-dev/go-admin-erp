@@ -1,11 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { Dialog, Transition } from '@headlessui/react';
-import { Fragment } from 'react';
-import { supabase } from '@/lib/supabase/config';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { useTranslations } from 'next-intl';
-import SubscriptionPlanSelector, { SubscriptionPlan } from '../subscription/SubscriptionPlanSelector';
+import SubscriptionPlanSelector from '../subscription/SubscriptionPlanSelector';
 import CouponInput, { ValidatedCoupon } from './CouponInput';
 
 interface ChangePlanModalProps {
@@ -106,45 +104,17 @@ export default function ChangePlanModal({
   };
 
   return (
-    <Transition appear show={isOpen} as={Fragment}>
-      <Dialog as="div" className="relative z-10" onClose={onClose}>
-        <Transition.Child
-          as={Fragment}
-          enter="ease-out duration-300"
-          enterFrom="opacity-0"
-          enterTo="opacity-100"
-          leave="ease-in duration-200"
-          leaveFrom="opacity-100"
-          leaveTo="opacity-0"
-        >
-          <div className="fixed inset-0 bg-black bg-opacity-25" />
-        </Transition.Child>
-
-        <div className="fixed inset-0 overflow-y-auto">
-          <div className="flex min-h-full items-center justify-center p-4 text-center">
-            <Transition.Child
-              as={Fragment}
-              enter="ease-out duration-300"
-              enterFrom="opacity-0 scale-95"
-              enterTo="opacity-100 scale-100"
-              leave="ease-in duration-200"
-              leaveFrom="opacity-100 scale-100"
-              leaveTo="opacity-0 scale-95"
-            >
-              <Dialog.Panel className="w-full max-w-5xl transform overflow-hidden rounded-2xl bg-white p-4 sm:p-6 text-left align-middle shadow-xl transition-all dark:bg-gray-800">
-                <Dialog.Title
-                  as="h3"
-                  className="text-lg font-medium leading-6 text-gray-900 dark:text-gray-50"
-                >
-                  {t('title')}
-                </Dialog.Title>
-                
-                <div className="mt-2">
-                  <p className="text-sm text-gray-500 dark:text-gray-400">
-                    {t('description')} <span className="font-medium">{organizationName}</span>.
-                  </p>
-                </div>
-                
+    <Dialog open={isOpen} onOpenChange={(abierto) => { if (!abierto) onClose(); }}>
+      {/* Dialog del kit (Radix, portal a <body>, z-50): queda por encima del
+          encabezado (z-30) y del menú lateral (z-30 en escritorio). Antes era un
+          Dialog de Headless UI con `relative z-10` y se veía por debajo. */}
+      <DialogContent className="max-w-5xl gap-0 rounded-2xl p-4 sm:rounded-2xl sm:p-6">
+        <DialogTitle className="pr-8 text-lg font-medium leading-6 text-gray-900 dark:text-gray-50">
+          {t('title')}
+        </DialogTitle>
+        <DialogDescription className="mt-2 text-sm text-gray-500 dark:text-gray-400">
+          {t('description')} <span className="font-medium">{organizationName}</span>.
+        </DialogDescription>
                 {error && (
                   <div className="mt-4 bg-red-50 border-l-4 border-red-500 p-4 dark:bg-red-900/30 dark:border-red-400">
                     <div className="flex">
@@ -204,11 +174,7 @@ export default function ChangePlanModal({
                     </div>
                   </form>
                 </div>
-              </Dialog.Panel>
-            </Transition.Child>
-          </div>
-        </div>
-      </Dialog>
-    </Transition>
+      </DialogContent>
+    </Dialog>
   );
 }

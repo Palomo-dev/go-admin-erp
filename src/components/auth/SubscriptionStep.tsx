@@ -11,6 +11,8 @@ import PriceSummary from './PriceSummary';
 import {
   anioGratisSinTarjeta,
   codigoDeSeleccion,
+  filasSegunAlcance,
+  type AlcancePlanes,
   diasDePruebaPlan,
   esPlanSoloAnual,
   planPorDefecto,
@@ -58,6 +60,12 @@ interface SubscriptionStepProps {
   encabezado?: boolean;
   /** Tres columnas cuando el paso tiene el ancho del plan (1000 px). */
   enColumnas?: boolean;
+  /**
+   * Qué planes se listan. En «Crear organización» dentro de la app: 'alta-app'
+   * (solo el plan ofrecido + Enterprise, y si NO hay ningún plan ofrecido en la
+   * base, los planes de hoy). El registro usa 'catalogo' (como hoy).
+   */
+  alcance?: AlcancePlanes;
 }
 
 export default function SubscriptionStep({
@@ -68,6 +76,7 @@ export default function SubscriptionStep({
   loading = false,
   encabezado = true,
   enColumnas = false,
+  alcance = 'catalogo',
 }: SubscriptionStepProps) {
   const t = useTranslations('auth.signup.subscription');
   const tc = useTranslations('common');
@@ -117,13 +126,13 @@ export default function SubscriptionStep({
   // Plan por defecto: el activo más barato (no 'pro').
   useEffect(() => {
     if (!catalogo || selectedPlan) return;
-    const defecto = planPorDefecto(catalogo);
+    const defecto = planPorDefecto(filasSegunAlcance(catalogo, alcance));
     if (defecto) {
       const id = idSeleccion(defecto);
       setSelectedPlan(id);
       updateFormData({ subscriptionPlan: id });
     }
-  }, [catalogo, selectedPlan, updateFormData]);
+  }, [catalogo, selectedPlan, alcance, updateFormData]);
 
   // Días de prueba, periodo y «sin tarjeta» salen de la fila del plan.
   useEffect(() => {
@@ -247,6 +256,7 @@ export default function SubscriptionStep({
           onChangeBillingPeriod={handleChangeBillingPeriod}
           enColumnas={enColumnas}
           catalogo={catalogo}
+          alcance={alcance}
         />
 
         {anioGratis && planElegido ? (

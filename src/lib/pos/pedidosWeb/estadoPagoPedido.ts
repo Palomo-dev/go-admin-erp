@@ -3,17 +3,27 @@
  * 2026-11-25). Seis estados DEDUCIDOS de `web_orders` (sin columna nueva), con las reglas que ya
  * existen en `contraentregaPedido.ts`. Puro: lo prueba `__tests__/estadoPagoPedido.test.ts`.
  *
- * - Pagado completo: pagado (`payment_status = paid`) y NO es contraentrega (pasarela por el total).
+ * - Pagado completo: pagado (`payment_status = paid`) y NO es contraentrega (pasarela por el total),
+ *   o contraentrega pagada al 100 % con el anticipo (SG-40, `pagadoPorAnticipo`).
  * - Anticipo pagado: contraentrega con anticipo (`advance_amount > 0`) y `advance_status = paid`.
  * - Por cobrar en puerta: contraentrega en la calle con algo por cobrar (`porCobrarEnPuerta`).
- * - Cobrado en puerta: contraentrega ya pagada del todo (el saldo entró al entregar).
+ * - Cobrado en puerta: contraentrega ya pagada del todo (el saldo entró al entregar). No aplica si el
+ *   anticipo cubrió el 100 %: ahí no se cobró nada en la puerta.
  * - Pendiente: `payment_status = pending` (aún no paga nada).
  * - Vencido: anticipo vencido o pedido vencido por falta de pago (`status = expired`).
  *
  * Los estados se CRUZAN (lo dice la lámina): un pedido con anticipo que aún no se entrega está en
  * «Anticipo pagado» y en «Por cobrar en puerta» a la vez. Por eso se devuelve una lista.
  */
-import { esPedidoContraentrega, estadoAnticipo, porCobrarEnPuerta, tieneAnticipo, type PedidoContraentrega } from './contraentregaPedido';
+import {
+  anticipoCubreTotal,
+  esPedidoContraentrega,
+  estadoAnticipo,
+  pagadoPorAnticipo,
+  porCobrarEnPuerta,
+  tieneAnticipo,
+  type PedidoContraentrega,
+} from './contraentregaPedido';
 
 export type EstadoPagoPedido = 'pagadoCompleto' | 'anticipoPagado' | 'porCobrarPuerta' | 'cobradoPuerta' | 'pendiente' | 'vencido';
 
@@ -34,10 +44,10 @@ export function estadosPagoDelPedido(o: PedidoContraentrega): EstadoPagoPedido[]
   const estados: EstadoPagoPedido[] = [];
   const contraentrega = esPedidoContraentrega(o);
   const pagado = o.payment_status === 'paid';
-  if (pagado && !contraentrega) estados.push('pagadoCompleto');
+  if ((pagado && !contraentrega) || pagadoPorAnticipo(o)) estados.push('pagadoCompleto');
   if (contraentrega && tieneAnticipo(o) && estadoAnticipo(o) === 'pagado') estados.push('anticipoPagado');
   if (porCobrarEnPuerta(o) > 0) estados.push('porCobrarPuerta');
-  if (contraentrega && pagado) estados.push('cobradoPuerta');
+  if (contraentrega && pagado && !anticipoCubreTotal(o)) estados.push('cobradoPuerta');
   if (o.payment_status === 'pending') estados.push('pendiente');
   if (o.advance_status === 'expired' || o.status === 'expired') estados.push('vencido');
   return estados;

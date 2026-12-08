@@ -15,7 +15,12 @@ import { esDomicilio, mesaCortaDelPedido, tipoEntregaEfectivo, zonaDelPedido } f
 import { duracionPromesa, origenDelPedido, promesaDelPedido, type TonoPromesa } from '@/lib/pos/pedidosWeb/listadoPedidos';
 import type { WebOrder, WebOrderStatus } from '@/lib/services/webOrdersService';
 import { metodoDePago } from '@/lib/pos/pedidosWeb/metodoDePago';
-import { PagoContraentregaCelda, muestraCeldaContraentrega } from '@/components/pos/pedidos-online/contraentrega/PagoContraentregaCelda';
+import {
+  PagadoPorAnticipoCelda,
+  PagoContraentregaCelda,
+  muestraCeldaContraentrega,
+  muestraCeldaPagadoPorAnticipo,
+} from '@/components/pos/pedidos-online/contraentrega/PagoContraentregaCelda';
 import { PagoPasarelaCelda, muestraCeldaPasarela } from '@/components/pos/pedidos-online/listado/PagoPasarelaCelda';
 import { PagoVencidoCelda, muestraCeldaAnticipoVencido } from '@/components/pos/pedidos-online/anticipoVencido/AnticipoVencidoListado';
 import { ICONO_PREPARAR, useRubroPedidos } from '@/components/pos/pedidos-online/rubroPedidosUi';
@@ -243,6 +248,9 @@ export function TablaPedidosOnline(props: TablaPedidosOnlineProps) {
         // Anticipo pagado con el pedido vencido (Figma 3181-202796): «Pagado · vencido».
         muestraCeldaAnticipoVencido(o) ? (
           <PagoVencidoCelda />
+        ) : // SG-40: contraentrega pagada al 100 % con el anticipo: «Pagado» con la pasarela, no «Cobrar $0».
+        muestraCeldaPagadoPorAnticipo(o) ? (
+          <PagadoPorAnticipoCelda pedido={o} />
         ) : // Contraentrega abierta (Figma 3014:194407 › 04): «Cobrar $ X» o «Anticipo vence HH:MM».
         muestraCeldaContraentrega(o) ? (
           <PagoContraentregaCelda pedido={o} timezone={timezone} formatear={formatear} />

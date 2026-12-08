@@ -3928,8 +3928,9 @@ describe('Paquete E: la UI de Pedidos online no escribe web_orders.payment_statu
     expect([...new Set(funciones)].sort()).toEqual(['confirmarCompleto', 'marcarPagadoSinCaja']);
     expect(funciones.filter((f) => f === 'marcarPagadoSinCaja')).toHaveLength(1);
     // La casilla «Marcar como pagado» del diálogo pasa por la caja cuando E4 existe,
-    // en los dos caminos de confirmación.
-    for (const nombre of ['confirmOrder', 'confirmarCompleto']) {
+    // en los dos caminos de confirmación. (SG-40: confirmOrder solo decide si el pedido está pagado
+    // al 100 % con el anticipo y delega en confirmarSinSG40, que es el camino de siempre.)
+    for (const nombre of ['confirmarSinSG40', 'confirmarCompleto']) {
       const desde = src.indexOf(`async ${nombre}(`);
       const cuerpo = src.slice(desde, src.indexOf('\n  }\n', desde));
       expect(cuerpo).toMatch(/cobroEnCajaDisponible\(\)/);

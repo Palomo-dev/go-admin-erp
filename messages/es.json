@@ -73304,6 +73304,9 @@
   },
   "contraentregaPedidos": {
     "lista": {
+      "pagado": "Pagado",
+      "pagadoCon": "Anticipo · {pasarela}",
+      "pagadoAnticipo": "Con el anticipo",
       "insignia": "Contraentrega",
       "cobrar": "Cobrar {valor}",
       "anticipoVence": "Anticipo vence {hora}",
@@ -73328,6 +73331,9 @@
       "qr": "Nequi o QR"
     },
     "detalle": {
+      "pagoPedido": "Pago del pedido",
+      "pagadoCompleto": "Pagado completo con el anticipo",
+      "notaPagadoCompleto": "El cliente pagó el 100 % por adelantado: en la entrega no se cobra nada. La venta y la factura se cierran al marcar entregado.",
       "titulo": "Pago contra entrega",
       "faltaAnticipo": "Aún no se puede confirmar: falta el anticipo.",
       "aviso": "El anticipo de {monto} vence a las {hora} (en {min} min). Si no se paga, el pedido se cancela solo y se libera la reserva de stock.",

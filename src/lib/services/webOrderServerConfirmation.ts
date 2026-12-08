@@ -15,7 +15,8 @@ import {
   type ResultadoConfirmacionCompleta,
 } from './webOrderConfirmacionCompleta';
 import { esDomicilio } from '@/lib/pos/pedidosWeb/tipoEntrega';
-import { confirmacionPorAnticipo } from '@/lib/pos/pedidosWeb/contraentregaPedido';
+import { anticipoCubreTotal, confirmacionPorAnticipo } from '@/lib/pos/pedidosWeb/contraentregaPedido';
+import { marcarPagadoPorAnticipoTotal } from './pedidoWebAnticipoTotal';
 import { clienteFacturaPedidoWebId } from '@/lib/pos/pedidosWeb/adquirientePedido';
 import { getOrganizationTimezone } from './organizationTimezoneService';
 import { formatDateTimeInTz } from '@/lib/utils/dateDisplay';
@@ -388,16 +389,22 @@ export const webOrderServerConfirmation = {
     // 3. Verificar que esté pagado. Excepción (2026-11-24): contraentrega con el anticipo pagado
     //    (`partial`): se confirma como lo haría el botón «Confirmar pedido», sin factura ni pago
     //    nuevos (el resto se cobra en la puerta con fn_cobrar_pedido_web_en_caja).
-    if (order.payment_status !== 'paid') {
+    //    SG-40: pagado al 100 % con el anticipo va SIEMPRE por aquí, aunque la base ya lo tenga
+    //    `paid`: nunca por confirmOrder (crearía factura y pago al confirmar, antes de la entrega).
+    if (order.payment_status !== 'paid' || anticipoCubreTotal(order)) {
       const decision = confirmacionPorAnticipo(order);
       if (decision === 'confirmar') {
         return this.confirmarContraentregaConAnticipo(supabase, order);
       } else if (decision === 'ya_confirmado') {
-        // Reintento, o ya lo confirmó una persona: nada que hacer.
+        // Reintento, o ya lo confirmó una persona: solo se asegura el «pagado» del 100 % (idempotente).
+        await marcarPagadoPorAnticipoTotal(supabase, order);
         return { saleId: order.sale_id ?? '', stockErrors: [] };
       } else if (decision === 'anticipo_vencido') {
         // Anticipo pagado con el pedido vencido y sin reactivar: nada que confirmar.
         return { saleId: '', stockErrors: [], anticipoVencido: true };
+      } else if (order.payment_status === 'paid') {
+        // SG-40: pagado con el anticipo pero cerrado (cancelado, vencido…): no se confirma aquí.
+        return { saleId: order.sale_id ?? '', stockErrors: [] };
       } else {
         throw new Error(`El pedido ${order.order_number} no está pagado (status: ${order.payment_status})`);
       }
@@ -461,6 +468,8 @@ export const webOrderServerConfirmation = {
       if (!r.sale_id) throw new Error(`El pedido ${order.order_number} no devolvió venta`);
       const saleId = r.sale_id;
       const stockErrors = erroresDeStock(r.stock);
+      // SG-40: anticipo = 100 % → pedido pagado y venta sin saldo, sin ingreso ni factura (idempotente).
+      await marcarPagadoPorAnticipoTotal(supabase, order);
       if (r.ya_completo) return { saleId, stockErrors };
 
       const membresias = r.items_creados > 0

@@ -271,3 +271,50 @@ describe('autoConfirmPaidOrder con anticipo pagado', () => {
     await expect(webOrderServerConfirmation.autoConfirmPaidOrder('wo-ant-1')).rejects.toThrow('no está pagado');
   });
 });
+
+describe('SG-40 · anticipo = 100 % del total', () => {
+  const previo = process.env.NEXT_PUBLIC_WEB_ORDERS_CONFIRMACION_COMPLETA;
+  const cien = { ...base, advance_amount: 200100 };
+  beforeEach(() => {
+    process.env.NEXT_PUBLIC_WEB_ORDERS_CONFIRMACION_COMPLETA = 'true';
+    mockCrearEnvio.mockReset().mockResolvedValue({ id: 'ship-1' });
+  });
+  afterAll(() => {
+    process.env.NEXT_PUBLIC_WEB_ORDERS_CONFIRMACION_COMPLETA = previo;
+  });
+
+  it('confirma sin pagar (sin factura ni pago) y después lo marca pagado con la función de la base', async () => {
+    const { db, reg } = cliente({});
+    await webOrderServerConfirmation.confirmarContraentregaConAnticipo(db, cien as never);
+    const fns = reg.rpc.map((x) => x.fn);
+    expect(reg.rpc.find((x) => x.fn === 'fn_confirmar_pedido_web_completo')?.args).toMatchObject({ p_pagado: false });
+    expect(fns).toContain('fn_pedido_web_anticipo_total_marcar_pagado');
+    expect(fns.indexOf('fn_pedido_web_anticipo_total_marcar_pagado')).toBeGreaterThan(fns.indexOf('fn_confirmar_pedido_web_completo'));
+    expect(reg.escrituras.filter((e) => DINERO.has(e.tabla))).toEqual([]);
+    // Nunca escribe payment_status = 'paid' directo: solo la función de la base (idempotente).
+    expect(reg.escrituras.filter((e) => e.tabla === 'web_orders' && JSON.stringify(e.valores).includes('"paid"'))).toEqual([]);
+  });
+
+  it('anticipo menor que el total: no llama la función (sigue igual que hoy)', async () => {
+    const { db, reg } = cliente({});
+    await webOrderServerConfirmation.confirmarContraentregaConAnticipo(db, base as never);
+    expect(reg.rpc.map((x) => x.fn)).not.toContain('fn_pedido_web_anticipo_total_marcar_pagado');
+  });
+
+  it('auto-confirmación con el pedido ya `paid` por la base: va por el anticipo, no por el pago completo', async () => {
+    const { db, reg } = cliente({ pedido: { ...cien, payment_status: 'paid' } });
+    mockCreateClient.mockReturnValue(db);
+    const previoUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const previoKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://x.supabase.co';
+    process.env.SUPABASE_SERVICE_ROLE_KEY = 'k';
+    try {
+      await webOrderServerConfirmation.autoConfirmPaidOrder('wo-ant-1');
+    } finally {
+      process.env.NEXT_PUBLIC_SUPABASE_URL = previoUrl;
+      process.env.SUPABASE_SERVICE_ROLE_KEY = previoKey;
+    }
+    expect(reg.rpc.find((x) => x.fn === 'fn_confirmar_pedido_web_completo')?.args).toMatchObject({ p_pagado: false });
+    expect(reg.escrituras.filter((e) => DINERO.has(e.tabla))).toEqual([]);
+  });
+});

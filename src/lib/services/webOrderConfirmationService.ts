@@ -22,7 +22,13 @@ import {
   type ResultadoConfirmacionCompleta,
 } from './webOrderConfirmacionCompleta';
 import { esDomicilio } from '@/lib/pos/pedidosWeb/tipoEntrega';
-import { bloqueoConfirmarPorAnticipo, seCobraAlEntregar } from '@/lib/pos/pedidosWeb/contraentregaPedido';
+import {
+  anticipoCubreTotal,
+  bloqueoConfirmarPorAnticipo,
+  estadoPagoParaConfirmar,
+  seCobraAlEntregar,
+} from '@/lib/pos/pedidosWeb/contraentregaPedido';
+import { marcarPagadoPorAnticipoTotal } from './pedidoWebAnticipoTotal';
 import { clienteFacturaPedidoWebId } from '@/lib/pos/pedidosWeb/adquirientePedido';
 import {
   debeCobrarseEnCaja,
@@ -259,6 +265,30 @@ class WebOrderConfirmationService {
    * - Actualiza web_orders con sale_id, status, timestamps
    */
   async confirmOrder(
+    order: WebOrder,
+    opcionesPedidas: {
+      prepMs: number;
+      transitMs?: number;
+      markAsPaid?: boolean;
+    }
+  ): Promise<ConfirmOrderResult> {
+    // SG-40: contraentrega pagada al 100 % con el anticipo. Se confirma como contraentrega con
+    // anticipo (venta sin factura ni pago nuevo), aunque la base ya la tenga `paid`, y después queda
+    // pagada sin saldo y sin ingreso (fn_pedido_web_anticipo_total_marcar_pagado, idempotente).
+    if (anticipoCubreTotal(order)) {
+      const r = await this.confirmarSinSG40(
+        { ...order, payment_status: estadoPagoParaConfirmar(order) },
+        { ...opcionesPedidas, markAsPaid: false },
+      );
+      await marcarPagadoPorAnticipoTotal(supabase, order);
+      return r;
+    } else {
+      return this.confirmarSinSG40(order, opcionesPedidas);
+    }
+  }
+
+  /** La confirmación de siempre (botón «Confirmar pedido»). Ver `confirmOrder`. */
+  private async confirmarSinSG40(
     order: WebOrder,
     opcionesPedidas: {
       prepMs: number;

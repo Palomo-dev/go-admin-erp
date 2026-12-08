@@ -73306,6 +73306,9 @@
   },
   "contraentregaPedidos": {
     "lista": {
+      "pagado": "Payé",
+      "pagadoCon": "Acompte · {pasarela}",
+      "pagadoAnticipo": "Avec l’acompte",
       "insignia": "Paiement à la livraison",
       "cobrar": "Encaisser {valor}",
       "anticipoVence": "Acompte avant {hora}",
@@ -73330,6 +73333,9 @@
       "qr": "Nequi ou QR"
     },
     "detalle": {
+      "pagoPedido": "Paiement de la commande",
+      "pagadoCompleto": "Entièrement payé avec l’acompte",
+      "notaPagadoCompleto": "Le client a payé 100 % à l’avance : rien n’est encaissé à la livraison. La vente et la facture sont clôturées lorsqu’elle est marquée livrée.",
       "titulo": "Paiement à la livraison",
       "faltaAnticipo": "Impossible de confirmer pour l'instant : l'acompte manque.",
       "aviso": "L'acompte de {monto} expire à {hora} (dans {min} min). S'il n'est pas payé, la commande est annulée automatiquement et la réservation de stock est libérée.",

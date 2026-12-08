@@ -1,11 +1,32 @@
 import { createClient, type AuthError, type Session, type User } from '@supabase/supabase-js'
 import { instalarFetchConRenovacion } from './fetchConRenovacion';
+import { copiaMasNueva, decidirRefresh400, leerCopiasSesion } from './sesionCompartida';
 import { isAppOnline, getCachedForRequest, cacheFreshResponse, isCacheableRequest, resolveOfflineDataRequest } from '@/lib/utils/offlineCache'
 
 // Extrae la referencia del proyecto de la URL de Supabase
 export const getProjectRef = () => {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
   return supabaseUrl.split('.')[0].replace('https://', '');
+}
+
+/**
+ * Mejora 1: entre localStorage y la cookie (las dos copias de la sesión), la
+ * más nueva por `expires_at`. Devuelve null si localStorage ya es la más nueva.
+ */
+function copiaMasNuevaDeAuth(key: string, fromLocalStorage: string): string | null {
+  try {
+    const copias = leerCopiasSesion(key);
+    const ls = copias.find((c) => c.origen === 'localStorage');
+    const ck = copias.find((c) => c.origen === 'cookie');
+    if (!ls || !ck) return null;
+    const nueva = copiaMasNueva(copias);
+    if (nueva?.origen === 'cookie' && nueva.json !== fromLocalStorage) {
+      // Se iguala localStorage (en JSON) para que las siguientes lecturas no repitan la comparación.
+      try { localStorage.setItem(key, nueva.json); } catch { /* ignore */ }
+      return nueva.json;
+    }
+  } catch { /* ignore */ }
+  return null;
 }
 
 /**
@@ -178,6 +199,13 @@ export const createSupabaseClient = () => {
             // En el cliente, leer de localStorage como fallback y cookies
             const fromLocalStorage = localStorage.getItem(key);
             if (fromLocalStorage) {
+              // Mejora 1 (7-dic-2026): otra pestaña pudo rotar la sesión y
+              // guardarla solo en la cookie (o viceversa). Si la cookie tiene
+              // una sesión con expires_at más alto, se usa esa.
+              if (key.endsWith('-auth-token')) {
+                const masNueva = copiaMasNuevaDeAuth(key, fromLocalStorage);
+                if (masNueva) return masNueva;
+              }
               return fromLocalStorage;
             }
             
@@ -446,25 +474,22 @@ export const createSupabaseClient = () => {
 
               // Detectar refresh token inválido (400 en /token?grant_type=refresh_token)
               // y activar el bloqueo global para prevenir el bucle infinito.
+              //
+              // 7-dic-2026: si el 400 es «Already Used» porque otra renovación
+              // (misma página o otra pestaña) ya rotó el token y guardó una
+              // sesión nueva, NO se borra nada: la pestaña adopta la sesión
+              // guardada. Solo si el token enviado es el mismo que está
+              // guardado (token de verdad inválido) se limpia y se bloquea
+              // 60 s, como desde septiembre.
               if (response.status === 400 && isAuthRequest &&
-                  urlString.includes('grant_type=refresh_token')) {
-                console.warn('🚫 [AUTH] Refresh token inválido detectado, activando bloqueo anti-bucle');
-                blockRefresh();
-                // Limpiar storage para que el SDK no tenga token que intentar refrescar
-                if (typeof window !== 'undefined') {
-                  try {
-                    const projectRef = getProjectRef();
-                    const storageKey = projectRef ? `sb-${projectRef}-auth-token` : 'sb-auth-token';
-                    localStorage.removeItem(storageKey);
-                    localStorage.removeItem('sb-session-cache');
-                    // Limpiar cookies chunked
-                    const domain = getCookieDomain();
-                    const secure = window.location.protocol === 'https:' ? '; Secure' : '';
-                    document.cookie = `${storageKey}=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT; SameSite=Lax${secure}${domain}`;
-                    for (let i = 0; i < 20; i++) {
-                      document.cookie = `${storageKey}.${i}=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT; SameSite=Lax${secure}${domain}`;
-                    }
-                  } catch { /* ignore */ }
+                  urlString.includes('grant_type=refresh_token') && typeof window !== 'undefined') {
+                const projectRef = getProjectRef();
+                const storageKey = projectRef ? `sb-${projectRef}-auth-token` : 'sb-auth-token';
+                const decision = await decidirRefresh400(storageKey, requestBody, blockRefresh);
+                if (decision.accion === 'adoptar') {
+                  console.warn('🔁 [AUTH] 400 de refresh con un token viejo; se adopta la sesión rotada guardada');
+                } else {
+                  console.warn('🚫 [AUTH] Refresh token inválido detectado, activando bloqueo anti-bucle');
                 }
               }
 

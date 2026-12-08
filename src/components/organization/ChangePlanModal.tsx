@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { useTranslations } from 'next-intl';
 import SubscriptionPlanSelector from '../subscription/SubscriptionPlanSelector';
 import CouponInput, { ValidatedCoupon } from './CouponInput';
+import { codigoDeSeleccion } from '@/lib/planes/catalogoPlanes';
 
 interface ChangePlanModalProps {
   isOpen: boolean;
@@ -18,6 +19,8 @@ interface ChangePlanModalProps {
    * se puede pagar el MISMO plan; no es un «cambio de plan».
    */
   permitirMismoPlan?: boolean;
+  /** Periodo contratado del plan actual (`mensual` | `anual`), para mostrar su precio real. */
+  periodoActual?: 'mensual' | 'anual' | null;
 }
 
 export default function ChangePlanModal({
@@ -28,11 +31,17 @@ export default function ChangePlanModal({
   currentPlanId,
   onPlanChanged,
   permitirMismoPlan = false,
+  periodoActual,
 }: ChangePlanModalProps) {
+  const periodoPlanActual: 'monthly' | 'yearly' = periodoActual === 'anual' ? 'yearly' : 'monthly';
   const [selectedPlan, setSelectedPlan] = useState(currentPlanId);
-  const [billingPeriod, setBillingPeriod] = useState<'monthly' | 'yearly'>(
-    currentPlanId.includes('yearly') ? 'yearly' : 'monthly'
-  );
+  // Sin interruptor mensual/anual en este modal: el periodo sale de la tarjeta elegida
+  // (`code-yearly`) o del periodo contratado; un plan solo anual lo fuerza el servidor.
+  const billingPeriod: 'monthly' | 'yearly' = /-yearly$/i.test(selectedPlan)
+    ? 'yearly'
+    : currentPlanId.includes('yearly')
+      ? 'yearly'
+      : periodoPlanActual;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -42,15 +51,6 @@ export default function ChangePlanModal({
 
   const handleSelectPlan = (planId: string) => {
     setSelectedPlan(planId);
-  };
-
-  const handleChangeBillingPeriod = (period: 'monthly' | 'yearly') => {
-    setBillingPeriod(period);
-    
-    // Update selected plan to match the billing period
-    const currentPlanBase = selectedPlan.replace('-yearly', '');
-    const newPlanId = period === 'yearly' ? `${currentPlanBase}-yearly` : currentPlanBase;
-    setSelectedPlan(newPlanId);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -151,7 +151,9 @@ export default function ChangePlanModal({
                       selectedPlan={selectedPlan}
                       onSelectPlan={handleSelectPlan}
                       billingPeriod={billingPeriod}
-                      onChangeBillingPeriod={handleChangeBillingPeriod}
+                      alcance="cambio-plan"
+                      planActualCodigo={currentPlanId}
+                      periodoPlanActual={periodoPlanActual}
                     />
 
                     <CouponInput onCouponValidated={setValidatedCoupon} />
@@ -166,7 +168,10 @@ export default function ChangePlanModal({
                       </button>
                       <button
                         type="submit"
-                        disabled={loading || selectedPlan === currentPlanId}
+                        disabled={
+                          loading ||
+                          (!permitirMismoPlan && codigoDeSeleccion(selectedPlan) === codigoDeSeleccion(currentPlanId))
+                        }
                         className="inline-flex justify-center rounded-md border border-transparent bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 dark:focus:ring-blue-400"
                       >
                         {loading ? t('processing') : t('changePlan')}

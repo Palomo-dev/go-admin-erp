@@ -2011,7 +2011,8 @@
         "ingresaCodigo": "Enter your code"
       },
       "cuponNoValido": "Invalid coupon",
-      "errorValidarCupon": "Error validating the coupon"
+      "errorValidarCupon": "Error validating the coupon",
+      "currentPlan": "Current plan"
     },
     "paymentMethod": {
       "title": "Payment Method",

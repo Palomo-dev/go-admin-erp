@@ -12,6 +12,7 @@
  * (`is_custom_enterprise`) va como tarjeta «hablemos», sin precio.
  */
 import { useState, useEffect } from 'react';
+import { useTranslations } from 'next-intl';
 import { CheckIcon } from '@heroicons/react/24/solid';
 import { supabase } from '@/lib/supabase/config';
 import { formatMoneda } from '@/lib/utils/moneda';
@@ -19,9 +20,13 @@ import { MONEDA_PLAN_SAAS } from '@/lib/organizacion/plan';
 import { cn } from '@/utils/Utils';
 import {
   anioGratisSinTarjeta,
+  codigoDeSeleccion,
   esEnterpriseAMedida,
+  filasSegunAlcance,
+  type AlcancePlanes,
   esPlanSoloAnual,
   esPopular,
+  precioMensualEquivalente,
   planesElegibles,
   rasgosDelPlan,
   type FilaPlan,
@@ -55,6 +60,16 @@ export interface SubscriptionPlanSelectorProps {
   enColumnas?: boolean;
   /** Filas de `plans` ya cargadas por quien usa el selector (evita otra consulta). */
   catalogo?: FilaPlan[] | null;
+  /**
+   * Qué planes se listan (SG-38, 7-dic): 'catalogo' = como hoy; 'alta-app' =
+   * «Crear organización» (ofrecidos + Enterprise si hay ofrecido, si no como hoy);
+   * 'cambio-plan' = modal «Cambiar plan» (plan actual + ofrecidos + Enterprise).
+   */
+  alcance?: AlcancePlanes;
+  /** Código del plan actual de la org (modal «Cambiar plan»): va «Seleccionado», sin acción. */
+  planActualCodigo?: string | null;
+  /** Periodo contratado del plan actual, para mostrar su precio y periodo reales. */
+  periodoPlanActual?: 'monthly' | 'yearly';
 }
 
 /** Contacto de Enterprise: `features.contact_url` de la fila o el correo de ventas. */
@@ -67,9 +82,24 @@ const numero = (v: unknown): number | null => {
 };
 
 /** Filas de `plans` → tarjetas. PURO (se prueba sin red). */
-export function tarjetasDesdeCatalogo(filas: FilaPlan[]): { planes: SubscriptionPlan[]; enterprise: FilaPlan[] } {
+export function tarjetasDesdeCatalogo(
+  filas: FilaPlan[],
+  /** Plan actual de la org aunque esté oculto (`is_active = false`): se muestra igual. */
+  codigoPlanActual?: string | null,
+): { planes: SubscriptionPlan[]; enterprise: FilaPlan[] } {
   const planes: SubscriptionPlan[] = [];
-  for (const plan of planesElegibles(filas)) {
+  const elegibles = planesElegibles(filas);
+  const actual = codigoDeSeleccion(codigoPlanActual);
+  const actualOculto = actual
+    ? filas.filter(
+        (p) =>
+          codigoDeSeleccion(p.code) === actual &&
+          !elegibles.includes(p) &&
+          !esEnterpriseAMedida(p) &&
+          precioMensualEquivalente(p) != null,
+      )
+    : [];
+  for (const plan of [...actualOculto, ...elegibles]) {
     const descripcion = typeof plan.features?.description === 'string' ? (plan.features.description as string) : '';
     const comun = {
       name: plan.name ?? plan.code,
@@ -100,10 +130,14 @@ export default function SubscriptionPlanSelector({
   plans,
   enColumnas = false,
   catalogo,
+  alcance = 'catalogo',
+  planActualCodigo,
+  periodoPlanActual,
 }: SubscriptionPlanSelectorProps) {
   const [filas, setFilas] = useState<FilaPlan[] | null>(catalogo ?? null);
   const [loading, setLoading] = useState(!plans && !catalogo);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
+  const tCambio = useTranslations('org.changePlan');
 
   useEffect(() => {
     if (plans) {
@@ -120,11 +154,13 @@ export default function SubscriptionPlanSelector({
       try {
         setLoading(true);
         setErrorCarga(null);
-        const { data, error } = await supabase
-          .from('plans')
-          .select('*')
-          .or('is_active.eq.true,is_custom_enterprise.eq.true')
-          .order('price_usd_month', { ascending: true, nullsFirst: false });
+        // En el cambio de plan se leen también los ocultos: el plan actual de la
+        // org tiene que verse aunque esté oculto (la lectura de `plans` es pública).
+        const consulta = supabase.from('plans').select('*');
+        const { data, error } = await (alcance === 'cambio-plan'
+          ? consulta
+          : consulta.or('is_active.eq.true,is_custom_enterprise.eq.true')
+        ).order('price_usd_month', { ascending: true, nullsFirst: false });
         if (error) throw error;
         if (vivo) setFilas((data ?? []) as FilaPlan[]);
       } catch (error) {
@@ -137,7 +173,7 @@ export default function SubscriptionPlanSelector({
     return () => {
       vivo = false;
     };
-  }, [plans, catalogo]);
+  }, [plans, catalogo, alcance]);
 
   if (loading) {
     return (
@@ -156,9 +192,26 @@ export default function SubscriptionPlanSelector({
     );
   }
 
-  const { planes: desdeCatalogo, enterprise } = plans ? { planes: plans, enterprise: [] as FilaPlan[] } : tarjetasDesdeCatalogo(filas ?? []);
-  const hayDosPeriodos = desdeCatalogo.some((p) => !p.soloAnual && p.billingPeriod === 'monthly');
-  const filteredPlans = desdeCatalogo.filter((plan) => plan.soloAnual || plan.billingPeriod === billingPeriod);
+  const filasAlcance = filasSegunAlcance(filas ?? [], alcance, planActualCodigo);
+  const { planes: desdeCatalogo, enterprise } = plans
+    ? { planes: plans, enterprise: [] as FilaPlan[] }
+    : tarjetasDesdeCatalogo(filasAlcance, alcance === 'cambio-plan' ? planActualCodigo : null);
+  const esCambio = alcance === 'cambio-plan';
+  const actualBase = esCambio ? codigoDeSeleccion(planActualCodigo) : '';
+  const esActual = (id: string) => actualBase !== '' && codigoDeSeleccion(id) === actualBase;
+  const periodoDeTarjeta = (plan: SubscriptionPlan): 'monthly' | 'yearly' =>
+    plan.soloAnual ? 'yearly' : esActual(plan.id) && periodoPlanActual ? periodoPlanActual : plan.billingPeriod;
+  // Interruptor mensual/anual: en el cambio de plan no aparece (cada tarjeta lleva
+  // su periodo: el actual el contratado, el de US$10 el anual).
+  const hayDosPeriodos = !esCambio && desdeCatalogo.some((p) => !p.soloAnual && p.billingPeriod === 'monthly');
+  const filteredPlans = desdeCatalogo.filter((plan) => {
+    if (!esCambio) return plan.soloAnual || plan.billingPeriod === billingPeriod;
+    if (plan.soloAnual) return true;
+    if (esActual(plan.id)) return plan.billingPeriod === (periodoPlanActual ?? 'monthly');
+    // Plan ofrecido con las dos formas de cobro: una sola tarjeta (la mensual).
+    const tieneMensual = desdeCatalogo.some((o) => codigoDeSeleccion(o.id) === codigoDeSeleccion(plan.id) && o.billingPeriod === 'monthly' && !o.soloAnual);
+    return plan.billingPeriod === 'monthly' || !tieneMensual;
+  });
   const columnas = filteredPlans.length + enterprise.length;
 
   if (columnas === 0) {
@@ -202,14 +255,22 @@ export default function SubscriptionPlanSelector({
 
       <div className={cn('grid grid-cols-1 gap-3', enColumnas && (columnas >= 3 ? 'lg:grid-cols-3' : columnas === 2 ? 'lg:grid-cols-2' : ''))}>
         {filteredPlans.map((plan) => {
-          const elegido = selectedPlan === plan.id;
-          const periodo = plan.soloAnual ? 'yearly' : billingPeriod;
+          const actual = esActual(plan.id);
+          // La selección para el botón «Cambiar plan» es la tarjeta elegida; el plan
+          // actual se marca «Seleccionado» solo mientras no se elija otro.
+          const elegidoParaCambiar = selectedPlan === plan.id;
+          const otroElegido = esCambio && actualBase !== '' && codigoDeSeleccion(selectedPlan) !== actualBase;
+          const elegido = esCambio && actual ? !otroElegido : elegidoParaCambiar;
+          const periodo = esCambio ? periodoDeTarjeta(plan) : plan.soloAnual ? 'yearly' : billingPeriod;
           return (
             <button
               key={plan.id}
               type="button"
-              onClick={() => onSelectPlan(plan.id)}
+              onClick={() => {
+                if (!actual) onSelectPlan(plan.id);
+              }}
               aria-pressed={elegido}
+              aria-disabled={actual || undefined}
               className={cn(
                 'flex h-full w-full flex-col rounded-xl border p-4 text-left transition-colors',
                 !enColumnas && 'sm:flex-row sm:items-center sm:gap-4',
@@ -221,6 +282,11 @@ export default function SubscriptionPlanSelector({
                   <h3 className="text-base font-semibold text-fg">{plan.name}</h3>
                   {plan.isPopular && (
                     <span className="rounded-full bg-brand px-2 py-0.5 text-[11px] font-medium text-fg-on-brand">Popular</span>
+                  )}
+                  {esCambio && actual && (
+                    <span className="rounded-full bg-subtle px-2 py-0.5 text-[11px] font-medium text-fg-secondary ring-1 ring-inset ring-line">
+                      {tCambio('currentPlan')}
+                    </span>
                   )}
                 </div>
                 {plan.anioGratis ? (

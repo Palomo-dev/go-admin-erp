@@ -379,6 +379,7 @@ function ContenidoPlan({
           organizationId={organizationId}
           organizationName={nombreOrg}
           currentPlanId={plan?.codigo ?? 'free'}
+          periodoActual={plan?.periodo ?? null}
           permitirMismoPlan={estado === 'prueba' || estado === 'pruebaVencida'}
           onPlanChanged={() => {
             setCambiarPlan(false);

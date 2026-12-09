@@ -2011,7 +2011,8 @@
         "ingresaCodigo": "Digite seu código"
       },
       "cuponNoValido": "Cupom inválido",
-      "errorValidarCupon": "Erro ao validar o cupom"
+      "errorValidarCupon": "Erro ao validar o cupom",
+      "currentPlan": "Plano atual"
     },
     "paymentMethod": {
       "title": "Método de Pagamento",
@@ -73316,6 +73317,9 @@
   },
   "contraentregaPedidos": {
     "lista": {
+      "pagado": "Pago",
+      "pagadoCon": "Sinal · {pasarela}",
+      "pagadoAnticipo": "Com o sinal",
       "insignia": "Pagamento na entrega",
       "cobrar": "Cobrar {valor}",
       "anticipoVence": "Sinal vence {hora}",
@@ -73340,6 +73344,9 @@
       "qr": "Nequi ou QR"
     },
     "detalle": {
+      "pagoPedido": "Pagamento do pedido",
+      "pagadoCompleto": "Pago integralmente com o sinal",
+      "notaPagadoCompleto": "O cliente pagou 100% antecipadamente: nada é cobrado na entrega. A venda e a fatura são fechadas ao marcar como entregue.",
       "titulo": "Pagamento na entrega",
       "faltaAnticipo": "Ainda não pode ser confirmado: falta o sinal.",
       "aviso": "O sinal de {monto} vence às {hora} (em {min} min). Se não for pago, o pedido é cancelado sozinho e a reserva de estoque é liberada.",

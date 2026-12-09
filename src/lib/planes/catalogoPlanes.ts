@@ -71,6 +71,56 @@ export function esEnterpriseAMedida(plan: FilaPlan | null | undefined): boolean 
   return plan?.is_custom_enterprise === true;
 }
 
+/**
+ * Plan «ofrecido» en autoservicio (el de US$10 / US$120 al año con el primer año
+ * gratis). Indicador de DATOS, sin código de plan fijo:
+ *  - `features.offered_self_service = true` (propuesta explícita), o
+ *  - `features.free_year_no_card = true` (ya lo pone el bloque A de SG-38).
+ * Tiene que estar activo y no ser Enterprise a medida.
+ */
+export function esPlanOfrecidoAutoservicio(plan: FilaPlan | null | undefined): boolean {
+  if (!plan || plan.is_active === false || esEnterpriseAMedida(plan)) return false;
+  return verdadero(rasgo(plan, 'offered_self_service')) || anioGratisSinTarjeta(plan);
+}
+
+export function hayPlanOfrecidoAutoservicio(planes: readonly FilaPlan[] | null | undefined): boolean {
+  return (planes ?? []).some(esPlanOfrecidoAutoservicio);
+}
+
+/** Dónde se listan los planes. */
+export type AlcancePlanes =
+  /** Catálogo como hoy: todos los activos elegibles + Enterprise (registro, cuenta congelada). */
+  | 'catalogo'
+  /** «Crear organización» dentro de la app: solo ofrecidos + Enterprise SI hay algún ofrecido; si no, como hoy. */
+  | 'alta-app'
+  /** Modal «Cambiar plan» de una org existente: su plan actual + ofrecidos + Enterprise. */
+  | 'cambio-plan';
+
+/**
+ * Filas de `plans` que se muestran según el alcance. PURA.
+ * Sin ningún plan ofrecido en la base, «alta-app» devuelve lo mismo que hoy
+ * (nadie se quedaría solo con Enterprise).
+ */
+export function filasSegunAlcance(
+  planes: FilaPlan[],
+  alcance: AlcancePlanes,
+  codigoPlanActual?: string | null,
+): FilaPlan[] {
+  if (alcance === 'catalogo') return planes;
+  const hayOferta = hayPlanOfrecidoAutoservicio(planes);
+  if (alcance === 'alta-app') {
+    if (!hayOferta) return planes;
+    return planes.filter((p) => esPlanOfrecidoAutoservicio(p) || esEnterpriseAMedida(p));
+  }
+  const actual = codigoDeSeleccion(codigoPlanActual);
+  return planes.filter(
+    (p) =>
+      (actual !== '' && codigoDeSeleccion(p.code) === actual) ||
+      esPlanOfrecidoAutoservicio(p) ||
+      esEnterpriseAMedida(p),
+  );
+}
+
 /** `trial_days` del plan; 15 solo si es null. 0 = sin prueba. */
 export function diasDePruebaPlan(plan: FilaPlan | null | undefined): number {
   const d = plan?.trial_days;

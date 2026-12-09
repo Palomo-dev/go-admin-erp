@@ -54,6 +54,49 @@ export function cobrarAlEntregar(o: PedidoContraentrega): number {
   return cobroEnPuerta(o.total, { monto: o.advance_amount, estado: o.advance_status });
 }
 
+/**
+ * Holgura (en la moneda del pedido) con la que el anticipo pagado se considera el 100 % del total:
+ * la misma regla de la base (`advance_amount >= total − 0,5`, SG-40).
+ */
+export const HOLGURA_ANTICIPO_TOTAL = 0.5;
+
+/**
+ * SG-40 (Contador DIAN 2026-12-07): ¿el anticipo PAGADO cubre el total del pedido? Pasa cuando la
+ * sede pide un anticipo fijo mayor que el pedido y la tienda lo limita al total (`montoAnticipo`):
+ * el cliente pagó el 100 % por adelantado y en la puerta no se cobra nada.
+ *
+ * Operativamente el pedido está PAGADO (no «Contraentrega · Cobrar $0»), pero contablemente el
+ * dinero sigue en 2805 hasta la entrega: el ingreso, la factura y el cruce 2805 → 1305 van al
+ * marcar entregado, nunca al pagar.
+ */
+export function anticipoCubreTotal(o: PedidoContraentrega): boolean {
+  if (!esPedidoContraentrega(o) || estadoAnticipo(o) !== 'pagado') return false;
+  const total = Number(o.total) || 0;
+  const anticipo = Number(o.advance_amount) || 0;
+  return total > 0 && anticipo >= total - HOLGURA_ANTICIPO_TOTAL;
+}
+
+/**
+ * ¿Se muestra como «Pagado» (con la pasarela del anticipo)? Contraentrega pagada al 100 % con el
+ * anticipo, sin devolución y aún viva (abierta o entregada). Cancelados, vencidos y reembolsados
+ * conservan su propia celda.
+ */
+export function pagadoPorAnticipo(o: PedidoContraentrega): boolean {
+  if (o.payment_status === 'refunded') return false;
+  if (['cancelled', 'rejected', 'refunded', 'expired'].includes(o.status ?? '')) return false;
+  return anticipoCubreTotal(o);
+}
+
+/**
+ * Estado de pago con el que se CONFIRMA el pedido. Pagado al 100 % con el anticipo se confirma
+ * como contraentrega con anticipo (venta sin factura ni pago nuevo: `partial`), aunque la base ya
+ * lo haya marcado `paid`: si se confirmara como pagado se crearía la factura y un pago duplicado al
+ * confirmar, y el ingreso quedaría antes de la entrega.
+ */
+export function estadoPagoParaConfirmar<T extends PedidoContraentrega>(o: T): T['payment_status'] {
+  return anticipoCubreTotal(o) ? 'partial' : o.payment_status;
+}
+
 /** Minutos que faltan para que venza el anticipo (redondeo hacia arriba; nunca negativo). `null` sin hora. */
 export function minutosParaVencer(dueAt: string | null | undefined, ahora: Date): number | null {
   const t = Date.parse(dueAt ?? '');
@@ -109,8 +152,9 @@ export function seCobraAlEntregar(o: PedidoContraentrega): boolean {
  * aparezca pagado, se pone confirmado el pedido». La llama `/api/web-orders/[id]/auto-confirm`
  * cuando la tienda ve la transición del anticipo a pagado.
  *
- * - `confirmar`: contraentrega con el anticipo pagado, pago parcial (falta lo de la puerta) y aún
- *   «Pendiente» → se confirma con la misma regla que el botón «Confirmar pedido».
+ * - `confirmar`: contraentrega con el anticipo pagado, pago parcial (falta lo de la puerta, o el
+ *   anticipo cubrió el 100 %: SG-40) y aún «Pendiente» → se confirma con la misma regla que el
+ *   botón «Confirmar pedido».
  * - `ya_confirmado`: el mismo pedido ya avanzó (lo confirmó una persona, o un reintento): nada.
  * - `anticipo_vencido` (2026-11-25, base 20261125121000): el anticipo llegó con el pedido VENCIDO y
  *   la base no lo pudo reactivar (sin stock o más de 24 h): «Anticipo pagado · vencido». No se
@@ -122,7 +166,9 @@ export type DecisionConfirmacionAnticipo = 'confirmar' | 'ya_confirmado' | 'anti
 const AVANZADOS: ReadonlySet<string> = new Set(['confirmed', 'preparing', 'ready', 'in_delivery', 'delivered']);
 
 export function confirmacionPorAnticipo(o: PedidoContraentrega): DecisionConfirmacionAnticipo {
-  if (!esPedidoContraentrega(o) || estadoAnticipo(o) !== 'pagado' || o.payment_status !== 'partial') {
+  // SG-40: pagado al 100 % con el anticipo puede llegar ya `paid` (la base lo marca así cuando el
+  // pedido avanzó): se decide igual que el parcial, nunca como un pago completo de pasarela.
+  if (!esPedidoContraentrega(o) || estadoAnticipo(o) !== 'pagado' || estadoPagoParaConfirmar(o) !== 'partial') {
     return 'no_aplica';
   }
   if (o.status === 'pending') return 'confirmar';

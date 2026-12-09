@@ -23,6 +23,7 @@ import { formatDateTimeInTz, formatTimeInTz } from '@/lib/utils/dateDisplay';
 import { supabase } from '@/lib/supabase/config';
 import { metodoDePago } from '@/lib/pos/pedidosWeb/metodoDePago';
 import {
+  anticipoCubreTotal,
   cobrarAlEntregar,
   esPedidoContraentrega,
   estadoAnticipo,
@@ -163,6 +164,7 @@ export function TarjetaContraentrega({
   const estado = estadoAnticipo(order);
   const anticipo = Number(order.advance_amount) || 0;
   const alEntregar = cobrarAlEntregar(order);
+  const cubreTotal = anticipoCubreTotal(order);
   const pasarela = order.advance_gateway ? metodoDePago({ payment_method: order.advance_gateway }) : null;
   const etiquetaAnticipo = anticipoEsElEnvio(order) ? t('detalle.anticipoEnvio') : t('detalle.anticipo');
   const textoMedios = medios.map((m) => t(`medios.${m}`)).join(', ');
@@ -263,9 +265,19 @@ export function TarjetaContraentrega({
             <FilaDato etiqueta={etiquetaAnticipo} valor={[formatear(anticipo), pasarela].filter(Boolean).join(' · ')} />
             {order.advance_reference && <FilaDato etiqueta={t('detalle.referencia')} valor={order.advance_reference} />}
             {fechaAnticipo && <FilaDato etiqueta={t('detalle.fecha')} valor={formatDateTimeInTz(fechaAnticipo, timezone)} />}
-            <FilaDato etiqueta={t('detalle.cobrarAlEntregar')} valor={<span className="font-semibold text-warning-text">{formatear(alEntregar)}</span>} />
-            <FilaDato etiqueta={t('detalle.medios')} valor={textoMedios} />
-            <p className="pt-1 text-xs text-fg-secondary">{t('detalle.notaPagado', { monto: formatear(alEntregar) })}</p>
+            {cubreTotal ? (
+              // SG-40: pagó el 100 % con el anticipo. Nada que cobrar en la puerta; se factura al entregar.
+              <>
+                <FilaDato etiqueta={t('detalle.pagoPedido')} valor={<span className="font-semibold text-success-text">{t('detalle.pagadoCompleto')}</span>} />
+                <p className="pt-1 text-xs text-fg-secondary">{t('detalle.notaPagadoCompleto')}</p>
+              </>
+            ) : (
+              <>
+                <FilaDato etiqueta={t('detalle.cobrarAlEntregar')} valor={<span className="font-semibold text-warning-text">{formatear(alEntregar)}</span>} />
+                <FilaDato etiqueta={t('detalle.medios')} valor={textoMedios} />
+                <p className="pt-1 text-xs text-fg-secondary">{t('detalle.notaPagado', { monto: formatear(alEntregar) })}</p>
+              </>
+            )}
             {onVerAnticipo && (
               <div className="pt-2">
                 <button type="button" className={clasesBoton({ variante: 'secundario', tamano: 'md', anchoCompleto: true })} onClick={onVerAnticipo}>
@@ -325,10 +337,12 @@ export function TotalesContraentrega({ order }: { order: PedidoDetalle }) {
           <span className="tabular-nums text-warning-text">{formatear(anticipo)}</span>
         </div>
       )}
+      {!anticipoCubreTotal(order) && (
       <div className="flex justify-between font-medium">
         <span className="text-fg">{t('totales.porCobrar')}</span>
         <span className="tabular-nums text-warning-text">{formatear(estado === 'pendiente' ? Math.max(0, cobrarAlEntregar(order) - anticipo) : cobrarAlEntregar(order))}</span>
       </div>
+      )}
     </div>
   );
 }
@@ -336,7 +350,8 @@ export function TotalesContraentrega({ order }: { order: PedidoDetalle }) {
 export function CobraAlEntregarFila({ order }: { order: PedidoDetalle }) {
   const t = useTranslations('contraentregaPedidos');
   const { formatear } = useMonedaOrganizacion();
-  if (!esPedidoContraentrega(order) || order.payment_status === 'paid' || estadoAnticipo(order) === 'vencido') return null;
+  // SG-40: pagado al 100 % con el anticipo: el domiciliario no cobra nada (no se muestra «Cobra $0»).
+  if (!esPedidoContraentrega(order) || order.payment_status === 'paid' || estadoAnticipo(order) === 'vencido' || anticipoCubreTotal(order)) return null;
   const valor = estadoAnticipo(order) === 'pendiente'
     ? Math.max(0, cobrarAlEntregar(order) - (Number(order.advance_amount) || 0))
     : cobrarAlEntregar(order);

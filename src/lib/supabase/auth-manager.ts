@@ -260,10 +260,18 @@ export const getOptimizedSession = async () => {
 let lastRefreshFailure = 0;
 const REFRESH_FAILURE_COOLDOWN = 60_000; // 60 segundos
 
+// Mejora 2 (7-dic-2026): el flag «refrescando» vivía en sessionStorage, que
+// sobrevive a una recarga. Si la página se recargaba a mitad de una renovación,
+// quedaba en 'true' y refreshSessionToken() devolvía la caché en memoria (vacía
+// tras la recarga) sin intentar renovar. Ahora es solo memoria con marca de
+// tiempo: se pierde al recargar y caduca solo si una renovación se cuelga.
+let refrescandoDesde = 0;
+const REFRESCANDO_MAX_MS = 30_000;
+const estaRefrescando = () => refrescandoDesde > 0 && Date.now() - refrescandoDesde < REFRESCANDO_MAX_MS;
+
 export const refreshSessionToken = async () => {
   // Usar un flag para evitar múltiples refrescos simultáneos
-  const refreshingKey = 'sb-refreshing-token';
-  if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(refreshingKey) === 'true') {
+  if (estaRefrescando()) {
     return { session: cachedSession, error: null };
   }
 
@@ -274,9 +282,7 @@ export const refreshSessionToken = async () => {
   }
 
   try {
-    if (typeof sessionStorage !== 'undefined') {
-      sessionStorage.setItem(refreshingKey, 'true');
-    }
+    refrescandoDesde = Date.now();
 
     // Llamar directamente a refreshSession de Supabase
     // Esto usa el refresh_token almacenado, que es válido incluso si el access_token ya expiró
@@ -299,7 +305,7 @@ export const refreshSessionToken = async () => {
       }
 
       console.log('✅ [AUTH] Sesión refrescada exitosamente, expira:', new Date((data.session.expires_at || 0) * 1000).toLocaleString());
-      if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(refreshingKey);
+      refrescandoDesde = 0;
       return { session: data.session, error: null };
     }
 
@@ -321,19 +327,19 @@ export const refreshSessionToken = async () => {
       cachedSession = fallbackData.session;
       lastSessionCheck = Date.now();
       console.log('✅ [AUTH] Sesión recuperada via getSession() tras refresh fallido');
-      if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(refreshingKey);
+      refrescandoDesde = 0;
       return { session: fallbackData.session, error: null };
     }
 
     // Si tampoco hay sesión via getSession(), limpiar caché
     cachedSession = null;
     lastSessionCheck = 0;
-    if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(refreshingKey);
+    refrescandoDesde = 0;
     return { session: null, error: error || 'No se pudo refrescar la sesión' };
   } catch (e) {
     console.error('Error al refrescar token:', e);
     lastRefreshFailure = Date.now();
-    if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(refreshingKey);
+    refrescandoDesde = 0;
     return { session: null, error: e };
   }
 };

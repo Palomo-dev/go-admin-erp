@@ -121,6 +121,9 @@ export function AsistenteAltaOrganizacion({ modo, correo, nombre, apellido, refe
           onBack={() => ir(2)}
           encabezado={modo === 'app'}
           enColumnas={modo === 'registro'}
+          // «Crear organización» en la app: solo el plan ofrecido + Enterprise cuando exista
+          // en la base; mientras no exista, el paso muestra los planes de hoy.
+          alcance={modo === 'app' ? 'alta-app' : 'catalogo'}
         />
       )}
       {paso === 4 && (

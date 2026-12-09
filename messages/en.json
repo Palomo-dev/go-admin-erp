@@ -2011,7 +2011,8 @@
         "ingresaCodigo": "Enter your code"
       },
       "cuponNoValido": "Invalid coupon",
-      "errorValidarCupon": "Error validating the coupon"
+      "errorValidarCupon": "Error validating the coupon",
+      "currentPlan": "Current plan"
     },
     "paymentMethod": {
       "title": "Payment Method",
@@ -73306,6 +73307,9 @@
   },
   "contraentregaPedidos": {
     "lista": {
+      "pagado": "Paid",
+      "pagadoCon": "Advance · {pasarela}",
+      "pagadoAnticipo": "With the advance",
       "insignia": "Cash on delivery",
       "cobrar": "Collect {valor}",
       "anticipoVence": "Deposit due {hora}",
@@ -73330,6 +73334,9 @@
       "qr": "Nequi or QR"
     },
     "detalle": {
+      "pagoPedido": "Order payment",
+      "pagadoCompleto": "Fully paid with the advance",
+      "notaPagadoCompleto": "The customer paid 100% in advance: nothing is collected on delivery. The sale and the invoice are closed when it is marked delivered.",
       "titulo": "Cash on delivery",
       "faltaAnticipo": "Can't be confirmed yet: the deposit is missing.",
       "aviso": "The {monto} deposit is due at {hora} (in {min} min). If it isn't paid, the order is cancelled automatically and the stock hold is released.",

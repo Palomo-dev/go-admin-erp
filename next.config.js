@@ -103,6 +103,15 @@ const nextConfig = {
   // árbol: el segundo borra `.next/server` y el primero muere con
   // "Cannot find module webpack-runtime.js". Sin la variable, `.next` de siempre.
   distDir: process.env.NEXT_DIST_DIR || '.next',
+  // Versión que ve el equipo en «Reportar un problema o sugerencia»
+  // (ReportarProblema.tsx → versionWeb) y que manda el softphone. Sin esto salía
+  // «web dev» en producción. Vercel da el commit desplegado; en local sigue «dev»
+  // y, si alguien define NEXT_PUBLIC_APP_VERSION a mano (p. ej. el desktop), manda esa.
+  env: {
+    NEXT_PUBLIC_APP_VERSION:
+      process.env.NEXT_PUBLIC_APP_VERSION ||
+      (process.env.VERCEL_GIT_COMMIT_SHA ? process.env.VERCEL_GIT_COMMIT_SHA.slice(0, 7) : 'dev'),
+  },
   eslint: {
     // DEUDA (auditoría desktop §4.6, 2026-09-21): sigue en true porque
     // `npm run lint` no está verde: miles de `@typescript-eslint/no-explicit-any`

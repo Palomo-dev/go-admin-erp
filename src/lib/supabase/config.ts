@@ -1,6 +1,6 @@
 import { createClient, type AuthError, type Session, type User } from '@supabase/supabase-js'
 import { instalarFetchConRenovacion } from './fetchConRenovacion';
-import { copiaMasNueva, decidirRefresh400, leerCopiasSesion } from './sesionCompartida';
+import { copiaMasNueva, leerCopiasSesion, resolverRefresh400 } from './sesionCompartida';
 import { isAppOnline, getCachedForRequest, cacheFreshResponse, isCacheableRequest, resolveOfflineDataRequest } from '@/lib/utils/offlineCache'
 
 // Extrae la referencia del proyecto de la URL de Supabase
@@ -106,7 +106,11 @@ const CB_THRESHOLD = 5;        // 5 fallos consecutivos → abrir circuito
 const CB_COOLDOWN_MS = 30_000; // 30s de cooldown antes de reintentar
 const DATA_REQUEST_TIMEOUT_MS = 15_000;
 const DATA_WRITE_TIMEOUT_MS = 45_000; // escrituras (POST/PATCH/PUT/DELETE) con triggers/RPCs pueden tardar más
-const TOKEN_REFRESH_TIMEOUT_MS = 12_000;
+// Refresh del token: 40 s (antes 12 s). El SDK (auth-js 2.69.1) reintenta con el
+// MISMO refresh token mientras no hayan pasado ~30 s desde que empezó; con un
+// tope de 40 s un aborto nuestro ya no cae dentro de esa ventana de reintentos
+// (el servidor pudo rotar el token aunque la respuesta no llegara → «Already Used»).
+const TOKEN_REFRESH_TIMEOUT_MS = 40_000;
 let cbOpenUntil = 0;
 
 /** Códigos HTTP que indican que la BD no responde o está saturada. */
@@ -485,12 +489,16 @@ export const createSupabaseClient = () => {
                   urlString.includes('grant_type=refresh_token') && typeof window !== 'undefined') {
                 const projectRef = getProjectRef();
                 const storageKey = projectRef ? `sb-${projectRef}-auth-token` : 'sb-auth-token';
-                const decision = await decidirRefresh400(storageKey, requestBody, blockRefresh);
+                const { respuesta, decision } = await resolverRefresh400(response, requestBody, storageKey, blockRefresh);
                 if (decision.accion === 'adoptar') {
-                  console.warn('🔁 [AUTH] 400 de refresh con un token viejo; se adopta la sesión rotada guardada');
-                } else {
-                  console.warn('🚫 [AUTH] Refresh token inválido detectado, activando bloqueo anti-bucle');
+                  // 8-dic-2026: el SDK fijado (auth-js 2.69.1) borra la sesión
+                  // ante cualquier 400 del refresh. Se le entrega una 200
+                  // sintética con la sesión rotada, así que no llama a
+                  // _removeSession y emite TOKEN_REFRESHED.
+                  console.warn('🔁 [AUTH] 400 de refresh con un token viejo; se adopta la sesión rotada guardada (200 sintética)');
+                  return resolve(respuesta);
                 }
+                console.warn('🚫 [AUTH] Refresh token inválido detectado, activando bloqueo anti-bucle');
               }
 
               if (response.status === 429 && retriesLeft > 0 && !isAuthRequest) {
@@ -512,7 +520,8 @@ export const createSupabaseClient = () => {
               // Para requests de auth (login, refresh, getUser): si hay 429,
               // reintentar una vez con backoff mayor (5s). No reintentar más
               // de 1 vez para no empeorar el rate limiting.
-              if (response.status === 429 && isAuthRequest && retriesLeft === MAX_RETRIES) {
+              // Nunca el refresh: reenviar el mismo refresh token puede dar «Already Used».
+              if (response.status === 429 && isAuthRequest && !isTokenRefreshRequest && retriesLeft === MAX_RETRIES) {
                 console.log(`Auth rate-limited, reintentando en 5000ms (1 intento)`);
                 await new Promise(res => setTimeout(res, 5000));
                 return attemptFetch(retriesLeft - 1, 10000);
@@ -565,7 +574,9 @@ export const createSupabaseClient = () => {
                 return;
               }
 
-              if (retriesLeft > 0 && !isAborted) {
+              // El refresh NO se reintenta aquí: el servidor pudo rotar el token aunque la
+              // respuesta no llegara, y reenviar el mismo token da «Already Used».
+              if (retriesLeft > 0 && !isAborted && !isTokenRefreshRequest) {
                 console.log(`Error en solicitud, reintentando en ${delay}ms (${retriesLeft} intentos restantes)`);
                 await new Promise(res => setTimeout(res, delay));
                 return attemptFetch(retriesLeft - 1, delay * 2);

@@ -284,6 +284,10 @@ export const AppLayout = ({
         .from('subscriptions')
         .select('status')
         .eq('organization_id', orgId)
+        // Una organización puede tener más de una fila (p. ej. la de prueba y la
+        // pagada): se toma la más reciente en lugar de fallar con «varias filas».
+        .order('created_at', { ascending: false })
+        .limit(1)
         .maybeSingle();
 
       if (data?.status === 'canceled') {

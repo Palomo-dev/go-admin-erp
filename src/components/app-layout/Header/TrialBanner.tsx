@@ -52,7 +52,11 @@ export function TrialBanner({ orgId }: TrialBannerProps) {
           plans ( name )
         `)
         .eq('organization_id', orgId)
-        .single();
+        // La más reciente: con dos filas (prueba + pagada) `.single()` daba 406 PGRST116
+        // en cada carga de /app. `maybeSingle` tampoco falla con 0 filas.
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
 
       if (error || !data) {
         setLoaded(true);

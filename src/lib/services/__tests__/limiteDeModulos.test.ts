@@ -45,7 +45,7 @@ function clienteFalso(planMaxModules: number | null, activos: string[]) {
   const consulta = (tabla: string) => {
     const r = respuestas[tabla];
     const q: Record<string, unknown> = {};
-    for (const m of ['select', 'eq', 'order']) q[m] = () => q;
+    for (const m of ['select', 'eq', 'order', 'limit']) q[m] = () => q;
     q.single = async () => r;
     q.maybeSingle = async () => r;
     q.then = (ok: (v: unknown) => unknown, ko: (e: unknown) => unknown) => Promise.resolve(r).then(ok, ko);

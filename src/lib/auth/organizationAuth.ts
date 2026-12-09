@@ -4,6 +4,8 @@ import { guardarOrganizacionActiva, invalidateBranchIdCache, organizacionGuardad
 import { destinoTrasLogin } from '@/lib/auth/recuperacionSesion';
 import { huellaDispositivo } from '@/lib/auth/huellaDispositivo';
 import { sesionAuthDeToken } from '@/lib/auth/sesionAuth';
+import { armarLimiteDeEntrada } from '@/lib/auth/limiteEspera';
+import { salirDelPaso } from '@/lib/auth/seleccionSucursal';
 
 // Define Organization type
 export interface Organization {
@@ -52,9 +54,35 @@ export function activarOrganizacion(organization: Pick<Organization, 'id' | 'nam
 export interface OpcionesEntrada {
   /** Destino explícito (ya validado); si no, redirectTo de sessionStorage validado o /app/inicio. */
   destino?: string;
+  /**
+   * Tiempo máximo (ms) de todo el proceso, redirección incluida. Si vence, se
+   * navega al destino de todos modos en vez de dejar el spinner «Entrando…»
+   * (QA Soporte 8-dic). Sin este valor no hay vigilante (login, alta).
+   */
+  limiteMs?: number;
 }
 
 export const proceedWithLogin = async (rememberMe: boolean = false, email: string = '', opciones: OpcionesEntrada = {}) => {
+  if (!opciones.limiteMs || typeof window === 'undefined') {
+    return entrarConSesion(rememberMe, email, opciones);
+  }
+  const destinoLimite = opciones.destino ?? destinoTrasLogin(sessionStorage.getItem('redirectTo'));
+  const cancelar = armarLimiteDeEntrada(opciones.limiteMs, () => {
+    console.warn(`⏱️ [AUTH] La entrada tardó más de ${opciones.limiteMs} ms; se sigue al destino sin esperar más`);
+    salirDelPaso(destinoLimite);
+  });
+  try {
+    // Si todo sale bien el vigilante sigue armado: cubre el await de la
+    // redirección (ensureSessionSynced / getSession) y la navegación lo descarta.
+    return await entrarConSesion(rememberMe, email, opciones);
+  } catch (err) {
+    // Con error la pantalla muestra su aviso: no se navega sola después.
+    cancelar();
+    throw err;
+  }
+};
+
+const entrarConSesion = async (rememberMe: boolean, email: string, opciones: OpcionesEntrada) => {
   console.log(' [DEBUG] proceedWithLogin iniciado:', { rememberMe, email });
   
   // Obtener la sesión actual

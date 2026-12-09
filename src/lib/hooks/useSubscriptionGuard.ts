@@ -65,7 +65,7 @@ export function useSubscriptionGuard() {
             .eq('organization_id', orgId)
             .order('created_at', { ascending: false })
             .limit(1)
-            .single(),
+            .maybeSingle(),
         ]);
         const results = await Promise.race([
           queryPromise,

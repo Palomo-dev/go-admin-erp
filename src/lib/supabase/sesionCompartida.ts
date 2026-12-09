@@ -315,3 +315,56 @@ export async function decidirRefresh400(
   limpiarSesionGuardada(clave);
   return { accion: 'limpiar', copia: null };
 }
+
+/**
+ * Respuesta 200 sintética de `POST /auth/v1/token?grant_type=refresh_token` con
+ * una sesión ya guardada (la rotada por otra pestaña u otro refresh).
+ *
+ * Por qué NO basta con no borrar el storage (QA Soporte 8-dic): el SDK fijado
+ * en el lock (`@supabase/auth-js` 2.69.1) llama a `_removeSession()` ante
+ * CUALQUIER 400 no reintentable del refresh, y eso borra la sesión guardada y
+ * emite SIGNED_OUT aunque el interceptor ya hubiera adoptado la rotada. Con un
+ * 200 el SDK guarda la sesión adoptada y emite TOKEN_REFRESHED.
+ */
+export function respuestaDeSesion(sesion: SesionGuardada, ahoraMs: number = Date.now()): Response {
+  const ahoraSeg = Math.floor(ahoraMs / 1000);
+  const expiresAt = typeof sesion.expires_at === 'number' ? sesion.expires_at : ahoraSeg + 3600;
+  const cuerpo = {
+    token_type: 'bearer',
+    ...sesion,
+    expires_at: expiresAt,
+    // El SDK recalcula expires_at desde expires_in: que coincida con lo que queda de vida.
+    expires_in: Math.max(expiresAt - ahoraSeg, 1),
+  };
+  return new Response(JSON.stringify(cuerpo), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json', 'X-Sesion-Adoptada': 'true' },
+  });
+}
+
+export interface ResultadoRefresh400 {
+  /** La respuesta que debe ver el SDK: la 400 original o la 200 sintética. */
+  respuesta: Response;
+  decision: DecisionRefresh400;
+}
+
+/**
+ * Bloque del 400 del interceptor de refresh, completo:
+ * - Hay sesión rotada guardada con otro token → se adopta y el SDK recibe una
+ *   200 sintética con ESA sesión (no llama a `_removeSession`).
+ * - El token enviado es el guardado (token de verdad inválido) → se borra la
+ *   sesión, se bloquea 60 s (`bloquear`) y el SDK recibe el 400 original.
+ */
+export async function resolverRefresh400(
+  respuesta: Response,
+  cuerpoPeticion: unknown,
+  clave: string,
+  bloquear: () => void,
+  opciones: OpcionesDecision = {},
+): Promise<ResultadoRefresh400> {
+  const decision = await decidirRefresh400(clave, cuerpoPeticion, bloquear, opciones);
+  if (decision.accion === 'adoptar' && decision.copia) {
+    return { respuesta: respuestaDeSesion(decision.copia.sesion), decision };
+  }
+  return { respuesta, decision };
+}

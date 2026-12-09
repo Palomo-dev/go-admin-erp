@@ -63,6 +63,8 @@ export default function BillingTab({ orgId }: BillingTabProps) {
         .from('subscriptions')
         .select('stripe_customer_id')
         .eq('organization_id', orgId)
+        .order('created_at', { ascending: false })
+        .limit(1)
         .maybeSingle();
 
       setHasStripeCustomer(!!subscription?.stripe_customer_id);

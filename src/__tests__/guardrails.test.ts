@@ -1176,7 +1176,7 @@ describe('F0 Guardarraíles', () => {
     test('datos y refresh tienen timeout sin cancelar el resto de auth', () => {
       expect(supabaseConfig).toContain('const DATA_REQUEST_TIMEOUT_MS = 15_000;');
       expect(supabaseConfig).toContain('const DATA_WRITE_TIMEOUT_MS = 45_000;');
-      expect(supabaseConfig).toContain('const TOKEN_REFRESH_TIMEOUT_MS = 12_000;');
+      expect(supabaseConfig).toContain('const TOKEN_REFRESH_TIMEOUT_MS = 40_000;');
       expect(supabaseConfig).toContain("const isDataRequest = urlString.includes('/rest/v1/');");
       expect(supabaseConfig).toContain("const isTokenRefreshRequest = isAuthRequest && urlString.includes('grant_type=refresh_token');");
       expect(supabaseConfig).toContain('const controller = (useOfflineLogic || isDataRequest || isTokenRefreshRequest) ? new AbortController() : null;');

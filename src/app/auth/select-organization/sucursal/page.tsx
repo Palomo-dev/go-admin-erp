@@ -25,6 +25,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { Loader2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase/config';
 import { destinoTrasLogin } from '@/lib/auth/recuperacionSesion';
+import { LimiteEsperaVencido, fetchConLimite } from '@/lib/auth/limiteEspera';
 import { limpiarSesionMuerta } from '@/lib/auth/deadSession';
 import { getCurrentBranchId, guardarSucursalActiva } from '@/lib/hooks/useOrganization';
 import {
@@ -92,7 +93,8 @@ function SeleccionSucursal() {
     setError(false);
     setDatos(null);
     try {
-      const res = await fetch(RUTA_API, { cache: 'no-store', credentials: 'same-origin' });
+      // Con tiempo límite (~8 s): si el servidor no responde se sigue al destino sin elegir sucursal.
+      const res = await fetchConLimite(RUTA_API, { cache: 'no-store', credentials: 'same-origin' });
       if (res.status === 401) {
         await irAlLoginPorSesionVencida();
         return;
@@ -113,6 +115,11 @@ function SeleccionSucursal() {
       setUltimaId(guardada && cuerpo.sucursales.some((s) => s.id === guardada) ? guardada : null);
       setDatos(cuerpo);
     } catch (err) {
+      if (err instanceof LimiteEsperaVencido) {
+        console.warn('[select-organization/sucursal] El servidor tardó en responder; se sigue al destino sin elegir sucursal');
+        seguir();
+        return;
+      }
       console.error('[select-organization/sucursal] No se pudieron cargar las sucursales:', err);
       setError(true);
     }

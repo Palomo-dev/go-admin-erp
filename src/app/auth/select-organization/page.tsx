@@ -36,6 +36,7 @@ import {
   ordenarOrganizaciones,
 } from '@/lib/auth/seleccionOrganizacion';
 import { rutaPasoSucursal } from '@/lib/auth/seleccionSucursal';
+import { LIMITE_ENTRADA_MS } from '@/lib/auth/limiteEspera';
 import { SearchInput } from '@/components/kit/SearchInput';
 import { FormField } from '@/components/kit/FormField';
 import { clasesBoton } from '@/components/kit/botonClases';
@@ -111,7 +112,7 @@ function SelectOrganizationContent() {
         // proceedWithLogin guarda last_org_id, registra el dispositivo y hace
         // UNA sola redirección: al paso de sucursal, que sigue al destino
         // validado (directo si la persona tiene una sola sucursal).
-        await proceedWithLogin(false, s.user.email || '', { destino: rutaPasoSucursal(destino) });
+        await proceedWithLogin(false, s.user.email || '', { destino: rutaPasoSucursal(destino), limiteMs: LIMITE_ENTRADA_MS });
       } catch (err) {
         console.error('[select-organization] No se pudo entrar:', err);
         if (await sesionMurio(err)) {

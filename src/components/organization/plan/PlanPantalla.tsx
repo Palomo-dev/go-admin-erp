@@ -395,6 +395,8 @@ function ContenidoPlan({
           organizationId={organizationId}
           estadoPlan={estado}
           maximo={compra.tipo === 'usuarios' ? cupo.usuarios?.maximo ?? null : compra.tipo === 'sucursales' ? cupo.sucursales?.maximo ?? null : undefined}
+          usados={compra.tipo === 'usuarios' ? cupo.usuarios?.usados ?? null : compra.tipo === 'sucursales' ? cupo.sucursales?.usados ?? null : null}
+          creditos={{ saldo: ia.restantesPlan + ia.comprados, incluidosMes: ia.cupoMensual, seRenuevan: ia.seRenuevan }}
           faseInicial={compra.exito ? 'exito' : undefined}
         />
       )}

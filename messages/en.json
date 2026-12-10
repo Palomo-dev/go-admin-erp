@@ -3022,24 +3022,24 @@
       },
       "compras": {
         "titulo": {
-          "usuarios": "Buy users",
-          "sucursales": "Buy branches",
+          "usuarios": "Buy extra users",
+          "sucursales": "Buy extra branches",
           "creditos": "Buy AI credits"
         },
         "descripcion": {
-          "usuarios": "Add users to your plan. They're charged every month with your subscription.",
-          "sucursales": "Add branches to your plan. They're charged every month with your subscription.",
-          "creditos": "Top up credits for GO Assistant and automatic replies. One-time payment; they don't expire when the plan renews."
+          "usuarios": "Add more users to your plan. Billed monthly.",
+          "sucursales": "Add more branches to your plan. Billed monthly.",
+          "creditos": "Purchased credits never expire and add to your current balance. Choose a pack."
         },
         "paquetes": "Packages",
         "paquete": {
-          "usuarios": "{n} users",
-          "sucursales": "{n, plural, one {# branch} other {# branches}}",
-          "creditos": "{n} credits"
+          "usuarios": "{n, plural, one {{cifra} extra user} other {{cifra} extra users}}",
+          "sucursales": "{n, plural, one {{cifra} extra branch} other {{cifra} extra branches}}",
+          "creditos": "{cifra} credits"
         },
-        "precioMes": "{precio} / month",
+        "precioMes": "{precio}/mo",
         "precioUnico": "{precio}",
-        "cantidad": "Other amount",
+        "cantidad": "Custom quantity",
         "cantidadAyuda": "Minimum {minimo}.",
         "desglose": {
           "cantidad": {
@@ -3050,9 +3050,22 @@
           "unitario": "Unit price",
           "sinPrecio": "Shown at checkout",
           "totalMes": "Monthly total",
-          "totalUnico": "Total to pay",
+          "totalUnico": "Total due",
           "notaMes": "Added to your monthly billing. Taxes depend on your country.",
-          "notaUnico": "One-time payment. Taxes depend on your country."
+          "notaUnico": "One-time payment. Taxes depend on your country.",
+          "titulo": "Purchase summary",
+          "unitarioValor": {
+            "usuarios": "{precio} / user · month",
+            "sucursales": "{precio} / branch · month",
+            "creditos": "{precio} / credit"
+          },
+          "subtotalMes": "Monthly subtotal",
+          "subtotal": "Subtotal",
+          "iva": "VAT {pct} %",
+          "totalHoy": "Total due today",
+          "notaRenovacion": "From {fecha} you will pay {total}/mo. It is a monthly subscription separate from your plan, billed from today.",
+          "notaRenovacionIva": "From {fecha} you will pay {total}/mo (VAT included). It is a monthly subscription separate from your plan, billed from today.",
+          "notaCreditos": "{precio} per credit. One-time payment; purchased credits never expire."
         },
         "continuar": "Continue",
         "pagar": "Pay {total}",
@@ -3085,6 +3098,24 @@
           "planVencido": "Your plan is past due. Settle the payment and try again.",
           "ilimitado": "Your plan has no limit here: you don't need to buy more.",
           "verPlanes": "View plans"
+        },
+        "lineaCupo": {
+          "limite": {
+            "usuarios": "Current limit: {n, plural, one {{cifra} user} other {{cifra} users}}",
+            "sucursales": "Current limit: {n, plural, one {{cifra} branch} other {{cifra} branches}}"
+          },
+          "usados": "Used: {n}",
+          "saldo": "Current balance: {n} credits",
+          "incluidos": "Included in the plan: {n} per month",
+          "seRenuevan": "Renew on {fecha}"
+        },
+        "popular": "Popular",
+        "equivalenciaMes": "= {precio}/mo",
+        "equivalencia": "= {precio}",
+        "minimo": {
+          "usuarios": "Minimum: {n, plural, one {{cifra} user} other {{cifra} users}}",
+          "sucursales": "Minimum: {n, plural, one {{cifra} branch} other {{cifra} branches}}",
+          "creditos": "Minimum: {cifra} credits"
         }
       },
       "modulos": {

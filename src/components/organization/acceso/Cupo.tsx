@@ -9,19 +9,12 @@
  *   de plan). No borra la tabla: va encima.
  */
 import Link from 'next/link';
-import type { ReactNode } from 'react';
-import { AlertTriangle, Plus } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { cn } from '@/utils/Utils';
 import { useFormatoEntero } from '@/components/kit/useIdiomaKit';
-import { nivelUso, porcentajeUso, type Cupo, type NivelUso } from '@/lib/organizacion/cupo';
-
-const COLOR_BARRA: Record<NivelUso, string> = {
-  normal: 'bg-brand-action',
-  advertencia: 'bg-warning',
-  peligro: 'bg-danger',
-  ilimitado: 'bg-brand-action',
-};
+import { PlanUsageMeter, type PlanUsageMeterProps } from '@/components/kit/PlanUsageMeter';
+import type { Cupo, NivelUso } from '@/lib/organizacion/cupo';
 
 const COLOR_CHIP: Record<NivelUso, string> = {
   normal: 'border-line-brand bg-brand-tint text-brand-deep',
@@ -66,63 +59,10 @@ export function ChipCupo({
   );
 }
 
-export function MedidorUso({
-  etiqueta,
-  actual,
-  maximo,
-  valor,
-  detalle,
-  onComprar,
-  textoComprar,
-}: {
-  etiqueta: string;
-  actual: number;
-  maximo: number | null;
-  /** Texto de la cifra («8 de 10»). */
-  valor: string;
-  detalle?: ReactNode;
-  onComprar?: () => void;
-  textoComprar?: string;
-}) {
+/** «Uso del plan»: el `PlanUsageMeter` del kit con «Comprar más» traducido. */
+export function MedidorUso(props: Omit<PlanUsageMeterProps, 'textoComprar'> & { textoComprar?: string }) {
   const t = useTranslations('org.acceso.cupo');
-  const pct = porcentajeUso(actual, maximo);
-  const nivel = nivelUso(actual, maximo);
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-sm font-medium text-fg">{etiqueta}</span>
-        <div className="flex items-center gap-3">
-          <span className="text-sm tabular-nums text-fg-secondary">{valor}</span>
-          {onComprar && (
-            <button
-              type="button"
-              onClick={onComprar}
-              className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[13px] font-medium text-brand hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-            >
-              <Plus aria-hidden="true" className="size-4" strokeWidth={1.5} />
-              {textoComprar ?? t('comprarMas')}
-            </button>
-          )}
-        </div>
-      </div>
-      <div
-        role="progressbar"
-        aria-label={etiqueta}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={pct === null ? undefined : Math.round(pct)}
-        aria-valuetext={valor}
-        className="h-2 w-full overflow-hidden rounded-full bg-subtle"
-      >
-        <div
-          className={cn('h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none', COLOR_BARRA[nivel])}
-          // Un uso mínimo se ve (el Figma pinta una muesca): nunca 0 px con algo usado.
-          style={{ width: pct === null ? '0%' : `${actual > 0 ? Math.max(pct, 1) : 0}%` }}
-        />
-      </div>
-      {detalle && <p className="text-xs text-fg-secondary">{detalle}</p>}
-    </div>
-  );
+  return <PlanUsageMeter {...props} textoComprar={props.textoComprar ?? t('comprarMas')} />;
 }
 
 export function AvisoCupo({

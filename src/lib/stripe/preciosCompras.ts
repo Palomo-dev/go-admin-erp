@@ -19,11 +19,47 @@ export const TIPOS_COMPLEMENTO: readonly TipoComplemento[] = ['extra_users', 'ex
  * Respaldo si el plan no tiene fila en `addon_pricing` (centavos de USD). La
  * tabla manda siempre. El número de teléfono NO tiene respaldo: si su plan no
  * lo tiene en `addon_pricing`, no se vende (SG-38 §2.4).
+ *
+ * Decisión de Juan (9-dic-2026): usuario extra US$5/mes y sucursal extra
+ * US$20/mes en TODOS los planes. Antes el respaldo era 10 y 8 y lo veían los
+ * planes sin fila (Ultimate, Pro, Business, Free).
  */
 export const PRECIO_COMPLEMENTO_RESPALDO: Partial<Record<TipoComplemento, number>> = {
-  extra_users: 1000,
-  extra_branches: 800,
+  extra_users: 500,
+  extra_branches: 2000,
 };
+
+/**
+ * Cantidades que se ofrecen como paquete en «Comprar usuarios / sucursales»
+ * (Figma 08 `421:172834`, `421:173516`). Las sirve
+ * `GET /api/organizacion/compras/precio`: la pantalla ya no las tiene fijas.
+ * Valor por defecto del servidor; el precio de cada una sale de `addon_pricing`.
+ */
+export const PAQUETES_COMPLEMENTO: Record<'extra_users' | 'extra_branches', readonly number[]> = {
+  extra_users: [5, 10, 25, 50],
+  extra_branches: [1, 3, 5, 10],
+};
+
+/**
+ * IVA que el cobro suma aparte a cada complemento mensual. Mismo criterio que
+ * `POST /api/stripe/create-addon-subscription`: solo el número de teléfono lleva
+ * IVA aparte; usuario y sucursal no.
+ */
+export function ivaPctComplemento(tipo: TipoComplemento): number {
+  return tipo === 'phone_number' ? ivaRecargasPct() : 0;
+}
+
+/**
+ * Próximo cobro de un complemento mensual comprado hoy: los extras son una
+ * suscripción mensual aparte que cobra desde el día de la compra (sin
+ * prorrateo), así que el siguiente cobro es el mismo día del mes siguiente.
+ */
+export function proximoCobroComplemento(hoy: Date = new Date()): string {
+  const d = new Date(Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth() + 1, 1));
+  const ultimo = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  d.setUTCDate(Math.min(hoy.getUTCDate(), ultimo));
+  return d.toISOString().slice(0, 10);
+}
 
 /** El complemento no tiene precio para el plan de la organización. */
 export class PrecioNoDisponibleError extends Error {

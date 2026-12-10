@@ -623,6 +623,7 @@ function ListadoSucursales({ organizationId, puedeComprar, pedido }: { organizat
         organizationId={organizationId}
         estadoPlan={cupo.estado}
         maximo={maximo}
+        usados={cupo.sucursales?.usados ?? null}
       />
     </div>
   );

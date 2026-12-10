@@ -522,7 +522,7 @@ function ListadoMiembros({ organizationId, puedeComprar }: { organizationId: num
         organizationId={organizationId}
         estadoPlan={cupo.estado}
         maximo={cupo.usuarios?.maximo ?? null}
-        resumenActual={cupo.usuarios && cupo.usuarios.maximo !== null ? t('cupoActual', { usados: cupo.usuarios.usados, maximo: cupo.usuarios.maximo }) : undefined}
+        usados={cupo.usuarios?.usados ?? null}
       />
     </div>
   );

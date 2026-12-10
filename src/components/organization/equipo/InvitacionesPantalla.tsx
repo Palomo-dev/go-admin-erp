@@ -336,6 +336,7 @@ function ListadoInvitaciones({ organizationId, puedeComprar }: { organizationId:
         organizationId={organizationId}
         estadoPlan={cupo.estado}
         maximo={cupo.usuarios?.maximo ?? null}
+        usados={cupo.usuarios?.usados ?? null}
       />
     </div>
   );

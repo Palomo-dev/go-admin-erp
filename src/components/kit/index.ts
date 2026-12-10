@@ -259,3 +259,5 @@ export { BarraProgreso, porcentajeProgreso, type BarraProgresoProps, type TonoPr
 export { TarjetaSeleccionable, type TarjetaSeleccionableProps } from './TarjetaSeleccionable';
 export { useKitTextos } from './useIdiomaKit';
 export { Skeleton } from '@/components/ui/skeleton';
+export { PlanUsageMeter, type PlanUsageMeterProps } from './PlanUsageMeter';
+export { OpcionPaquete, ResumenCompra, type OpcionPaqueteProps, type ResumenCompraProps, type FilaResumenCompra } from './CompraPiezas';

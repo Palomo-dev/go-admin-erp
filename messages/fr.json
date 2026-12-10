@@ -3022,24 +3022,24 @@
       },
       "compras": {
         "titulo": {
-          "usuarios": "Acheter des utilisateurs",
-          "sucursales": "Acheter des succursales",
-          "creditos": "Acheter des crédits IA"
+          "usuarios": "Acheter des utilisateurs supplémentaires",
+          "sucursales": "Acheter des agences supplémentaires",
+          "creditos": "Acheter des crédits d’IA"
         },
         "descripcion": {
-          "usuarios": "Ajoutez des utilisateurs à votre forfait. Ils sont facturés chaque mois avec votre abonnement.",
-          "sucursales": "Ajoutez des succursales à votre forfait. Elles sont facturées chaque mois avec votre abonnement.",
-          "creditos": "Rechargez des crédits pour GO Assistant et les réponses automatiques. Paiement unique ; ils n'expirent pas au renouvellement du forfait."
+          "usuarios": "Ajoutez des utilisateurs à votre forfait. Facturés chaque mois.",
+          "sucursales": "Ajoutez des agences à votre forfait. Facturées chaque mois.",
+          "creditos": "Les crédits achetés n’expirent pas et s’ajoutent à votre solde. Choisissez un pack."
         },
         "paquetes": "Formules",
         "paquete": {
-          "usuarios": "{n} utilisateurs",
-          "sucursales": "{n, plural, one {# succursale} other {# succursales}}",
-          "creditos": "{n} crédits"
+          "usuarios": "{n, plural, one {{cifra} utilisateur supplémentaire} other {{cifra} utilisateurs supplémentaires}}",
+          "sucursales": "{n, plural, one {{cifra} agence supplémentaire} other {{cifra} agences supplémentaires}}",
+          "creditos": "{cifra} crédits"
         },
-        "precioMes": "{precio} / mois",
+        "precioMes": "{precio}/mois",
         "precioUnico": "{precio}",
-        "cantidad": "Autre quantité",
+        "cantidad": "Quantité personnalisée",
         "cantidadAyuda": "Minimum {minimo}.",
         "desglose": {
           "cantidad": {
@@ -3052,7 +3052,20 @@
           "totalMes": "Total mensuel",
           "totalUnico": "Total à payer",
           "notaMes": "S'ajoute à votre facturation mensuelle. Taxes selon votre pays.",
-          "notaUnico": "Paiement unique. Taxes selon votre pays."
+          "notaUnico": "Paiement unique. Taxes selon votre pays.",
+          "titulo": "Récapitulatif de l’achat",
+          "unitarioValor": {
+            "usuarios": "{precio} / utilisateur · mois",
+            "sucursales": "{precio} / agence · mois",
+            "creditos": "{precio} / crédit"
+          },
+          "subtotalMes": "Sous-total mensuel",
+          "subtotal": "Sous-total",
+          "iva": "TVA {pct} %",
+          "totalHoy": "Total à payer aujourd’hui",
+          "notaRenovacion": "À partir du {fecha}, vous paierez {total}/mois. Abonnement mensuel distinct de votre forfait, facturé dès aujourd’hui.",
+          "notaRenovacionIva": "À partir du {fecha}, vous paierez {total}/mois (TVA incluse). Abonnement mensuel distinct de votre forfait, facturé dès aujourd’hui.",
+          "notaCreditos": "{precio} par crédit. Paiement unique ; les crédits achetés n’expirent pas."
         },
         "continuar": "Continuer",
         "pagar": "Payer {total}",
@@ -3085,6 +3098,24 @@
           "planVencido": "Votre forfait est impayé. Régularisez le paiement et réessayez.",
           "ilimitado": "Votre forfait n'a pas de limite ici : inutile d'acheter plus.",
           "verPlanes": "Voir les forfaits"
+        },
+        "lineaCupo": {
+          "limite": {
+            "usuarios": "Limite actuelle : {n, plural, one {{cifra} utilisateur} other {{cifra} utilisateurs}}",
+            "sucursales": "Limite actuelle : {n, plural, one {{cifra} agence} other {{cifra} agences}}"
+          },
+          "usados": "Utilisés : {n}",
+          "saldo": "Solde actuel : {n} crédits",
+          "incluidos": "Inclus dans le forfait : {n} par mois",
+          "seRenuevan": "Renouvellement le {fecha}"
+        },
+        "popular": "Populaire",
+        "equivalenciaMes": "= {precio}/mois",
+        "equivalencia": "= {precio}",
+        "minimo": {
+          "usuarios": "Minimum : {n, plural, one {{cifra} utilisateur} other {{cifra} utilisateurs}}",
+          "sucursales": "Minimum : {n, plural, one {{cifra} agence} other {{cifra} agences}}",
+          "creditos": "Minimum : {cifra} crédits"
         }
       },
       "modulos": {

@@ -3022,24 +3022,24 @@
       },
       "compras": {
         "titulo": {
-          "usuarios": "Comprar usuarios",
-          "sucursales": "Comprar sucursales",
+          "usuarios": "Comprar usuarios extra",
+          "sucursales": "Comprar sucursales extra",
           "creditos": "Comprar créditos de IA"
         },
         "descripcion": {
-          "usuarios": "Agrega usuarios a tu plan. Se cobran cada mes junto con tu suscripción.",
-          "sucursales": "Agrega sucursales a tu plan. Se cobran cada mes junto con tu suscripción.",
-          "creditos": "Recarga créditos para el GO Asistente y las respuestas automáticas. Pago único; no vencen al renovarse el plan."
+          "usuarios": "Agrega usuarios adicionales a tu plan. Se cobran mensualmente.",
+          "sucursales": "Agrega sucursales adicionales a tu plan. Se cobran mensualmente.",
+          "creditos": "Los créditos comprados no expiran y se suman a tu saldo actual. Elige un paquete."
         },
         "paquetes": "Paquetes",
         "paquete": {
-          "usuarios": "{n} usuarios",
-          "sucursales": "{n, plural, one {# sucursal} other {# sucursales}}",
-          "creditos": "{n} créditos"
+          "usuarios": "{n, plural, one {{cifra} usuario extra} other {{cifra} usuarios extra}}",
+          "sucursales": "{n, plural, one {{cifra} sucursal extra} other {{cifra} sucursales extra}}",
+          "creditos": "{cifra} créditos"
         },
-        "precioMes": "{precio} / mes",
+        "precioMes": "{precio}/mes",
         "precioUnico": "{precio}",
-        "cantidad": "Otra cantidad",
+        "cantidad": "Cantidad personalizada",
         "cantidadAyuda": "Mínimo {minimo}.",
         "desglose": {
           "cantidad": {
@@ -3047,12 +3047,25 @@
             "sucursales": "Sucursales a agregar",
             "creditos": "Créditos a comprar"
           },
-          "unitario": "Precio por unidad",
+          "unitario": "Precio unitario",
           "sinPrecio": "Se muestra en el pago",
           "totalMes": "Total mensual",
           "totalUnico": "Total a pagar",
           "notaMes": "Se suma a tu facturación mensual. Impuestos según tu país.",
-          "notaUnico": "Pago único. Impuestos según tu país."
+          "notaUnico": "Pago único. Impuestos según tu país.",
+          "titulo": "Resumen de la compra",
+          "unitarioValor": {
+            "usuarios": "{precio} / usuario · mes",
+            "sucursales": "{precio} / sucursal · mes",
+            "creditos": "{precio} / crédito"
+          },
+          "subtotalMes": "Subtotal mensual",
+          "subtotal": "Subtotal",
+          "iva": "IVA {pct} %",
+          "totalHoy": "Total a pagar hoy",
+          "notaRenovacion": "Desde el {fecha} pagarás {total}/mes. Es una suscripción mensual aparte de tu plan y se cobra desde hoy.",
+          "notaRenovacionIva": "Desde el {fecha} pagarás {total}/mes (IVA incluido). Es una suscripción mensual aparte de tu plan y se cobra desde hoy.",
+          "notaCreditos": "{precio} por crédito. Pago único; los créditos comprados no expiran."
         },
         "continuar": "Continuar",
         "pagar": "Pagar {total}",
@@ -3085,6 +3098,24 @@
           "planVencido": "Tu plan está vencido. Ponte al día con el pago y vuelve a intentarlo.",
           "ilimitado": "Tu plan no tiene tope aquí: no necesitas comprar más.",
           "verPlanes": "Ver planes"
+        },
+        "lineaCupo": {
+          "limite": {
+            "usuarios": "Límite actual: {n, plural, one {{cifra} usuario} other {{cifra} usuarios}}",
+            "sucursales": "Límite actual: {n, plural, one {{cifra} sucursal} other {{cifra} sucursales}}"
+          },
+          "usados": "Usados: {n}",
+          "saldo": "Saldo actual: {n} créditos",
+          "incluidos": "Incluidos en el plan: {n} al mes",
+          "seRenuevan": "Se renuevan el {fecha}"
+        },
+        "popular": "Popular",
+        "equivalenciaMes": "= {precio}/mes",
+        "equivalencia": "= {precio}",
+        "minimo": {
+          "usuarios": "Mínimo: {n, plural, one {{cifra} usuario} other {{cifra} usuarios}}",
+          "sucursales": "Mínimo: {n, plural, one {{cifra} sucursal} other {{cifra} sucursales}}",
+          "creditos": "Mínimo: {cifra} créditos"
         }
       },
       "modulos": {

@@ -1,25 +1,30 @@
 'use client';
 
 /**
- * «Comprar usuarios / sucursales / créditos de IA» (Figma 08, sección 9), un
- * solo diálogo para los tres. Sustituye a `BuyUsersModal`, `BuyBranchesModal`
- * y `BuyAiCreditsModal`, que tenían los textos cableados, precios propios
- * distintos de los que cobraba el servidor y solo dos estados.
+ * «Comprar usuarios extra / sucursales extra / créditos de IA» (Figma 08:
+ * `421:172834`, `421:173516`, `421:176765`, sin impuesto `433:197143`, hoja
+ * móvil `425:177471`), un solo diálogo para los tres.
  *
- * Fases: elegir (paquete o cantidad + desglose) → procesando (redirección a la
- * pasarela; «Cancelar» bloqueado) → error (alerta y «Reintentar») · éxito (al
- * volver de la pasarela) · el plan no lo permite (con salida a Plan).
+ * Fases: elegir (paquete o cantidad personalizada + resumen) → procesando
+ * (redirección a la pasarela; «Cancelar» bloqueado) → error (alerta y
+ * «Reintentar») · éxito (al volver de la pasarela) · el plan no lo permite
+ * (con salida a Plan).
  *
- * El precio sale de `GET /api/organizacion/compras/precio`, que usa la misma
- * función que el cobro (`src/lib/stripe/preciosCompras.ts`).
+ * TODO lo que se muestra sale de `GET /api/organizacion/compras/precio`, que
+ * usa la misma función que el cobro (`src/lib/stripe/preciosCompras.ts`):
+ * precio unitario, paquetes ofrecidos, IVA que se suma aparte (solo si el
+ * servidor lo suma), moneda y próximo cobro. Sin prorrateo: los extras son
+ * una suscripción mensual aparte que cobra desde hoy (el prorrateo del Figma
+ * no aplica). Créditos: catálogo `ai_credit_pack_catalog` sin bonificación.
  */
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, Building2, CheckCircle2, Loader2, Sparkles, UserPlus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { cn } from '@/utils/Utils';
-import { CampoNumero, FormField, PanelAdaptable, clasesBoton } from '@/components/kit';
+import { CampoNumero, OpcionPaquete, PanelAdaptable, ResumenCompra, clasesBoton, type FilaResumenCompra } from '@/components/kit';
 import { useFormatoEntero, useLocaleIntl } from '@/components/kit/useIdiomaKit';
+import { useFormatDate } from '@/lib/context/OrganizationTimezoneContext';
+import { formatDateInTz } from '@/lib/utils/dateDisplay';
 import {
   cantidadValida,
   desgloseCompra,
@@ -28,20 +33,23 @@ import {
   type FaseCompra,
   type TipoCompra,
 } from '@/lib/organizacion/plan';
-
-const PAQUETES: Record<TipoCompra, readonly number[]> = {
-  usuarios: [5, 10, 25, 50],
-  sucursales: [1, 3, 5, 10],
-  creditos: [5000, 15000, 50000, 100000],
-};
+import { ivaDeCompra } from '@/lib/organizacion/compraResumen';
 
 const ICONO = { usuarios: UserPlus, sucursales: Building2, creditos: Sparkles } as const;
 
-interface PrecioTipo {
+export interface PrecioTipo {
   unitarioCentavos: number;
   moneda: string;
   minimo: number;
   maximo: number | null;
+  /** Cantidades que se ofrecen como paquete (las decide el servidor). */
+  paquetes?: number[];
+  /** IVA que el cobro suma aparte (0 = no se suma). */
+  ivaPct?: number;
+  /** Complemento mensual (usuarios, sucursales, número) o pago único (créditos). */
+  mensual?: boolean;
+  /** Próximo cobro de un complemento mensual comprado hoy (AAAA-MM-DD). */
+  renuevaEl?: string | null;
 }
 
 /** Paquete de créditos IA del catálogo (`ai_credit_pack_catalog`, SG-38 §2.2). */
@@ -52,6 +60,12 @@ interface PaqueteIa {
   currency: string;
 }
 
+/** El paquete del medio (el «Popular» del Figma) o el único que haya. */
+function paqueteInicial(paquetes: readonly number[] | undefined): number | null {
+  if (!paquetes || paquetes.length === 0) return null;
+  return paquetes[Math.min(1, paquetes.length - 1)];
+}
+
 export interface DialogoCompraProps {
   abierto: boolean;
   onAbiertoChange: (abierto: boolean) => void;
@@ -60,7 +74,11 @@ export interface DialogoCompraProps {
   estadoPlan: EstadoPlan;
   /** Tope actual (usuarios o sucursales); `null` = ilimitado. Ignorado en créditos. */
   maximo?: number | null;
-  /** «8 de 10 usados» o, en créditos, el saldo. */
+  /** Usados del tope actual: arma «Límite actual: 10 usuarios · Usados: 8». */
+  usados?: number | null;
+  /** Créditos: «Saldo actual · Incluidos en el plan · Se renuevan el …». */
+  creditos?: { saldo: number; incluidosMes: number | null; seRenuevan: string | null };
+  /** Texto propio para la línea de cupo (reemplaza al armado con `maximo`/`usados`). */
   resumenActual?: string;
   /** Abrir directamente en un estado (al volver de la pasarela: `exito`). */
   faseInicial?: FaseCompra;
@@ -73,27 +91,33 @@ export function DialogoCompra({
   organizationId,
   estadoPlan,
   maximo,
+  usados,
+  creditos,
   resumenActual,
   faseInicial,
 }: DialogoCompraProps) {
   const t = useTranslations('org.acceso.compras');
   const entero = useFormatoEntero();
   const locale = useLocaleIntl();
+  const { timezone } = useFormatDate();
   const noPermite = motivoNoPermite(tipo, estadoPlan, maximo);
   const [fase, setFase] = useState<FaseCompra>('elegir');
-  const [cantidad, setCantidad] = useState<number | null>(PAQUETES[tipo][1]);
+  const [cantidad, setCantidad] = useState<number | null>(null);
+  const [personalizada, setPersonalizada] = useState<number | null>(null);
   const [precio, setPrecio] = useState<PrecioTipo | null>(null);
   // SG-38 §2.2: con catálogo de paquetes solo se venden esos (sin cantidad libre).
   const [paquetesIa, setPaquetesIa] = useState<PaqueteIa[]>([]);
   const conCatalogo = tipo === 'creditos' && paquetesIa.length > 0;
-  const opciones: readonly number[] = conCatalogo ? paquetesIa.map((p) => p.credits) : PAQUETES[tipo];
+  // Las cantidades de los paquetes salen del servidor (`GET /api/organizacion/compras/precio`).
+  const opciones: readonly number[] = conCatalogo ? paquetesIa.map((p) => p.credits) : precio?.paquetes ?? [];
   const [errorPrecio, setErrorPrecio] = useState(false);
   const [mensajeError, setMensajeError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!abierto) return;
     setFase(faseInicial ?? (noPermite ? 'noPermite' : 'elegir'));
-    setCantidad(conCatalogo ? paquetesIa[0].credits : PAQUETES[tipo][1]);
+    setCantidad(conCatalogo ? paqueteInicial(paquetesIa.map((p) => p.credits)) : paqueteInicial(precio?.paquetes));
+    setPersonalizada(null);
     setMensajeError(null);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [abierto, faseInicial, noPermite, tipo]);
@@ -109,7 +133,9 @@ export function DialogoCompra({
         setPrecio(json[tipo]);
         if (tipo === 'creditos' && Array.isArray(json.paquetesCreditosIa) && json.paquetesCreditosIa.length > 0) {
           setPaquetesIa(json.paquetesCreditosIa);
-          setCantidad(json.paquetesCreditosIa[0].credits);
+          setCantidad(paqueteInicial(json.paquetesCreditosIa.map((p) => p.credits)));
+        } else {
+          setCantidad((c) => c ?? paqueteInicial(json[tipo]?.paquetes));
         }
       })
       .catch(() => vivo && setErrorPrecio(true));
@@ -125,17 +151,21 @@ export function DialogoCompra({
   const desglose = paqueteElegido
     ? { cantidad: paqueteElegido.credits, unitario: paqueteElegido.priceCents / paqueteElegido.credits, total: paqueteElegido.priceCents }
     : desgloseCompra(cantidad ?? 0, precio?.unitarioCentavos ?? null);
+  const ivaPct = precio?.ivaPct ?? 0;
+  const iva = desglose.total !== null ? ivaDeCompra(desglose.total, ivaPct) : null;
+  const totalHoy = desglose.total !== null ? desglose.total + (iva ?? 0) : null;
+  const mensual = precio?.mensual ?? tipo !== 'creditos';
   const precioOpcion = (n: number): number | null => {
     if (conCatalogo) return paquetesIa.find((p) => p.credits === n)?.priceCents ?? null;
     return precio ? n * precio.unitarioCentavos : null;
   };
   const dinero = useMemo(() => {
     const moneda = (precio?.moneda ?? 'usd').toUpperCase();
-    // Precios de cupo en centavos (USD hoy): se muestran con 2 decimales, y el
-    // crédito suelto (4 centavos) con los que haga falta.
+    // Precios de cupo en centavos (USD hoy): 2 decimales como mucho.
     return (centavos: number) =>
       new Intl.NumberFormat(locale, { style: 'currency', currency: moneda, maximumFractionDigits: 2 }).format(centavos / 100);
   }, [precio?.moneda, locale]);
+  const fecha = (v: string | null | undefined) => (v ? formatDateInTz(v.length === 10 ? `${v}T12:00:00Z` : v, timezone, { locale, day: 'numeric', month: 'long' }) : '');
 
   const comprar = async () => {
     if (!valida || cantidad === null) return;
@@ -169,23 +199,41 @@ export function DialogoCompra({
   const titulo = t(`titulo.${tipo}`);
   const Icono = ICONO[tipo];
 
+  const lineaCupo = (() => {
+    if (resumenActual) return resumenActual;
+    if (tipo === 'creditos') {
+      if (!creditos) return null;
+      return [
+        t('lineaCupo.saldo', { n: entero(creditos.saldo) }),
+        creditos.incluidosMes != null ? t('lineaCupo.incluidos', { n: entero(creditos.incluidosMes) }) : null,
+        creditos.seRenuevan ? t('lineaCupo.seRenuevan', { fecha: fecha(creditos.seRenuevan) }) : null,
+      ]
+        .filter(Boolean)
+        .join(' · ');
+    }
+    if (maximo == null) return null;
+    return [t(`lineaCupo.limite.${tipo}`, { n: maximo, cifra: entero(maximo) }), usados != null ? t('lineaCupo.usados', { n: entero(usados) }) : null]
+      .filter(Boolean)
+      .join(' · ');
+  })();
+
   const pie = (() => {
     switch (fase) {
       case 'elegir':
         return (
           <>
-            <button type="button" className={clasesBoton({ variante: 'secundario' })} onClick={() => onAbiertoChange(false)}>
+            <button type="button" className={clasesBoton({ variante: 'tinte' })} onClick={() => onAbiertoChange(false)}>
               {t('cancelar')}
             </button>
             <button type="button" className={clasesBoton()} onClick={() => void comprar()} disabled={!valida || !precio}>
-              {desglose.total !== null && valida ? t('pagar', { total: dinero(desglose.total) }) : t('continuar')}
+              {totalHoy !== null && valida ? t('pagar', { total: dinero(totalHoy) }) : t('continuar')}
             </button>
           </>
         );
       case 'procesando':
         return (
           <>
-            <button type="button" className={clasesBoton({ variante: 'secundario' })} disabled title={t('procesando.noCancelar')}>
+            <button type="button" className={clasesBoton({ variante: 'tinte' })} disabled title={t('procesando.noCancelar')}>
               {t('cancelar')}
             </button>
             <button type="button" className={clasesBoton()} disabled aria-busy="true">
@@ -197,7 +245,7 @@ export function DialogoCompra({
       case 'error':
         return (
           <>
-            <button type="button" className={clasesBoton({ variante: 'secundario' })} onClick={() => onAbiertoChange(false)}>
+            <button type="button" className={clasesBoton({ variante: 'tinte' })} onClick={() => onAbiertoChange(false)}>
               {t('cerrar')}
             </button>
             <button type="button" className={clasesBoton()} onClick={() => setFase('elegir')}>
@@ -208,7 +256,7 @@ export function DialogoCompra({
       case 'noPermite':
         return (
           <>
-            <button type="button" className={clasesBoton({ variante: 'secundario' })} onClick={() => onAbiertoChange(false)}>
+            <button type="button" className={clasesBoton({ variante: 'tinte' })} onClick={() => onAbiertoChange(false)}>
               {t('cerrar')}
             </button>
             <Link href="/app/organizacion/plan" className={clasesBoton()} onClick={() => onAbiertoChange(false)}>
@@ -225,6 +273,27 @@ export function DialogoCompra({
     }
   })();
 
+  const filas: FilaResumenCompra[] = [
+    { etiqueta: t(`desglose.cantidad.${tipo}`), valor: entero(desglose.cantidad) },
+    {
+      etiqueta: t('desglose.unitario'),
+      valor:
+        desglose.unitario !== null
+          ? t(`desglose.unitarioValor.${tipo}`, { precio: dinero(desglose.unitario) })
+          : errorPrecio
+            ? t('desglose.sinPrecio')
+            : '…',
+    },
+    { etiqueta: t(mensual ? 'desglose.subtotalMes' : 'desglose.subtotal'), valor: desglose.total !== null && valida ? dinero(desglose.total) : '—' },
+    ...(ivaPct > 0 ? [{ etiqueta: t('desglose.iva', { pct: ivaPct }), valor: iva !== null && valida ? dinero(iva) : '—' }] : []),
+  ];
+  const nota =
+    tipo === 'creditos'
+      ? t('desglose.notaCreditos', { precio: precio ? dinero(conCatalogo && paqueteElegido ? paqueteElegido.priceCents / paqueteElegido.credits : precio.unitarioCentavos) : '—' })
+      : precio?.renuevaEl && totalHoy !== null && valida
+        ? t(ivaPct > 0 ? 'desglose.notaRenovacionIva' : 'desglose.notaRenovacion', { fecha: fecha(precio.renuevaEl), total: dinero(totalHoy) })
+        : t('desglose.notaMes');
+
   return (
     <PanelAdaptable
       abierto={abierto}
@@ -232,7 +301,7 @@ export function DialogoCompra({
       titulo={titulo}
       descripcion={t(`descripcion.${tipo}`)}
       icono={Icono}
-      ancho={560}
+      ancho={672}
       ocupado={ocupado}
       bloquearClicFuera={ocupado}
       pie={pie}
@@ -246,7 +315,7 @@ export function DialogoCompra({
       )}
 
       {fase === 'noPermite' && noPermite && (
-        <div role="status" className="flex gap-3 rounded-xl border border-line-warning bg-warning-subtle p-4">
+        <div role="status" className="flex gap-3 rounded-lg border border-line-warning bg-warning-subtle p-4">
           <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-warning-text" strokeWidth={1.5} />
           <div>
             <p className="text-sm font-semibold text-warning-text">{t('noPermite.titulo')}</p>
@@ -256,7 +325,7 @@ export function DialogoCompra({
       )}
 
       {fase === 'error' && (
-        <div role="alert" className="flex gap-3 rounded-xl border border-line-danger bg-danger-subtle p-4">
+        <div role="alert" className="mb-4 flex gap-3 rounded-lg border border-line-danger bg-danger-subtle p-4">
           <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-danger-text" strokeWidth={1.5} />
           <div>
             <p className="text-sm font-semibold text-danger-text">{t('error.titulo')}</p>
@@ -266,54 +335,65 @@ export function DialogoCompra({
       )}
 
       {(fase === 'elegir' || fase === 'procesando' || fase === 'error') && (
-        <fieldset disabled={ocupado} className="flex flex-col gap-4">
+        <fieldset disabled={ocupado} className="flex min-w-0 flex-col gap-4">
           <legend className="sr-only">{t('paquetes')}</legend>
-          {resumenActual && <p className="text-[13px] text-fg-secondary">{resumenActual}</p>}
-          <div className="grid grid-cols-2 gap-2">
-            {opciones.map((n) => {
-              const activo = cantidad === n;
-              return (
-                <button
-                  key={n}
-                  type="button"
-                  aria-pressed={activo}
-                  onClick={() => setCantidad(n)}
-                  className={cn(
-                    'flex flex-col items-start gap-0.5 rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand',
-                    activo ? 'border-brand bg-brand-tint' : 'border-line hover:bg-hover',
-                  )}
-                >
-                  <span className="text-sm font-semibold text-fg">{t(`paquete.${tipo}`, { n: entero(n) })}</span>
-                  <span className="text-[13px] tabular-nums text-fg-secondary">
-                    {precioOpcion(n) !== null
-                      ? t(tipo === 'creditos' ? 'precioUnico' : 'precioMes', { precio: dinero(precioOpcion(n) as number) })
-                      : '—'}
-                  </span>
-                </button>
-              );
-            })}
+          {lineaCupo && <p className="text-xs text-fg-muted">{lineaCupo}</p>}
+          <div className="flex flex-col gap-2">
+            <h3 className="text-sm font-semibold text-fg">{t('paquetes')}</h3>
+            <div role="radiogroup" aria-label={t('paquetes')} className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+              {opciones.map((n, i) => {
+                const p = precioOpcion(n);
+                return (
+                  <OpcionPaquete
+                    key={n}
+                    titulo={t(`paquete.${tipo}`, { n, cifra: entero(n) })}
+                    precio={p !== null ? t(mensual ? 'precioMes' : 'precioUnico', { precio: dinero(p) }) : '—'}
+                    seleccionada={cantidad === n && personalizada === null}
+                    insignia={opciones.length > 2 && i === 1 ? t('popular') : undefined}
+                    onSeleccionar={() => {
+                      setCantidad(n);
+                      setPersonalizada(null);
+                    }}
+                  />
+                );
+              })}
+              {opciones.length === 0 && !errorPrecio && <p className="text-[13px] text-fg-secondary">…</p>}
+            </div>
           </div>
           {!conCatalogo && (
-            <FormField etiqueta={t('cantidad')} ayuda={t('cantidadAyuda', { minimo: entero(minimo) })}>
-              <CampoNumero valor={cantidad} onValorChange={setCantidad} decimales={0} minimo={minimo} maximo={maximoCompra ?? undefined} alinear="izquierda" />
-            </FormField>
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor={`compra-personalizada-${tipo}`} className="text-sm font-semibold text-fg">
+                {t('cantidad')}
+              </label>
+              <div className="flex items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <CampoNumero
+                    id={`compra-personalizada-${tipo}`}
+                    valor={personalizada}
+                    onValorChange={(v) => {
+                      setPersonalizada(v);
+                      setCantidad(v);
+                    }}
+                    decimales={0}
+                    minimo={minimo}
+                    maximo={maximoCompra ?? undefined}
+                  />
+                </div>
+                <span className="shrink-0 text-sm tabular-nums text-fg-secondary">
+                  {personalizada !== null && precio ? t(mensual ? 'equivalenciaMes' : 'equivalencia', { precio: dinero(personalizada * precio.unitarioCentavos) }) : ''}
+                </span>
+              </div>
+              <p className="text-xs text-fg-muted">{t(`minimo.${tipo}`, { n: minimo, cifra: entero(minimo) })}</p>
+            </div>
           )}
 
-          <dl className="flex flex-col gap-2 rounded-xl bg-subtle p-4 text-sm">
-            <div className="flex justify-between gap-3">
-              <dt className="text-fg-secondary">{t(`desglose.cantidad.${tipo}`)}</dt>
-              <dd className="tabular-nums text-fg">{entero(desglose.cantidad)}</dd>
-            </div>
-            <div className="flex justify-between gap-3">
-              <dt className="text-fg-secondary">{t('desglose.unitario')}</dt>
-              <dd className="tabular-nums text-fg">{desglose.unitario !== null ? dinero(desglose.unitario) : errorPrecio ? t('desglose.sinPrecio') : '…'}</dd>
-            </div>
-            <div className="flex justify-between gap-3 border-t border-line pt-2 font-semibold">
-              <dt className="text-fg">{t(tipo === 'creditos' ? 'desglose.totalUnico' : 'desglose.totalMes')}</dt>
-              <dd className="tabular-nums text-fg">{desglose.total !== null && valida ? dinero(desglose.total) : '—'}</dd>
-            </div>
-            <p className="text-xs text-fg-secondary">{t(tipo === 'creditos' ? 'desglose.notaUnico' : 'desglose.notaMes')}</p>
-          </dl>
+          <ResumenCompra
+            titulo={t('desglose.titulo')}
+            filas={filas}
+            totalEtiqueta={t(mensual ? 'desglose.totalHoy' : 'desglose.totalUnico')}
+            total={totalHoy !== null && valida ? dinero(totalHoy) : '—'}
+            nota={nota}
+          />
           {ocupado && (
             <p role="status" className="text-[13px] text-fg-secondary">
               {t('procesando.descripcion')}

@@ -40,3 +40,8 @@ está disponible en el plan.
 ## Deshacer
 `3_DESHACER.sql` borra solo las filas que no estaban en el respaldo (las 12 nuevas) y comprueba
 que la tabla quedó igual al respaldo.
+
+## Estado al 10-dic-2026
+Juan aprobó las 12 filas y las aplicó Soporte: `addon_pricing` tiene **15 filas** (esencial, free, pro,
+business, ultimate × 500/2000/4900, verificado con SELECT el 10-dic). Enterprise sigue sin filas: su SQL
+está en `enterprise/` (necesita otro OK). La bonificación de créditos de IA está en `bono-creditos-ia/`.

@@ -33,3 +33,29 @@ export function formatoCompra(menor: number, moneda: string, locale: string): st
     maximumFractionDigits: entero ? 0 : 2,
   }).format(sinDecimales ? Math.round(valor) : valor);
 }
+
+/** Tasa a USD que sirve `GET /api/organizacion/compras/precio` (`tasasUsd`), por moneda en minúscula. */
+export type TasasUsdCompra = Record<string, { porUsd: number; fecha: string; fuente?: string | null }>;
+
+/**
+ * SG-38 (10-dic): equivalente en centavos de USD de un importe en otra moneda,
+ * con la tasa del servidor (`currency_rates`). `null` si la moneda ya es USD o no
+ * hay tasa: entonces se muestra solo el valor en su moneda.
+ */
+export function equivalenteUsdCentavos(menor: number, moneda: string, tasas: TasasUsdCompra | null | undefined): number | null {
+  const clave = (moneda || '').toLowerCase();
+  if (!clave || clave === 'usd' || !Number.isFinite(menor)) return null;
+  const tasa = tasas?.[clave]?.porUsd;
+  if (!tasa || !(tasa > 0)) return null;
+  return Math.round(menor / tasa);
+}
+
+/**
+ * SG-38 (10-dic): créditos de IA de regalo de un paquete con `pct` % de bonificación.
+ * Entero hacia abajo, igual que el trigger de la base que los acredita
+ * (`fn_aplicar_creditos_compra_ia`, SQL `docs/sg38-precios/bono-creditos-ia/`).
+ */
+export function creditosDeBono(creditos: number, pct: number): number {
+  if (!Number.isFinite(creditos) || creditos <= 0 || !Number.isFinite(pct) || pct <= 0) return 0;
+  return Math.floor((creditos * pct) / 100);
+}

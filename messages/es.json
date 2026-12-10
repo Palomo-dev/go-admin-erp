@@ -1205,7 +1205,7 @@
           "sinPrecio": "Todavía no disponible en tu plan.",
           "noDisponible": "No disponible en tu plan",
           "noIncluyeMinutos": "No incluye minutos: se recargan aparte.",
-          "requisitos": "Requisitos: documento de identidad y comprobante de dirección en la zona del prefijo. GO Admin te contacta para asignarlo."
+          "requisitos": "El número queda registrado a nombre de GO Admin y se asigna a tu organización. No tienes que enviar documentos: GO Admin te avisa cuando esté listo."
         },
         "descripcionVende": "{lista}. Se cobran desde ya, también en el año gratis; la tarjeta se pide al pagar.",
         "descripcionSinVenta": "Tu plan todavía no tiene recargas ni paquetes a la venta.",
@@ -1220,11 +1220,11 @@
         "mensual": "Mensual",
         "firma": {
           "titulo": "Firma digital Factus",
-          "ayuda": "Certificado de firma para la facturación electrónica de tu NIT.",
+          "ayuda": "Opcional: puedes activar la facturación electrónica sin comprarla. Es el certificado de firma de Factus para tu NIT.",
           "vigencia": "Vigencia {meses} meses",
           "vigente": "Comprada · vigente",
           "vigenteHasta": "Vigente hasta el {fecha}",
-          "noComprada": "No comprada",
+          "noComprada": "No comprada · opcional",
           "comprar": "Comprar firma"
         },
         "dialogo": {
@@ -1237,7 +1237,7 @@
           "descripcion": {
             "minutos": "Los minutos se suman a tu saldo apenas se confirma el pago. Pago único.",
             "facturas": "Las facturas del paquete se suman a tu cupo y se usan cuando se acaba el del plan. Pago único.",
-            "firma": "Firma digital para la facturación electrónica de tu NIT. Pago único.",
+            "firma": "Firma digital Factus para tu NIT. Es opcional: la facturación electrónica se activa sin ella. Pago único.",
             "telefono": "Número local de Colombia para llamadas. Se cobra cada mes."
           },
           "nota": {
@@ -1267,8 +1267,11 @@
           "errorDescripcion": "No se hizo ningún cobro. Revisa tu conexión e inténtalo de nuevo.",
           "sinPermiso": "Solo quien administra la facturación puede comprar.",
           "noPermiteTitulo": "Tu plan no permite esta compra",
-          "verPlan": "Ver plan"
-        }
+          "verPlan": "Ver plan",
+          "equivaleA": "Equivale a (aprox.)"
+        },
+        "equivalenteUsd": "≈ {precio}",
+        "notaTasa": "El equivalente en dólares es aproximado, con la tasa del {fecha} (1 US$ = {tasa}). El cobro es en pesos."
       },
       "comisionWeb": {
         "titulo": "Comisión por ventas web",
@@ -3069,7 +3072,7 @@
         },
         "uso": {
           "titulo": "Uso del plan",
-          "descripcion": "Amarillo desde el 80 % y rojo desde el 95 %. Los topes salen del plan y de lo que compraste aparte.",
+          "descripcion": "Amarillo desde el 80 % y rojo solo cuando pasas el tope. Los topes salen del plan y de lo que compraste aparte.",
           "usuarios": "Usuarios",
           "sucursales": "Sucursales",
           "creditos": "Créditos de IA",
@@ -3178,7 +3181,9 @@
           "totalHoy": "Total a pagar hoy",
           "notaRenovacion": "Desde el {fecha} pagarás {total}/mes. Es una suscripción mensual aparte de tu plan y se cobra desde hoy.",
           "notaRenovacionIva": "Desde el {fecha} pagarás {total}/mes (IVA incluido). Es una suscripción mensual aparte de tu plan y se cobra desde hoy.",
-          "notaCreditos": "{precio} por crédito. Pago único; los créditos comprados no expiran."
+          "notaCreditos": "{precio} por crédito. Pago único; los créditos comprados no expiran.",
+          "bonificacion": "Bonificación (+{pct} %)",
+          "creditosQueRecibes": "Créditos que recibes"
         },
         "continuar": "Continuar",
         "pagar": "Pagar {total}",
@@ -3229,7 +3234,8 @@
           "usuarios": "Mínimo: {n, plural, one {{cifra} usuario} other {{cifra} usuarios}}",
           "sucursales": "Mínimo: {n, plural, one {{cifra} sucursal} other {{cifra} sucursales}}",
           "creditos": "Mínimo: {cifra} créditos"
-        }
+        },
+        "bonoDetalle": "+{pct} % de bonificación = {total} en total"
       },
       "modulos": {
         "titulo": "Módulos",
@@ -51438,7 +51444,7 @@
       "firma": "Firma digital Factus",
       "firmaVigente": "Comprada · vigente",
       "firmaVigenteHasta": "Comprada · vigente hasta {fecha}",
-      "firmaNoComprada": "No comprada",
+      "firmaNoComprada": "No comprada · opcional",
       "retenidos": "{count, plural, one {# documento retenido} other {{n} documentos retenidos}}: sin cupo de facturas",
       "retenidosDescripcion": "La venta ya quedó registrada. Al comprar un paquete se envían solos a la DIAN, sin hacer nada más."
     }

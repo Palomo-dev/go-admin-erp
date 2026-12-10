@@ -1205,7 +1205,7 @@
           "sinPrecio": "Not available on your plan yet.",
           "noDisponible": "Not available on your plan",
           "noIncluyeMinutos": "Minutes not included: they are topped up separately.",
-          "requisitos": "Requirements: ID document and proof of address in the prefix area. GO Admin contacts you to assign it."
+          "requisitos": "O número fica registrado em nome da GO Admin e é atribuído à sua organização. Você não precisa enviar documentos: a GO Admin avisa quando estiver pronto."
         },
         "descripcionVende": "{lista}. Charged right away, also during the free year; the card is requested at checkout.",
         "descripcionSinVenta": "Your plan has no top-ups or packs for sale yet.",
@@ -1220,11 +1220,11 @@
         "mensual": "Monthly",
         "firma": {
           "titulo": "Factus digital signature",
-          "ayuda": "Signing certificate for your tax ID’s e-invoicing.",
+          "ayuda": "Opcional: você pode ativar a faturação eletrônica sem comprá-la. É o certificado de assinatura Factus do seu NIT.",
           "vigencia": "Valid {meses} months",
           "vigente": "Purchased · valid",
           "vigenteHasta": "Valid until {fecha}",
-          "noComprada": "Not purchased",
+          "noComprada": "Não comprada · opcional",
           "comprar": "Buy signature"
         },
         "dialogo": {
@@ -1237,7 +1237,7 @@
           "descripcion": {
             "minutos": "Minutes are added to your balance as soon as the payment is confirmed. One-time payment.",
             "facturas": "The pack’s invoices are added to your quota and used when the plan’s runs out. One-time payment.",
-            "firma": "Digital signature for your tax ID’s e-invoicing. One-time payment.",
+            "firma": "Assinatura digital Factus para o seu NIT. É opcional: a faturação eletrônica é ativada sem ela. Pagamento único.",
             "telefono": "Local Colombian number for calls. Billed monthly."
           },
           "nota": {
@@ -1267,8 +1267,11 @@
           "errorDescripcion": "Nothing was charged. Check your connection and try again.",
           "sinPermiso": "Only billing administrators can buy.",
           "noPermiteTitulo": "Your plan doesn’t allow this purchase",
-          "verPlan": "View plan"
-        }
+          "verPlan": "View plan",
+          "equivaleA": "Equivale a (aprox.)"
+        },
+        "equivalenteUsd": "≈ {precio}",
+        "notaTasa": "O valor em dólares é aproximado, com a taxa de {fecha} (1 US$ = {tasa}). A cobrança é em pesos."
       },
       "comisionWeb": {
         "titulo": "Comissão por vendas web",
@@ -3069,7 +3072,7 @@
         },
         "uso": {
           "titulo": "Uso do plano",
-          "descripcion": "Amarelo a partir de 80% e vermelho a partir de 95%. Os limites vêm do plano e do que você comprou à parte.",
+          "descripcion": "Amarelo a partir de 80 % e vermelho só quando passa do limite. Os limites vêm do plano e do que você comprou à parte.",
           "usuarios": "Usuários",
           "sucursales": "Filiais",
           "creditos": "Créditos de IA",
@@ -3178,7 +3181,9 @@
           "totalHoy": "Total a pagar hoje",
           "notaRenovacion": "A partir de {fecha} você pagará {total}/mês. É uma assinatura mensal separada do seu plano, cobrada a partir de hoje.",
           "notaRenovacionIva": "A partir de {fecha} você pagará {total}/mês (IVA incluído). É uma assinatura mensal separada do seu plano, cobrada a partir de hoje.",
-          "notaCreditos": "{precio} por crédito. Pagamento único; os créditos comprados não expiram."
+          "notaCreditos": "{precio} por crédito. Pagamento único; os créditos comprados não expiram.",
+          "bonificacion": "Bônus (+{pct} %)",
+          "creditosQueRecibes": "Créditos que você recebe"
         },
         "continuar": "Continuar",
         "pagar": "Pagar {total}",
@@ -3229,7 +3234,8 @@
           "usuarios": "Mínimo: {n, plural, one {{cifra} usuário} other {{cifra} usuários}}",
           "sucursales": "Mínimo: {n, plural, one {{cifra} filial} other {{cifra} filiais}}",
           "creditos": "Mínimo: {cifra} créditos"
-        }
+        },
+        "bonoDetalle": "+{pct} % de bônus = {total} no total"
       },
       "modulos": {
         "titulo": "Módulos",
@@ -51450,7 +51456,7 @@
       "firma": "Factus digital signature",
       "firmaVigente": "Purchased · valid",
       "firmaVigenteHasta": "Purchased · valid until {fecha}",
-      "firmaNoComprada": "Not purchased",
+      "firmaNoComprada": "Não comprada · opcional",
       "retenidos": "{count, plural, one {# document on hold} other {{n} documents on hold}}: no invoice allowance",
       "retenidosDescripcion": "The sale is already recorded. When you buy a package they are sent to the DIAN automatically."
     }

@@ -7,7 +7,7 @@
  *   y el resto en el «⋯» de la cabecera (portal, ciclo, reanudar, cancelar).
  * - Estados «Suscripción vencida» y «Prueba vencida» con su acción (pagar la
  *   factura pendiente, elegir plan), en lugar de la redirección silenciosa.
- * - «Uso del plan»: medidores proporcionales (amarillo ≥ 80 %, rojo ≥ 95 %) con
+ * - «Uso del plan»: medidores proporcionales (amarillo ≥ 80 %, rojo solo al pasar el tope) con
  *   «Comprar más» al lado; créditos de IA «del plan · comprados · se renuevan
  *   el …» de `GET /api/me/plan`.
  * - Cancelar con ConfirmDialog; en prueba se cancela al terminar la prueba
@@ -290,7 +290,7 @@ function ContenidoPlan({
                       </span>
                     </div>
                     <div className="h-2 overflow-hidden rounded-full bg-subtle" aria-hidden="true">
-                      <div className={cn('h-full rounded-full', estado === 'pruebaVencida' || avance >= 0.95 ? 'bg-danger' : avance >= 0.8 ? 'bg-warning' : 'bg-brand-action')} style={{ width: `${Math.round(avance * 100)}%` }} />
+                      <div className={cn('h-full rounded-full', estado === 'pruebaVencida' || avance > 1 ? 'bg-danger' : avance >= 0.8 ? 'bg-warning' : 'bg-brand-action')} style={{ width: `${Math.round(avance * 100)}%` }} />
                     </div>
                   </div>
                 )}

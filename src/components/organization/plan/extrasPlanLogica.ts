@@ -16,11 +16,15 @@ export interface PaqueteFactura {
   validMonths: number;
   moneda?: string;
 }
+import type { TasasUsdCompra } from '@/lib/organizacion/compraResumen';
+
 export interface PreciosExtras {
   telefono: { unitarioCentavos: number; moneda: string; ivaPct?: number } | null;
   recargasMinutos: Recarga[];
   paquetesFacturas: PaqueteFactura[];
   ivaRecargasPct: number;
+  /** SG-38 (10-dic): tasa a USD por moneda (`currency_rates`); sin dato → solo la moneda del cobro. */
+  tasasUsd?: TasasUsdCompra;
 }
 
 export type BloqueExtra = 'minutos' | 'facturas' | 'firma' | 'telefono';

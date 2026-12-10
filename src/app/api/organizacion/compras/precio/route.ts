@@ -19,6 +19,7 @@ import { withOrg } from '@/lib/utils/orgContext';
 import { getServiceClient } from '@/lib/supabase/server-service';
 import {
   PAQUETES_COMPLEMENTO,
+  bonosCreditosIa,
   ivaPctComplemento,
   ivaRecargasPct,
   paquetesCreditosIa,
@@ -27,6 +28,7 @@ import {
   precioCreditosIa,
   proximoCobroComplemento,
   recargasComm,
+  tasasUsd,
 } from '@/lib/stripe/preciosCompras';
 
 export const dynamic = 'force-dynamic';
@@ -34,7 +36,7 @@ export const dynamic = 'force-dynamic';
 export const GET = withOrg(async (ctx) => {
   const servicio = getServiceClient();
   try {
-    const [usuarios, sucursales, creditos, telefono, paquetesIa, recargas, facturas] = await Promise.all([
+    const [usuarios, sucursales, creditos, telefono, paquetesIa, recargas, facturas, bonos] = await Promise.all([
       precioComplemento(servicio, ctx.organizationId, 'extra_users'),
       precioComplemento(servicio, ctx.organizationId, 'extra_branches'),
       precioCreditosIa(servicio),
@@ -43,7 +45,11 @@ export const GET = withOrg(async (ctx) => {
       paquetesCreditosIa(servicio),
       recargasComm(servicio),
       paquetesFacturas(servicio),
+      bonosCreditosIa(servicio),
     ]);
+    // SG-38 (10-dic): equivalente en USD de lo que se cobra en otra moneda (paquetes de
+    // facturas y firma, en pesos). Solo se muestra; el cobro sigue en su moneda.
+    const tasas = await tasasUsd(servicio, facturas.map((f) => f.moneda));
     // SG-38 §2.2: el mínimo es el paquete más chico del catálogo (100 si aún no hay catálogo).
     const minimoCreditos = paquetesIa.length > 0 ? paquetesIa[0].credits : 100;
     const renuevaEl = proximoCobroComplemento();
@@ -91,10 +97,12 @@ export const GET = withOrg(async (ctx) => {
               renuevaEl,
             }
           : null,
-        paquetesCreditosIa: paquetesIa,
+        // SG-38 (10-dic): bonificación por paquete (0 si la base aún no la tiene).
+        paquetesCreditosIa: paquetesIa.map((p) => ({ ...p, bonusPct: bonos[p.code] ?? 0 })),
         recargasMinutos: recargas.filter((r) => r.channel === 'voice'),
         paquetesFacturas: facturas,
         ivaRecargasPct: ivaRecargasPct(),
+        tasasUsd: tasas,
       },
       { headers: { 'Cache-Control': 'private, no-store' } }
     );

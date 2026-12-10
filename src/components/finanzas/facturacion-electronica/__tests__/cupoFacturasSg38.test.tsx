@@ -67,7 +67,7 @@ describe('CupoFacturasTarjeta', () => {
   it('Esencial: dice que el plan no incluye facturas y ofrece comprar paquete', () => {
     renderConIdioma(<CupoFacturasTarjeta cupo={cupo({})} retenidosSinCupo={2} />);
     expect(screen.getAllByText('Tu plan no incluye facturas: compra un paquete para enviarlas a la DIAN').length).toBeGreaterThan(0);
-    expect(screen.getByText('No comprada')).toBeTruthy();
+    expect(screen.getByText('No comprada · opcional')).toBeTruthy();
     expect(screen.getByText(/2 documentos retenidos/)).toBeTruthy();
     const enlaces = screen.getAllByRole('link', { name: /Comprar paquete/ });
     expect(enlaces.length).toBeGreaterThan(0);

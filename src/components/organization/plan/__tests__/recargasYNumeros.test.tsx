@@ -72,6 +72,33 @@ describe('SG-38 · Recargas y paquetes', () => {
   });
 });
 
+describe('SG-38 · Decisiones de Juan (10-dic)', () => {
+  test('facturas y firma en pesos y dólares con la tasa del servidor; el cobro sigue en pesos', async () => {
+    global.fetch = jest.fn(async () => ({
+      ok: true,
+      json: async () => ({ ...base, telefono: null, tasasUsd: { cop: { porUsd: 3495.255758, fecha: '2026-12-09', fuente: 'openexchangerates' } } }),
+    })) as unknown as typeof fetch;
+    renderConIdioma(<ExtrasPlan organizationId={358} puedeComprar />);
+    // 8.000 COP / 3.495,26 = US$ 2,29; 130.000 COP = US$ 37,19.
+    expect((await screen.findAllByText(/≈ US\$\s?2,29/)).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/≈ US\$\s?37,19/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Opcional: puedes activar la facturación electrónica sin comprarla/)).toBeTruthy();
+    expect(screen.getByText(/a nombre de GO Admin/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Comprar paquete' }));
+    expect(screen.getByText('Equivale a (aprox.)')).toBeTruthy();
+    expect(screen.getByText(/con la tasa del 9 de diciembre de 2026/)).toBeTruthy();
+    // Se paga en pesos.
+    expect(screen.getByRole('button', { name: /Pagar .*8\.000/ })).toBeTruthy();
+  });
+
+  test('sin tasa de cambio: solo pesos, sin «≈ US$»', async () => {
+    conPrecios(null);
+    renderConIdioma(<ExtrasPlan organizationId={358} puedeComprar />);
+    expect(await screen.findByText('Número de teléfono local (Colombia)')).toBeTruthy();
+    expect(screen.queryByText(/≈/)).toBeNull();
+  });
+});
+
 describe('SG-38 · Mis números', () => {
   test('tres estados y «Disponibles: N de M»', () => {
     renderConIdioma(

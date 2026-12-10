@@ -33,7 +33,7 @@ import {
   type FaseCompra,
   type TipoCompra,
 } from '@/lib/organizacion/plan';
-import { formatoCompra, ivaDeCompra } from '@/lib/organizacion/compraResumen';
+import { creditosDeBono, formatoCompra, ivaDeCompra } from '@/lib/organizacion/compraResumen';
 
 const ICONO = { usuarios: UserPlus, sucursales: Building2, creditos: Sparkles } as const;
 
@@ -58,6 +58,8 @@ interface PaqueteIa {
   credits: number;
   priceCents: number;
   currency: string;
+  /** SG-38 (10-dic): % de bonificación del catálogo (`bonus_pct`); 0 o ausente = sin bono. */
+  bonusPct?: number;
 }
 
 /** El paquete del medio (el «Popular» del Figma) o el único que haya. */
@@ -272,8 +274,18 @@ export function DialogoCompra({
     }
   })();
 
+  // Bonificación del paquete elegido: % del catálogo (fuente única), créditos de regalo
+  // con el mismo redondeo que el trigger de la base que los acredita.
+  const bonoPct = paqueteElegido?.bonusPct ?? 0;
+  const bono = paqueteElegido ? creditosDeBono(paqueteElegido.credits, bonoPct) : 0;
   const filas: FilaResumenCompra[] = [
     { etiqueta: t(`desglose.cantidad.${tipo}`), valor: entero(desglose.cantidad) },
+    ...(bono > 0 && paqueteElegido
+      ? [
+          { etiqueta: t('desglose.bonificacion', { pct: bonoPct }), valor: `+${entero(bono)}` },
+          { etiqueta: t('desglose.creditosQueRecibes'), valor: entero(paqueteElegido.credits + bono) },
+        ]
+      : []),
     {
       etiqueta: t('desglose.unitario'),
       valor:
@@ -342,11 +354,18 @@ export function DialogoCompra({
             <div role="radiogroup" aria-label={t('paquetes')} className="grid grid-cols-1 gap-3 lg:grid-cols-2">
               {opciones.map((n, i) => {
                 const p = precioOpcion(n);
+                const paq = conCatalogo ? paquetesIa.find((x) => x.credits === n) : undefined;
+                const bonoN = paq ? creditosDeBono(paq.credits, paq.bonusPct ?? 0) : 0;
                 return (
                   <OpcionPaquete
                     key={n}
                     titulo={t(`paquete.${tipo}`, { n, cifra: entero(n) })}
                     precio={p !== null ? t(mensual ? 'precioMes' : 'precioUnico', { precio: dinero(p) }) : '—'}
+                    detalle={
+                      bonoN > 0 && paq ? (
+                        <span className="text-success-text">{t('bonoDetalle', { pct: paq.bonusPct ?? 0, total: entero(paq.credits + bonoN) })}</span>
+                      ) : undefined
+                    }
                     seleccionada={cantidad === n && personalizada === null}
                     insignia={opciones.length > 2 && i === 1 ? t('popular') : undefined}
                     onSeleccionar={() => {

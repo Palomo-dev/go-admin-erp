@@ -3,8 +3,8 @@
 /**
  * Piezas de cupo del plan (Figma 08, secciones 5, 6, 7 y 9):
  * - `ChipCupo`: «8/10 usuarios · Comprar usuarios» junto al buscador;
- * - `MedidorUso`: barra proporcional, amarilla desde el 80 % y roja desde el
- *   95 %, con «Comprar más» al lado;
+ * - `MedidorUso`: barra proporcional, amarilla desde el 80 % y roja solo al
+ *   pasar el tope (regla del 7-dic-2026), con «Comprar más» al lado;
  * - `AvisoCupo`: banner cuando el cupo se llenó, con salida (comprar o cambiar
  *   de plan). No borra la tabla: va encima.
  */

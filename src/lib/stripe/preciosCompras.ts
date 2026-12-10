@@ -229,3 +229,62 @@ export function ivaRecargasPct(): number {
 export function ivaCentavos(netoCentavos: number, pct: number = ivaRecargasPct()): number {
   return Math.round((netoCentavos * pct) / 100);
 }
+
+// ─── SG-38 decisiones de Juan (10-dic-2026): bonificación de créditos y tasa USD ──
+// Solo para MOSTRAR (`/api/organizacion/compras/precio`). No cambian el cobro:
+// `paquetesCreditosIa` y los Checkouts siguen igual.
+
+/**
+ * Bonificación por paquete de créditos de IA (`ai_credit_pack_catalog.bonus_pct`,
+ * SQL `docs/sg38-precios/bono-creditos-ia/`). La base es la que acredita el bono
+ * (trigger `fn_aplicar_creditos_compra_ia`), con la misma regla.
+ *
+ * Respaldo: SIN columna (SQL sin aplicar) → `{}` = 0 % en todos. Es lo coherente con
+ * la fuente única existente: hoy la base no acredita bono, así que la pantalla no
+ * lo promete hasta que el SQL esté aplicado.
+ */
+export async function bonosCreditosIa(supabase: SupabaseClient): Promise<Record<string, number>> {
+  const { data, error } = await supabase.from('ai_credit_pack_catalog').select('code, bonus_pct').eq('is_active', true);
+  if (error || !Array.isArray(data)) return {};
+  const bonos: Record<string, number> = {};
+  for (const f of data as Array<{ code?: unknown; bonus_pct?: unknown }>) {
+    const pct = Number(f.bonus_pct);
+    if (typeof f.code === 'string' && Number.isFinite(pct) && pct > 0 && pct <= 100) bonos[f.code] = pct;
+  }
+  return bonos;
+}
+
+export interface TasaUsd {
+  /** Unidades de la moneda por 1 USD. */
+  porUsd: number;
+  /** Día de la tasa (`currency_rates.rate_date`). */
+  fecha: string;
+  fuente: string | null;
+}
+
+/**
+ * Tasa de cambio a USD de cada moneda pedida, la más reciente de `currency_rates`
+ * (base USD; la actualiza a diario el proceso de tasas). Sin fila → la moneda no
+ * aparece y la pantalla muestra solo el valor en su moneda. Nunca fija en código.
+ */
+export async function tasasUsd(supabase: SupabaseClient, monedas: readonly string[]): Promise<Record<string, TasaUsd>> {
+  const codigos = Array.from(new Set(monedas.map((m) => m.toUpperCase()).filter((m) => m && m !== 'USD')));
+  const tasas: Record<string, TasaUsd> = {};
+  await Promise.all(
+    codigos.map(async (codigo) => {
+      const { data, error } = await supabase
+        .from('currency_rates')
+        .select('rate, rate_date, source')
+        .eq('code', codigo)
+        .eq('base_currency_code', 'USD')
+        .order('rate_date', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      const fila = data as { rate?: unknown; rate_date?: unknown; source?: unknown } | null;
+      const porUsd = Number(fila?.rate);
+      if (error || !fila || !(porUsd > 0) || typeof fila.rate_date !== 'string') return;
+      tasas[codigo.toLowerCase()] = { porUsd, fecha: fila.rate_date, fuente: typeof fila.source === 'string' ? fila.source : null };
+    }),
+  );
+  return tasas;
+}

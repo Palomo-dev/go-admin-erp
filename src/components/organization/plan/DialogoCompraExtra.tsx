@@ -49,6 +49,10 @@ export interface DialogoCompraExtraProps {
   cobro: (opcion: OpcionExtra) => { url: string; cuerpo: Record<string, unknown> };
   organizationId: number;
   formato: (menor: number, moneda: string) => string;
+  /** SG-38 (10-dic): «≈ US$ …» de un importe en otra moneda; null = no se muestra (sin tasa o ya en USD). */
+  equivalente?: (menor: number, moneda: string) => string | null;
+  /** Tasa usada para el equivalente («1 US$ = $ 3.495 · tasa del 9 de diciembre»). */
+  notaTasa?: string;
 }
 
 type Fase = 'elegir' | 'procesando' | 'error' | 'noPermite';
@@ -67,6 +71,8 @@ export function DialogoCompraExtra({
   cobro,
   organizationId,
   formato,
+  equivalente,
+  notaTasa,
 }: DialogoCompraExtraProps) {
   const t = useTranslations('org.plan.extras.dialogo');
   const [fase, setFase] = useState<Fase>('elegir');
@@ -114,8 +120,10 @@ export function DialogoCompraExtra({
         { etiqueta: t('concepto'), valor: opcion.titulo },
         { etiqueta: t(mensual ? 'subtotalMes' : 'subtotal'), valor: formato(opcion.netoMenor, opcion.moneda) },
         ...(ivaPct > 0 ? [{ etiqueta: t('iva', { pct: ivaPct }), valor: formato(iva, opcion.moneda) }] : []),
+        ...(total !== null && equivalente?.(total, opcion.moneda) ? [{ etiqueta: t('equivaleA'), valor: equivalente(total, opcion.moneda) }] : []),
       ]
     : [];
+  const notaFinal = [nota, notaTasa && opcion && equivalente?.(opcion.netoMenor, opcion.moneda) ? notaTasa : null].filter(Boolean).join(' ') || undefined;
 
   const pie =
     fase === 'noPermite' ? (
@@ -188,7 +196,16 @@ export function DialogoCompraExtra({
               <OpcionPaquete
                 key={o.code}
                 titulo={o.titulo}
-                precio={t(mensual ? 'precioMes' : 'precio', { precio: formato(o.netoMenor, o.moneda) })}
+                precio={
+                  equivalente?.(o.netoMenor, o.moneda) ? (
+                    <span className="flex flex-col items-end lg:items-start">
+                      <span>{t(mensual ? 'precioMes' : 'precio', { precio: formato(o.netoMenor, o.moneda) })}</span>
+                      <span className="text-xs font-normal text-fg-muted">{equivalente(o.netoMenor, o.moneda)}</span>
+                    </span>
+                  ) : (
+                    t(mensual ? 'precioMes' : 'precio', { precio: formato(o.netoMenor, o.moneda) })
+                  )
+                }
                 detalle={o.detalle}
                 seleccionada={elegida === o.code}
                 insignia={opciones.length > 2 && i === 1 ? t('popular') : undefined}
@@ -202,7 +219,7 @@ export function DialogoCompraExtra({
               filas={filas}
               totalEtiqueta={t('totalHoy')}
               total={formato(total, opcion.moneda)}
-              nota={nota}
+              nota={notaFinal}
             />
           )}
           {ocupado && (

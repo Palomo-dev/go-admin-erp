@@ -25,8 +25,8 @@ import { toast } from 'sonner';
 import { StatusBadge, Tarjeta, clasesBoton } from '@/components/kit';
 import { useFormatoEntero, useLocaleIntl } from '@/components/kit/useIdiomaKit';
 import { useFormatDate } from '@/lib/context/OrganizationTimezoneContext';
-import { formatDateInTz } from '@/lib/utils/dateDisplay';
-import { formatoCompra } from '@/lib/organizacion/compraResumen';
+import { formatDateInTz, formatPlainDate } from '@/lib/utils/dateDisplay';
+import { equivalenteUsdCentavos, formatoCompra } from '@/lib/organizacion/compraResumen';
 import { ID_RECARGAS_PLAN, type CupoFacturasVista } from '@/lib/planes/consumosPlan';
 import { bloquesExtras, bloquesQueSeVenden, type BloqueExtra, type PreciosExtras } from './extrasPlanLogica';
 import { DialogoCompraExtra, type OpcionExtra } from './DialogoCompraExtra';
@@ -95,6 +95,7 @@ export function ExtrasPlan({ organizationId, puedeComprar, pedido, onPedidoChang
           recargasMinutos: Array.isArray(j.recargasMinutos) ? j.recargasMinutos : [],
           paquetesFacturas: Array.isArray(j.paquetesFacturas) ? j.paquetesFacturas : [],
           ivaRecargasPct: typeof j.ivaRecargasPct === 'number' ? j.ivaRecargasPct : 19,
+          tasasUsd: j.tasasUsd && typeof j.tasasUsd === 'object' ? j.tasasUsd : {},
         });
       })
       .catch(() => undefined);
@@ -125,6 +126,12 @@ export function ExtrasPlan({ organizationId, puedeComprar, pedido, onPedidoChang
   }, [params]);
 
   const formato = useMemo(() => (menor: number, moneda: string) => formatoCompra(menor, moneda, locale), [locale]);
+  // SG-38 (10-dic): pesos y dólares. El cobro sigue en la moneda del paquete; el USD es
+  // el equivalente con la tasa del servidor (`currency_rates`) y no se muestra sin tasa.
+  const enUsd = (menor: number, moneda: string): string | null => {
+    const usd = equivalenteUsdCentavos(menor, moneda, precios?.tasasUsd);
+    return usd === null ? null : t('equivalenteUsd', { precio: formatoCompra(usd, 'usd', locale) });
+  };
   const fecha = (v: string | null | undefined) => (v ? formatDateInTz(v, timezone, { locale, day: 'numeric', month: 'long', year: 'numeric' }) : '');
 
   const bloques = bloquesExtras(precios);
@@ -166,6 +173,13 @@ export function ExtrasPlan({ organizationId, puedeComprar, pedido, onPedidoChang
     }
   };
 
+  // Nota de la tasa solo en facturas y firma (lo que se cobra en otra moneda).
+  const tasaPesos = paquetes[0] ? precios.tasasUsd?.[(paquetes[0].moneda ?? '').toLowerCase()] : undefined;
+  const notaTasa =
+    (abierto === 'facturas' || abierto === 'firma') && tasaPesos
+      ? t('notaTasa', { tasa: formato(Math.round(tasaPesos.porUsd * 100), paquetes[0]?.moneda ?? ''), fecha: formatPlainDate(tasaPesos.fecha, { day: 'numeric', month: 'long', year: 'numeric' }) })
+      : undefined;
+
   const ICONOS: Record<BloqueExtra, LucideIcon> = { minutos: PhoneCall, facturas: FileText, firma: BadgeCheck, telefono: Phone };
   const dialogo = abierto
     ? {
@@ -201,7 +215,10 @@ export function ExtrasPlan({ organizationId, puedeComprar, pedido, onPedidoChang
               {paquetes.map((p) => (
                 <li key={p.code} className="flex justify-between gap-3">
                   <span>{p.quantity != null ? t('facturas.paquete', { n: entero(p.quantity) }) : p.name}</span>
-                  <span className="font-medium text-fg">{formato(Math.round(p.priceCop * 100), p.moneda ?? 'cop')}</span>
+                  <span className="flex flex-col items-end">
+                    <span className="font-medium text-fg">{formato(Math.round(p.priceCop * 100), p.moneda ?? 'cop')}</span>
+                    {enUsd(Math.round(p.priceCop * 100), p.moneda ?? 'cop') && <span className="text-xs text-fg-muted">{enUsd(Math.round(p.priceCop * 100), p.moneda ?? 'cop')}</span>}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -224,7 +241,10 @@ export function ExtrasPlan({ organizationId, puedeComprar, pedido, onPedidoChang
             <p>{t('firma.ayuda')}</p>
             <p className="flex justify-between gap-3 tabular-nums">
               <span>{t('firma.vigencia', { meses: firma.validMonths })}</span>
-              <span className="font-medium text-fg">{formato(Math.round(firma.priceCop * 100), firma.moneda ?? 'cop')}</span>
+              <span className="flex flex-col items-end">
+                <span className="font-medium text-fg">{formato(Math.round(firma.priceCop * 100), firma.moneda ?? 'cop')}</span>
+                {enUsd(Math.round(firma.priceCop * 100), firma.moneda ?? 'cop') && <span className="text-xs text-fg-muted">{enUsd(Math.round(firma.priceCop * 100), firma.moneda ?? 'cop')}</span>}
+              </span>
             </p>
           </Bloque>
         )}
@@ -268,6 +288,8 @@ export function ExtrasPlan({ organizationId, puedeComprar, pedido, onPedidoChang
           noPermite={noPermite ?? (abierto === 'telefono' && !bloques.telefonoDisponible ? t('telefono.sinPrecio') : null)}
           organizationId={organizationId}
           formato={formato}
+          equivalente={enUsd}
+          notaTasa={notaTasa}
           cobro={(o) =>
             abierto === 'minutos'
               ? { url: '/api/stripe/purchase-comm-recharge', cuerpo: { packCode: o.code } }

@@ -86,4 +86,24 @@ describe('SG-38 · DialogoCompra con precios del servidor', () => {
     expect(screen.queryByText(/bonificación/i)).toBeNull();
     expect(screen.queryByLabelText('Cantidad personalizada')).toBeNull();
   });
+
+  test('créditos con bonificación del catálogo (bonusPct): detalle verde y filas «Bonificación» y «Créditos que recibes»', async () => {
+    global.fetch = jest.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        ...respuesta,
+        paquetesCreditosIa: respuesta.paquetesCreditosIa.map((p, i) => ({ ...p, bonusPct: [0, 10, 15, 20][i] })),
+      }),
+    })) as unknown as typeof fetch;
+    renderConIdioma(<DialogoCompra abierto onAbiertoChange={() => undefined} tipo="creditos" organizationId={358} estadoPlan="activa" />);
+    const opciones = await screen.findAllByRole('radio');
+    expect(texto(opciones[0])).not.toMatch(/bonificación/);
+    expect(texto(opciones[1])).toMatch(/\+10 % de bonificación = 55 en total/);
+    expect(texto(opciones[3])).toMatch(/\+20 % de bonificación = 300 en total/);
+    // Elegido el del medio (50): +5 = 55; el precio no cambia.
+    expect(screen.getByText('Bonificación (+10 %)')).toBeTruthy();
+    expect(screen.getByText('+5')).toBeTruthy();
+    expect(screen.getByText('Créditos que recibes')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Pagar .*10/ })).toBeTruthy();
+  });
 });

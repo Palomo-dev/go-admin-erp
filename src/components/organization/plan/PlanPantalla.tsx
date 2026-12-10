@@ -7,7 +7,7 @@
  *   y el resto en el «⋯» de la cabecera (portal, ciclo, reanudar, cancelar).
  * - Estados «Suscripción vencida» y «Prueba vencida» con su acción (pagar la
  *   factura pendiente, elegir plan), en lugar de la redirección silenciosa.
- * - «Uso del plan»: medidores proporcionales (amarillo ≥ 80 %, rojo ≥ 95 %) con
+ * - «Uso del plan»: medidores proporcionales (amarillo ≥ 80 %, rojo solo al pasar el tope) con
  *   «Comprar más» al lado; créditos de IA «del plan · comprados · se renuevan
  *   el …» de `GET /api/me/plan`.
  * - Cancelar con ConfirmDialog; en prueba se cancela al terminar la prueba
@@ -26,6 +26,9 @@ import {
   CalendarClock,
   CreditCard,
   ExternalLink,
+  FileText,
+  Phone,
+  PhoneCall,
   Info,
   RotateCcw,
   XCircle,
@@ -57,6 +60,10 @@ import { PantallaOrganizacion } from '../acceso/PantallaOrganizacion';
 import { MedidorUso } from '../acceso/Cupo';
 import { DialogoCompra } from '../acceso/DialogoCompra';
 import { ExtrasPlan } from './ExtrasPlan';
+import { MisNumeros } from './MisNumeros';
+import { useConsumosPlan } from './useConsumosPlan';
+import type { BloqueExtra } from './extrasPlanLogica';
+import { medidorFacturas, planSinFacturas } from '@/lib/planes/consumosPlan';
 import { ComisionWebPlan } from './ComisionWebPlan';
 import { useCupoPlan } from '../acceso/useCupoPlan';
 import { useAccesoOrganizacion } from '../acceso/useAccesoOrganizacion';
@@ -105,6 +112,9 @@ function ContenidoPlan({
   const [facturas, setFacturas] = useState<FacturaStripe[] | null>(null);
   const [cambiarPlan, setCambiarPlan] = useState(false);
   const [compra, setCompra] = useState<{ tipo: TipoCompra; exito?: boolean } | null>(null);
+  // «+ Comprar más» de facturas, minutos y números abre el diálogo de «Recargas y paquetes».
+  const [extraPedido, setExtraPedido] = useState<BloqueExtra | null>(null);
+  const consumos = useConsumosPlan(organizationId);
 
   const plan = cupo.datos?.plan ?? null;
   const uso = cupo.datos?.uso;
@@ -140,6 +150,7 @@ function ContenidoPlan({
     else if (r.ok) toast.success(t('toasts.planPagado'));
     else toast.info(t('toasts.pagoCancelado'));
     void cupo.recargar();
+    void consumos.recargar();
     router.replace('/app/organizacion/plan', { scroll: false });
     // Solo al llegar con los parámetros.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -170,6 +181,14 @@ function ContenidoPlan({
   const ia = uso.creditosIa;
   const iaUsados = ia.cupoMensual !== null ? Math.max(0, ia.cupoMensual - ia.restantesPlan) : 0;
   const puedeComprar = acciones.comprar;
+  const facturasUso = consumos.datos?.facturas ? medidorFacturas(consumos.datos.facturas) : null;
+  const sinFacturas = planSinFacturas(consumos.datos?.facturas ?? null);
+  const minutos = consumos.datos?.minutos ?? null;
+  const minutosMax = minutos && minutos.incluidosMes != null ? minutos.incluidosMes + minutos.comprados : null;
+  const minutosUso = {
+    maximo: minutosMax && minutosMax > 0 ? minutosMax : null,
+    actual: minutos && minutosMax && minutosMax > 0 ? Math.max(0, minutosMax - minutos.restantes) : 0,
+  };
 
   const primaria = (() => {
     switch (acciones.primaria) {
@@ -271,7 +290,7 @@ function ContenidoPlan({
                       </span>
                     </div>
                     <div className="h-2 overflow-hidden rounded-full bg-subtle" aria-hidden="true">
-                      <div className={cn('h-full rounded-full', estado === 'pruebaVencida' || avance >= 0.95 ? 'bg-danger' : avance >= 0.8 ? 'bg-warning' : 'bg-brand-action')} style={{ width: `${Math.round(avance * 100)}%` }} />
+                      <div className={cn('h-full rounded-full', estado === 'pruebaVencida' || avance > 1 ? 'bg-danger' : avance >= 0.8 ? 'bg-warning' : 'bg-brand-action')} style={{ width: `${Math.round(avance * 100)}%` }} />
                     </div>
                   </div>
                 )}
@@ -362,11 +381,82 @@ function ContenidoPlan({
               onComprar={puedeComprar ? () => setCompra({ tipo: 'creditos' }) : undefined}
               textoComprar={tc('comprarMas')}
             />
+            {/* Almacenamiento (Figma 374:28485): no hay tope ni medición de almacenamiento en la base; no se inventa. */}
+            {facturasUso && (
+              <MedidorUso
+                etiqueta={t('uso.facturas')}
+                icono={FileText}
+                actual={facturasUso.actual}
+                maximo={facturasUso.maximo}
+                valor={
+                  facturasUso.maximo === null
+                    ? t('uso.facturasSinTope', { n: entero(facturasUso.actual) })
+                    : t('uso.usadasDe', { actual: entero(facturasUso.actual), maximo: entero(facturasUso.maximo) })
+                }
+                detalle={
+                  sinFacturas && (consumos.datos?.facturas?.paquetesRestante ?? 0) === 0
+                    ? t('uso.facturasSinPlan')
+                    : facturasUso.maximo === null
+                      ? t('uso.facturasDetalleSinTope')
+                      : consumos.datos?.facturas?.paquetesVencen
+                        ? t('uso.facturasDetalleVence', {
+                            plan: entero(consumos.datos.facturas.planMensual ?? 0),
+                            paquetes: entero(consumos.datos.facturas.paquetesRestante),
+                            fecha: fecha(consumos.datos.facturas.paquetesVencen),
+                          })
+                        : t('uso.facturasDetalle', {
+                            plan: entero(consumos.datos?.facturas?.planMensual ?? 0),
+                            paquetes: entero(consumos.datos?.facturas?.paquetesRestante ?? 0),
+                          })
+                }
+                onComprar={puedeComprar ? () => setExtraPedido('facturas') : undefined}
+                textoComprar={tc('comprarMas')}
+              />
+            )}
+            {minutos && (
+              <MedidorUso
+                etiqueta={t('uso.minutos')}
+                icono={PhoneCall}
+                actual={minutosUso.actual}
+                maximo={minutosUso.maximo}
+                valor={
+                  minutosUso.maximo === null
+                    ? t('uso.minutosDisponibles', { n: entero(minutos.restantes) })
+                    : t('uso.usadosDe', { actual: entero(minutosUso.actual), maximo: entero(minutosUso.maximo) })
+                }
+                detalle={t('uso.minutosDetalle', { restantes: entero(minutos.restantes), comprados: entero(minutos.comprados) })}
+                onComprar={puedeComprar ? () => setExtraPedido('minutos') : undefined}
+                textoComprar={tc('comprarMas')}
+              />
+            )}
+            {consumos.datos && (
+              <MedidorUso
+                etiqueta={t('uso.numeros')}
+                icono={Phone}
+                actual={consumos.datos.numeros.usados}
+                maximo={consumos.datos.numeros.maximo}
+                valor={
+                  consumos.datos.numeros.maximo === null
+                    ? t('uso.sinTope', { n: entero(consumos.datos.numeros.usados) })
+                    : t('uso.de', { actual: entero(consumos.datos.numeros.usados), maximo: entero(consumos.datos.numeros.maximo) })
+                }
+                onComprar={puedeComprar ? () => setExtraPedido('telefono') : undefined}
+                textoComprar={tc('comprarMas')}
+              />
+            )}
           </div>
         </Tarjeta>
       </div>
 
-      <ExtrasPlan organizationId={organizationId} puedeComprar={puedeComprar} />
+      <ExtrasPlan
+        organizationId={organizationId}
+        puedeComprar={puedeComprar}
+        pedido={extraPedido}
+        onPedidoChange={setExtraPedido}
+        facturas={consumos.datos?.facturas ?? null}
+      />
+
+      <MisNumeros numeros={consumos.datos?.numeros ?? null} onAgregar={puedeComprar ? () => setExtraPedido('telefono') : undefined} />
 
       <ComisionWebPlan />
 
@@ -395,6 +485,8 @@ function ContenidoPlan({
           organizationId={organizationId}
           estadoPlan={estado}
           maximo={compra.tipo === 'usuarios' ? cupo.usuarios?.maximo ?? null : compra.tipo === 'sucursales' ? cupo.sucursales?.maximo ?? null : undefined}
+          usados={compra.tipo === 'usuarios' ? cupo.usuarios?.usados ?? null : compra.tipo === 'sucursales' ? cupo.sucursales?.usados ?? null : null}
+          creditos={{ saldo: ia.restantesPlan + ia.comprados, incluidosMes: ia.cupoMensual, seRenuevan: ia.seRenuevan }}
           faseInicial={compra.exito ? 'exito' : undefined}
         />
       )}

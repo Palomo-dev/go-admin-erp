@@ -4,13 +4,18 @@
  * PhoneNumbersSection — números de la org (FASE-03 §5.2): tabla (e164,
  * etiqueta, asignado, capacidades, primario, activo), "Importar de Twilio"
  * (POST /api/crm/phone-numbers/import) y caller id de salida.
+ *
+ * SG-38 (9-dic-2026): rehecha con el kit (tokens `border-line`, `bg-subtle`,
+ * `clasesBoton`, `StatusBadge`; sin grises sueltos ni `ui/button`) y con enlace
+ * a «Mis números» en Plan y facturación (cupo y compra del número). Todo lo que
+ * se editaba aquí sigue editable igual.
  */
 
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
+import Link from 'next/link';
 import { Download, Loader2, Phone } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge, clasesBoton } from '@/components/kit';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { toast } from '@/components/ui/use-toast';
@@ -28,7 +33,7 @@ interface Props {
   onPatchSettings: (patch: Partial<TelephonySettingsDto>) => Promise<TelephonySettingsDto>;
 }
 
-const selectClass = 'h-8 rounded-md border border-gray-200 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 disabled:opacity-60';
+const selectClass = 'h-8 rounded-md border border-line-strong bg-surface px-2 text-xs text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-60';
 
 export function PhoneNumbersSection({ numbers, members, settings, configured, canEdit, onImport, onPatchNumber, onPatchSettings }: Props) {
   const t = useTranslations('configuracionTextos.phoneNumbersSection');
@@ -66,30 +71,40 @@ export function PhoneNumbersSection({ numbers, members, settings, configured, ca
     <section aria-labelledby="tel-numbers-title" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 id="tel-numbers-title" className="text-base font-semibold text-gray-900 dark:text-gray-100">
+          <h3 id="tel-numbers-title" className="text-base font-semibold text-fg">
             {t('titulo')}
           </h3>
-          <p className="text-xs text-gray-500 dark:text-gray-400">
+          <p className="text-xs text-fg-secondary">
             {configured?.account ? (configured.source === 'org' ? t('cuentaPropia') : t('cuentaPlataforma')) : t('sinCuenta')}
             {' · '}{t('avisoTrial')}
           </p>
         </div>
-        <Button onClick={() => void handleImport()} disabled={!canEdit || importing || !configured?.account} size="sm" variant="outline">
-          {importing ? <Loader2 size={14} className="mr-1.5 animate-spin" aria-hidden="true" /> : <Download size={14} className="mr-1.5" aria-hidden="true" />}
-          {t('importar')}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/app/organizacion/plan" className={clasesBoton({ variante: 'fantasma', tamano: 'sm' })}>
+            {t('verMisNumeros')}
+          </Link>
+          <button
+            type="button"
+            onClick={() => void handleImport()}
+            disabled={!canEdit || importing || !configured?.account}
+            className={clasesBoton({ variante: 'secundario', tamano: 'sm' })}
+          >
+            {importing ? <Loader2 aria-hidden="true" className="size-4 animate-spin" /> : <Download aria-hidden="true" className="size-4" strokeWidth={1.5} />}
+            {t('importar')}
+          </button>
+        </div>
       </div>
 
       {numbers.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-gray-300 p-6 text-center dark:border-gray-700">
-          <Phone size={28} className="mx-auto mb-2 text-gray-400" aria-hidden="true" />
-          <p className="text-sm text-gray-700 dark:text-gray-200">{t('vacio.titulo')}</p>
-          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t('vacio.ayuda')}</p>
+        <div className="rounded-lg border border-dashed border-line-strong bg-subtle p-6 text-center">
+          <Phone aria-hidden="true" className="mx-auto mb-2 size-7 text-fg-muted" strokeWidth={1.5} />
+          <p className="text-sm font-medium text-fg">{t('vacio.titulo')}</p>
+          <p className="mt-1 text-xs text-fg-secondary">{t('vacio.ayuda')}</p>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
+        <div className="overflow-x-auto rounded-lg border border-line">
           <table className="w-full text-sm">
-            <thead className="bg-gray-50 text-xs text-gray-500 dark:bg-gray-900 dark:text-gray-400">
+            <thead className="bg-subtle text-xs text-fg-secondary">
               <tr>
                 <th className="px-3 py-2 text-left">{t('columnas.numero')}</th>
                 <th className="px-3 py-2 text-left">{t('columnas.etiqueta')}</th>
@@ -104,9 +119,9 @@ export function PhoneNumbersSection({ numbers, members, settings, configured, ca
                 const caps = (n.capabilities ?? {}) as Record<string, boolean>;
                 const busy = busyId === n.id;
                 return (
-                  <tr key={n.id} className="border-t border-gray-200 dark:border-gray-700">
-                    <td className="px-3 py-2 font-mono text-gray-900 dark:text-gray-100">{n.e164}</td>
-                    <td className="px-3 py-2 text-gray-700 dark:text-gray-300">{n.label ?? '—'}</td>
+                  <tr key={n.id} className="border-t border-line">
+                    <td className="px-3 py-2 font-mono text-fg">{n.e164}</td>
+                    <td className="px-3 py-2 text-fg-secondary">{n.label ?? '—'}</td>
                     <td className="px-3 py-2">
                       <select
                         value={n.assigned_user_id ?? ''}
@@ -125,9 +140,9 @@ export function PhoneNumbersSection({ numbers, members, settings, configured, ca
                     </td>
                     <td className="px-3 py-2">
                       <div className="flex gap-1">
-                        {caps.voice && <Badge variant="secondary" className="text-[10px]">{t('capacidadVoz')}</Badge>}
-                        {caps.sms && <Badge variant="secondary" className="text-[10px]">sms</Badge>}
-                        {caps.mms && <Badge variant="secondary" className="text-[10px]">mms</Badge>}
+                        {caps.voice && <StatusBadge estado="voz" etiqueta={t('capacidadVoz')} tono="informacion" tamano="sm" />}
+                        {caps.sms && <StatusBadge estado="sms" etiqueta="SMS" tono="neutro" tamano="sm" />}
+                        {caps.mms && <StatusBadge estado="mms" etiqueta="MMS" tono="neutro" tamano="sm" />}
                       </div>
                     </td>
                     <td className="px-3 py-2 text-center">
@@ -159,7 +174,7 @@ export function PhoneNumbersSection({ numbers, members, settings, configured, ca
             value={settings.voice_caller_id ?? ''}
             disabled={!canEdit}
             onChange={(e) => void onPatchSettings({ voice_caller_id: e.target.value || null }).catch((err) => toast({ title: t('toasts.noGuardar'), description: err.message, variant: 'destructive' }))}
-            className="h-9 w-full rounded-md border border-gray-200 bg-white px-2 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 disabled:opacity-60"
+            className="h-9 w-full rounded-md border border-line-strong bg-surface px-2 text-sm text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-60"
           >
             <option value="">{t('callerId.automatico')}</option>
             {numbers.filter((n) => n.is_active).map((n) => (
@@ -170,12 +185,12 @@ export function PhoneNumbersSection({ numbers, members, settings, configured, ca
             ))}
             {settings.phone_number && !numbers.some((n) => n.e164 === settings.phone_number) && <option value={settings.phone_number}>{settings.phone_number} (comm_settings)</option>}
           </select>
-          <p className="text-xs text-gray-500 dark:text-gray-400">{t('callerId.ayuda')}</p>
+          <p className="text-xs text-fg-secondary">{t('callerId.ayuda')}</p>
         </div>
         <div className="space-y-1">
           <Label>{t('minutos.etiqueta')}</Label>
-          <p className="text-2xl font-bold tabular-nums text-gray-900 dark:text-gray-100">{settings.voice_minutes_remaining === null ? '∞' : settings.voice_minutes_remaining}</p>
-          <p className="text-xs text-gray-500 dark:text-gray-400">{t('minutos.ayuda')}</p>
+          <p className="text-2xl font-bold tabular-nums text-fg">{settings.voice_minutes_remaining === null ? '∞' : settings.voice_minutes_remaining}</p>
+          <p className="text-xs text-fg-secondary">{t('minutos.ayuda')}</p>
         </div>
       </div>
     </section>

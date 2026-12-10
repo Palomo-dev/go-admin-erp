@@ -13,6 +13,10 @@
  *   { action: 'liberar', jobId }                   → envía un documento retenido (con la fecha de hoy)
  *   { action: 'liberar', jobIds: [...] }           → lo mismo para varios (máx. 50), uno por uno
  *
+ * GET devuelve además `cupo` (SG-38 · solo lectura: cupo de facturas del plan y de
+ * paquetes con su vencimiento y la firma Factus comprada; null si el SQL del cupo no
+ * está aplicado) y `retenidosSinCupo` (documentos esperando cupo).
+ *
  * GET devuelve además `emisor` (datos que exige la DIAN y que faltan en la
  * organización) para los «pasos para activar» del servicio. Aditivo
  * (2026-11-07, Finanzas R3 · Frente D).
@@ -27,7 +31,8 @@ import { getServiceClient } from '@/lib/supabase/server-service';
 import { obtenerAccesoFactus, verificarYActivar, FacturacionNoActivadaError } from '@/lib/services/einvoicing/accesoFactus.server';
 import { leerRangosFactus, sincronizarRangos } from '@/lib/services/einvoicing/rangosFactus.server';
 import { liberarRetenido, procesarAhora } from '@/lib/services/einvoicing/colaFacturacion.server';
-import { SinCupoFacturasError } from '@/lib/services/einvoicing/cupoFacturas.server';
+import { HOLD_SIN_CUPO, SinCupoFacturasError } from '@/lib/services/einvoicing/cupoFacturas.server';
+import { leerCupoFacturasVista } from '@/lib/planes/consumosPlan.server';
 import { PERMISOS_FINANZAS, requireOrgPermission } from '@/lib/security/orgGuards';
 import { faltantesEmisor, type OrganizacionEmisor } from '@/lib/finanzas/facturacionElectronica/servicioLogica';
 import { MAX_LOTE } from '@/lib/finanzas/facturacionElectronica/bandejaLogica';
@@ -42,7 +47,7 @@ export const GET = withOrg(async (ctx) => {
   const db = getServiceClient();
   const org = ctx.organizationId;
 
-  const [config, rangos, jobs, retenidos, organizacion] = await Promise.all([
+  const [config, rangos, jobs, retenidos, organizacion, cupo] = await Promise.all([
     db
       .from('electronic_invoicing_config')
       .select('service_status, environment, activated_at, factus_company_nit, last_check_at, last_check_ok, last_check_message, credentials_secret_id')
@@ -69,6 +74,7 @@ export const GET = withOrg(async (ctx) => {
       .select('nit, tax_id, dv, legal_name, fiscal_responsibilities, municipality_id, email')
       .eq('id', org)
       .maybeSingle(),
+    leerCupoFacturasVista(db, org).catch(() => null),
   ]);
   const filaEmisor = (organizacion?.data ?? null) as (OrganizacionEmisor & { nit?: string | null; tax_id?: string | null }) | null;
   // H2: las responsabilidades del RUT que se verifican son las VIGENTES hoy (perfil tributario por
@@ -91,9 +97,11 @@ export const GET = withOrg(async (ctx) => {
     | null;
 
   const conteo: Record<string, number> = {};
+  let retenidosSinCupo = 0;
   for (const j of (jobs.data ?? []) as Array<{ status: string; hold_reason: string | null }>) {
     const clave = j.hold_reason && j.status === 'pending' ? 'held' : j.status;
     conteo[clave] = (conteo[clave] ?? 0) + 1;
+    if (j.status === 'pending' && j.hold_reason === HOLD_SIN_CUPO) retenidosSinCupo += 1;
   }
 
   return NextResponse.json({
@@ -108,6 +116,8 @@ export const GET = withOrg(async (ctx) => {
     ranges: rangos.data ?? [],
     queue: conteo,
     held: retenidos.data ?? [],
+    cupo,
+    retenidosSinCupo,
     emisor: {
       faltan: faltantesEmisor(emisor),
       nit: emisor?.nit ?? emisor?.tax_id ?? null,

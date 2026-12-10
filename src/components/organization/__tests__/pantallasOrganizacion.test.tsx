@@ -6,7 +6,7 @@
  * - El marco de pantalla decide el acceso con lo que dice el servidor
  *   (`/api/me/capacidades`), nunca con el `role_id`: sin permiso hay salida.
  * - Chip y medidor de cupo: «8/10 usuarios · Comprar usuarios», amarillo
- *   desde el 80 % y rojo desde el 95 %.
+ *   desde el 80 % y rojo solo al pasar el tope.
  * - Compras: «el plan no lo permite» con salida a Plan.
  * - Mis organizaciones: «Desactivar» solo donde el servidor dice que la
  *   persona administra, con su rol propio en cada fila.

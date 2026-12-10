@@ -1183,20 +1183,95 @@
         "noPermite": "Seu plano atual não permite compras. Verifique o status do plano.",
         "minutos": {
           "titulo": "Minutos de voz",
-          "ayuda": "Cada chamada desconta os minutos que dura. Sem minutos, novas chamadas ficam bloqueadas. IVA {iva} % à parte.",
-          "paquete": "{n} minutos"
+          "ayuda": "Each call uses the minutes it lasts. Without minutes no new calls can be made.",
+          "paquete": "{n} minutos",
+          "comprar": "Buy minutes"
         },
         "facturas": {
           "titulo": "Faturas eletrônicas",
-          "ayuda": "Pacotes para quando a cota do seu plano acabar, e a assinatura digital da Factus. Pagamento em pesos colombianos.",
+          "ayuda": "For when your plan’s invoice quota runs out. Valid for 12 months.",
           "precioPaquete": "{precio} ({unitario} por fatura) · validade {meses} meses",
-          "precioFirma": "{precio} · validade {meses} meses"
+          "precioFirma": "{precio} · validade {meses} meses",
+          "paquete": "{n} invoices",
+          "porFactura": "{precio} per invoice · valid {meses} months",
+          "comprar": "Buy pack"
         },
         "telefono": {
           "titulo": "Número de telefone local (Colômbia)",
           "ayuda": "{precio} por mês + IVA {iva} %. Não inclui minutos.",
-          "comprar": "Adicionar número"
-        }
+          "comprar": "Adicionar número",
+          "opcion": "1 local number",
+          "precio": "{precio}/mo + VAT {iva} %",
+          "sinPrecio": "Not available on your plan yet.",
+          "noDisponible": "Not available on your plan",
+          "noIncluyeMinutos": "Minutes not included: they are topped up separately.",
+          "requisitos": "O número fica registrado em nome da GO Admin e é atribuído à sua organização. Você não precisa enviar documentos: a GO Admin avisa quando estiver pronto."
+        },
+        "descripcionVende": "{lista}. Charged right away, also during the free year; the card is requested at checkout.",
+        "descripcionSinVenta": "Your plan has no top-ups or packs for sale yet.",
+        "nombres": {
+          "minutos": "Voice minutes",
+          "facturas": "e-invoice packs",
+          "firma": "Factus digital signature",
+          "telefono": "local phone number"
+        },
+        "ivaAparte": "+ VAT {iva} %",
+        "enPesos": "Paid in pesos (COP)",
+        "mensual": "Monthly",
+        "firma": {
+          "titulo": "Factus digital signature",
+          "ayuda": "Opcional: você pode ativar a faturação eletrônica sem comprá-la. É o certificado de assinatura Factus do seu NIT.",
+          "vigencia": "Valid {meses} months",
+          "vigente": "Purchased · valid",
+          "vigenteHasta": "Valid until {fecha}",
+          "noComprada": "Não comprada · opcional",
+          "comprar": "Buy signature"
+        },
+        "dialogo": {
+          "titulo": {
+            "minutos": "Buy voice minutes",
+            "facturas": "Buy invoice pack",
+            "firma": "Buy Factus digital signature",
+            "telefono": "Add phone number"
+          },
+          "descripcion": {
+            "minutos": "Minutes are added to your balance as soon as the payment is confirmed. One-time payment.",
+            "facturas": "The pack’s invoices are added to your quota and used when the plan’s runs out. One-time payment.",
+            "firma": "Assinatura digital Factus para o seu NIT. É opcional: a faturação eletrônica é ativada sem ela. Pagamento único.",
+            "telefono": "Local Colombian number for calls. Billed monthly."
+          },
+          "nota": {
+            "minutos": "VAT {iva} % is added separately. Minutes don’t expire when the plan renews.",
+            "facturas": "Charged in Colombian pesos (COP). Expires 12 months after purchase.",
+            "firma": "Charged in Colombian pesos (COP). GO Admin handles the Factus activation.",
+            "telefono": "VAT {iva} % is added separately. Minutes not included. GO Admin assigns the number and lets you know."
+          },
+          "paquetes": "Packs",
+          "popular": "Popular",
+          "precio": "{precio}",
+          "precioMes": "{precio}/mo",
+          "resumen": "Purchase summary",
+          "concepto": "Item",
+          "subtotal": "Subtotal",
+          "subtotalMes": "Monthly subtotal",
+          "iva": "VAT {pct} %",
+          "totalHoy": "Total due today",
+          "pagar": "Pay {total}",
+          "continuar": "Continue",
+          "cancelar": "Cancel",
+          "cerrar": "Close",
+          "reintentar": "Retry",
+          "procesando": "Opening payment…",
+          "procesandoDescripcion": "Taking you to the secure payment page. Don’t close this window.",
+          "errorTitulo": "The purchase could not start",
+          "errorDescripcion": "Nothing was charged. Check your connection and try again.",
+          "sinPermiso": "Only billing administrators can buy.",
+          "noPermiteTitulo": "Your plan doesn’t allow this purchase",
+          "verPlan": "View plan",
+          "equivaleA": "Equivale a (aprox.)"
+        },
+        "equivalenteUsd": "≈ {precio}",
+        "notaTasa": "O valor em dólares é aproximado, com a taxa de {fecha} (1 US$ = {tasa})."
       },
       "comisionWeb": {
         "titulo": "Comissão por vendas web",
@@ -1207,6 +1282,36 @@
         "exonerada": "Neste mês você não paga {monto}: está no seu ano grátis.",
         "pendiente": "Pendente de cobrança: {monto}.",
         "nota": "Pedidos cancelados ou reembolsados antes da cobrança não são cobrados."
+      },
+      "numeros": {
+        "titulo": "My numbers",
+        "disponibles": "Available: {n} of {m}",
+        "sinTope": "In use: {usados} · no limit on your plan",
+        "configurar": "Set up calls",
+        "columnas": {
+          "numero": "Number",
+          "uso": "Used for",
+          "asignado": "Assigned to",
+          "estado": "Status"
+        },
+        "usos": {
+          "llamadas": "Calls",
+          "whatsapp": "WhatsApp",
+          "sms": "SMS"
+        },
+        "estados": {
+          "activo": "Active",
+          "pendienteAsignar": "Purchased · pending assignment",
+          "inactivo": "Inactive"
+        },
+        "porAsignar": "To be assigned",
+        "sinAsignar": "Whole team",
+        "vacio": {
+          "titulo": "You have no numbers yet",
+          "descripcion": "Add a local number to make and receive calls from the CRM. After payment, GO Admin assigns it and it shows up here.",
+          "agregar": "Add number"
+        },
+        "notaManual": "GO Admin assigns the number manually after payment. To change its label, who receives it or deactivate it, go to Set up calls."
       }
     },
     "myOrgs": {
@@ -2967,7 +3072,7 @@
         },
         "uso": {
           "titulo": "Uso do plano",
-          "descripcion": "Amarelo a partir de 80% e vermelho a partir de 95%. Os limites vêm do plano e do que você comprou à parte.",
+          "descripcion": "Amarelo a partir de 80 % e vermelho só quando passa do limite. Os limites vêm do plano e do que você comprou à parte.",
           "usuarios": "Usuários",
           "sucursales": "Filiais",
           "creditos": "Créditos de IA",
@@ -2977,7 +3082,18 @@
           "saldo": "{n} disponíveis",
           "incluyeInvitaciones": "{n, plural, one {Inclui # convite vigente} other {Inclui # convites vigentes}}",
           "creditosDetalle": "Restam {plan} do plano · {comprados} comprados · renovam em {fecha}",
-          "creditosDetalleSinFecha": "Restam {plan} do plano · {comprados} comprados"
+          "creditosDetalleSinFecha": "Restam {plan} do plano · {comprados} comprados",
+          "facturas": "E-invoices",
+          "minutos": "Voice minutes",
+          "numeros": "Numbers",
+          "usadasDe": "{actual} of {maximo} used",
+          "facturasSinTope": "{n} this month · no limit",
+          "facturasDetalle": "From the plan this month: {plan} · from packs: {paquetes}",
+          "facturasDetalleVence": "From the plan this month: {plan} · from packs: {paquetes}, expiring {fecha}",
+          "facturasDetalleSinTope": "Your plan has no e-invoice limit.",
+          "facturasSinPlan": "Your plan doesn’t include invoices: buy a pack to send them to the DIAN.",
+          "minutosDisponibles": "{n} available",
+          "minutosDetalle": "{restantes} left · {comprados} purchased"
         },
         "menu": {
           "portal": "Portal de faturamento",
@@ -3022,24 +3138,24 @@
       },
       "compras": {
         "titulo": {
-          "usuarios": "Comprar usuários",
-          "sucursales": "Comprar filiais",
+          "usuarios": "Comprar usuários extras",
+          "sucursales": "Comprar filiais extras",
           "creditos": "Comprar créditos de IA"
         },
         "descripcion": {
-          "usuarios": "Adicione usuários ao seu plano. São cobrados todo mês junto com a sua assinatura.",
-          "sucursales": "Adicione filiais ao seu plano. São cobradas todo mês junto com a sua assinatura.",
-          "creditos": "Recarregue créditos para o GO Assistente e as respostas automáticas. Pagamento único; não vencem quando o plano renova."
+          "usuarios": "Adicione usuários ao seu plano. Cobrados mensalmente.",
+          "sucursales": "Adicione filiais ao seu plano. Cobradas mensalmente.",
+          "creditos": "Os créditos comprados não expiram e somam ao seu saldo atual. Escolha um pacote."
         },
         "paquetes": "Pacotes",
         "paquete": {
-          "usuarios": "{n} usuários",
-          "sucursales": "{n, plural, one {# filial} other {# filiais}}",
-          "creditos": "{n} créditos"
+          "usuarios": "{n, plural, one {{cifra} usuário extra} other {{cifra} usuários extras}}",
+          "sucursales": "{n, plural, one {{cifra} filial extra} other {{cifra} filiais extras}}",
+          "creditos": "{cifra} créditos"
         },
-        "precioMes": "{precio} / mês",
+        "precioMes": "{precio}/mês",
         "precioUnico": "{precio}",
-        "cantidad": "Outra quantidade",
+        "cantidad": "Quantidade personalizada",
         "cantidadAyuda": "Mínimo {minimo}.",
         "desglose": {
           "cantidad": {
@@ -3047,12 +3163,27 @@
             "sucursales": "Filiais a adicionar",
             "creditos": "Créditos a comprar"
           },
-          "unitario": "Preço por unidade",
+          "unitario": "Preço unitário",
           "sinPrecio": "Aparece no pagamento",
           "totalMes": "Total mensal",
           "totalUnico": "Total a pagar",
           "notaMes": "Soma-se ao seu faturamento mensal. Impostos conforme o seu país.",
-          "notaUnico": "Pagamento único. Impostos conforme o seu país."
+          "notaUnico": "Pagamento único. Impostos conforme o seu país.",
+          "titulo": "Resumo da compra",
+          "unitarioValor": {
+            "usuarios": "{precio} / usuário · mês",
+            "sucursales": "{precio} / filial · mês",
+            "creditos": "{precio} / crédito"
+          },
+          "subtotalMes": "Subtotal mensal",
+          "subtotal": "Subtotal",
+          "iva": "IVA {pct} %",
+          "totalHoy": "Total a pagar hoje",
+          "notaRenovacion": "A partir de {fecha} você pagará {total}/mês. É uma assinatura mensal separada do seu plano, cobrada a partir de hoje.",
+          "notaRenovacionIva": "A partir de {fecha} você pagará {total}/mês (IVA incluído). É uma assinatura mensal separada do seu plano, cobrada a partir de hoje.",
+          "notaCreditos": "{precio} por crédito. Pagamento único; os créditos comprados não expiram.",
+          "bonificacion": "Bônus (+{pct} %)",
+          "creditosQueRecibes": "Créditos que você recebe"
         },
         "continuar": "Continuar",
         "pagar": "Pagar {total}",
@@ -3085,7 +3216,26 @@
           "planVencido": "Seu plano está vencido. Regularize o pagamento e tente novamente.",
           "ilimitado": "Seu plano não tem limite aqui: não é preciso comprar mais.",
           "verPlanes": "Ver planos"
-        }
+        },
+        "lineaCupo": {
+          "limite": {
+            "usuarios": "Limite atual: {n, plural, one {{cifra} usuário} other {{cifra} usuários}}",
+            "sucursales": "Limite atual: {n, plural, one {{cifra} filial} other {{cifra} filiais}}"
+          },
+          "usados": "Usados: {n}",
+          "saldo": "Saldo atual: {n} créditos",
+          "incluidos": "Incluídos no plano: {n} por mês",
+          "seRenuevan": "Renovam em {fecha}"
+        },
+        "popular": "Popular",
+        "equivalenciaMes": "= {precio}/mês",
+        "equivalencia": "= {precio}",
+        "minimo": {
+          "usuarios": "Mínimo: {n, plural, one {{cifra} usuário} other {{cifra} usuários}}",
+          "sucursales": "Mínimo: {n, plural, one {{cifra} filial} other {{cifra} filiais}}",
+          "creditos": "Mínimo: {cifra} créditos"
+        },
+        "bonoDetalle": "+{pct} % de bônus = {total} no total"
       },
       "modulos": {
         "titulo": "Módulos",
@@ -49609,7 +49759,8 @@
         "esperandoFactura": "Aguardando a DIAN aceitar a fatura de origem",
         "sinRespuesta": "A DIAN não respondeu; nova tentativa automática",
         "rechazo": "A DIAN rejeitou o documento",
-        "error": "Não foi possível enviar o documento"
+        "error": "Não foi possível enviar o documento",
+        "retenidoSinCupo": "On hold: no invoice allowance. The sale is already recorded"
       },
       "paso": {
         "confirmar": "Sua confirmação",
@@ -49618,13 +49769,15 @@
         "esperando": "Aguardando a DIAN",
         "reintentar": "Revisar e tentar de novo",
         "reintentoA": "Nova tentativa às {hora}",
-        "reintentoPronto": "Nova tentativa automática"
+        "reintentoPronto": "Nova tentativa automática",
+        "comprarPaquete": "Buy package"
       },
       "rapidas": {
         "enviarHoy": "Enviar hoje",
         "corregir": "Corrigir",
         "reintentar": "Tentar de novo",
-        "pdfXml": "PDF e XML"
+        "pdfXml": "PDF e XML",
+        "comprarPaquete": "Buy package"
       },
       "acciones": {
         "verDetalle": "Ver detalhe do envio",
@@ -49633,7 +49786,8 @@
         "descargarXml": "Baixar XML",
         "enviarHoy": "Enviar com a data de hoje",
         "reintentar": "Tentar de novo",
-        "cancelar": "Cancelar o envio"
+        "cancelar": "Cancelar o envio",
+        "comprarPaquete": "Buy package"
       },
       "motivos": {
         "servicio_inactivo": "Pode ser enviado quando a GO Admin ativar o serviço",
@@ -49726,7 +49880,9 @@
         "mensajeTecnico": "Mensagem",
         "intentos": "Tentativas",
         "noEncontrado": "Não encontramos este envio",
-        "error": "Não foi possível carregar o envio"
+        "error": "Não foi possível carregar o envio",
+        "retenidoSinCupoTitulo": "On hold: no invoice allowance. The sale is already recorded",
+        "retenidoSinCupoDescripcion": "Buy an invoice package and this document is sent to the DIAN automatically; nothing else to do."
       },
       "linea": {
         "creado": "Documento criado",
@@ -49744,7 +49900,9 @@
         "envioDian": "Envio à DIAN",
         "esperaConfirmacion": "Aguarda sua confirmação.",
         "proximoIntento": "Próxima tentativa",
-        "respuestaDian": "Resposta da DIAN"
+        "respuestaDian": "Resposta da DIAN",
+        "retenidoSinCupoDetalle": "No invoice allowance. The sale is already recorded.",
+        "esperaCupo": "Sent automatically when you buy an invoice package"
       }
     },
     "cotizaciones": {
@@ -51282,6 +51440,25 @@
         "error_desconocido": "Algo deu errado. Tente novamente.",
         "documento_de_compra": "Este documento nasceu de uma fatura de compra e usa as linhas dela: corrija a compra em vez do documento."
       }
+    },
+    "cupoFacturas": {
+      "titulo": "Invoice allowance",
+      "descripcion": "E-invoices you can send to the DIAN with your plan and your packages.",
+      "comprarPaquete": "Buy package",
+      "medidor": "E-invoices",
+      "sinTope": "No limit",
+      "sinTopeDetalle": "{n} sent this month. Your plan has no invoice limit.",
+      "quedan": "{n} left",
+      "detalle": "From plan {plan} · from packages {paquetes}",
+      "detalleVence": "From plan {plan} · from packages {paquetes}, expires on {fecha}",
+      "sinPlan": "Your plan does not include invoices: buy a package to send them to the DIAN",
+      "sinPlanDetalle": "From plan 0 · from packages 0",
+      "firma": "Factus digital signature",
+      "firmaVigente": "Purchased · valid",
+      "firmaVigenteHasta": "Purchased · valid until {fecha}",
+      "firmaNoComprada": "Não comprada · opcional",
+      "retenidos": "{count, plural, one {# document on hold} other {{n} documents on hold}}: no invoice allowance",
+      "retenidosDescripcion": "The sale is already recorded. When you buy a package they are sent to the DIAN automatically."
     }
   },
   "finanzasTesoreriaR3": {
@@ -59384,7 +59561,8 @@
       "minutos": {
         "etiqueta": "Minutos de voz",
         "ayuda": "1 minuto é reservado ao discar e o restante é liquidado ao desligar (aba Créditos)."
-      }
+      },
+      "verMisNumeros": "Ver Meus números e comprar"
     },
     "recordingConsentSection": {
       "toasts": {

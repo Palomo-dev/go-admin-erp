@@ -24,7 +24,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { Ban, Download, Eye, FileDown, Info, RefreshCw, Send, Settings, UserPen, Zap } from 'lucide-react';
+import { Ban, Download, Eye, FileDown, Info, RefreshCw, Send, Settings, ShoppingCart, UserPen, Zap } from 'lucide-react';
 import {
   AccionRapida,
   BulkActionBar,
@@ -81,9 +81,12 @@ import {
   proximoPaso,
   repartoLote,
   respuestaVisible,
+  retenidoSinCupo,
   type FilaEnvio,
   type Vista,
 } from '@/lib/finanzas/facturacionElectronica/bandejaLogica';
+import { RUTA_COMPRAR_PAQUETE } from '@/lib/planes/consumosPlan';
+import { CupoFacturasTarjeta } from '../CupoFacturasTarjeta';
 import {
   TIPO_CHIP,
   cancelarEnvio,
@@ -207,6 +210,8 @@ export function BandejaEnvios() {
     return r.texto ?? t(`respuesta.${r.clave}`);
   };
   const textoPaso = (f: FilaEnvio) => {
+    // SG-38: retenido por cupo → el paso es comprar un paquete (sale solo al comprarlo).
+    if (retenidoSinCupo(f)) return t('paso.comprarPaquete');
     const p = proximoPaso(estadoEnvio(f));
     if (p === 'reintento_programado') return f.proximoIntento ? t('paso.reintentoA', { hora: formatTime(f.proximoIntento) }) : t('paso.reintentoPronto');
     if (p === 'ninguno') return '—';
@@ -288,6 +293,7 @@ export function BandejaEnvios() {
     const doc = rutaDocumento(f);
     return [
       { id: 'detalle', etiqueta: t('acciones.verDetalle'), icono: Eye, onSelect: () => abrirDetalle(f) },
+      { id: 'comprar', etiqueta: t('acciones.comprarPaquete'), icono: ShoppingCart, onSelect: () => router.push(RUTA_COMPRAR_PAQUETE), oculta: !retenidoSinCupo(f) },
       { id: 'documento', etiqueta: t('acciones.verDocumento'), icono: Info, onSelect: () => doc && router.push(doc), oculta: !doc },
       { id: 'pdf', etiqueta: t('acciones.descargarPdf'), icono: FileDown, onSelect: () => void descargar(f, 'pdf'), oculta: !a.descargar },
       { id: 'xml', etiqueta: t('acciones.descargarXml'), icono: Download, onSelect: () => void descargar(f, 'xml'), oculta: !a.descargar },
@@ -312,6 +318,7 @@ export function BandejaEnvios() {
   const accionRapida = (f: FilaEnvio) => {
     const a = accionesEnvio(f, permisos, servicioActivo);
     const e = estadoEnvio(f);
+    if (retenidoSinCupo(f)) return <AccionRapida icono={ShoppingCart} etiqueta={t('rapidas.comprarPaquete')} href={RUTA_COMPRAR_PAQUETE} />;
     if (e === 'retenido')
       return (
         <AccionRapida
@@ -561,6 +568,8 @@ export function BandejaEnvios() {
       )}
 
       {kpis}
+
+      <CupoFacturasTarjeta />
 
       {mostrarVacioServicio ? (
         <EmptyState

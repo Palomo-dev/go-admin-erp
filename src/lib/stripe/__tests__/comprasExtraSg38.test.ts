@@ -2,7 +2,15 @@ import { filaComisionExtra, montoComision, registrarComisionExtra } from '../com
 import { aplicarCompraExtra, tipoCompraExtra, vencimientoPaquete } from '../aplicarComprasExtra';
 import { metadataDeCargo } from '../clienteStripeOrg';
 import { lineasPagoUnico } from '../checkoutPagoUnico';
-import { ivaCentavos, precioComplemento, PrecioNoDisponibleError } from '../preciosCompras';
+import {
+  ivaCentavos,
+  ivaPctComplemento,
+  PAQUETES_COMPLEMENTO,
+  PRECIO_COMPLEMENTO_RESPALDO,
+  precioComplemento,
+  PrecioNoDisponibleError,
+  proximoCobroComplemento,
+} from '../preciosCompras';
 
 type Fila = Record<string, unknown> | null;
 
@@ -104,7 +112,42 @@ describe('SG-38 fase 2 — compras de extras', () => {
       },
     };
     await expect(precioComplemento(sb as never, 1, 'phone_number')).rejects.toBeInstanceOf(PrecioNoDisponibleError);
-    await expect(precioComplemento(sb as never, 1, 'extra_users')).resolves.toMatchObject({ unitarioCentavos: 1000 });
+    await expect(precioComplemento(sb as never, 1, 'extra_users')).resolves.toMatchObject({ unitarioCentavos: 500 });
+    await expect(precioComplemento(sb as never, 1, 'extra_branches')).resolves.toMatchObject({ unitarioCentavos: 2000 });
+  });
+
+  it('SG-38 9-dic: el respaldo es US$5 por usuario y US$20 por sucursal (nunca 10 ni 8)', () => {
+    expect(PRECIO_COMPLEMENTO_RESPALDO).toEqual({ extra_users: 500, extra_branches: 2000 });
+    expect(PRECIO_COMPLEMENTO_RESPALDO.phone_number).toBeUndefined();
+  });
+
+  it('la tabla addon_pricing manda sobre el respaldo (cambiar la fila cambia el precio sin tocar código)', async () => {
+    const sb = {
+      rpc: async () => ({ data: [{ plan_code: 'ultimate' }] }),
+      from: () => {
+        const c: Record<string, unknown> = {};
+        for (const m of ['select', 'eq']) c[m] = () => c;
+        c.maybeSingle = async () => ({ data: { unit_price_monthly_cents: 700, currency: 'usd', min_quantity: 2, max_quantity: 40 } });
+        return c;
+      },
+    };
+    await expect(precioComplemento(sb as never, 358, 'extra_users')).resolves.toEqual({
+      planCode: 'ultimate',
+      unitarioCentavos: 700,
+      moneda: 'usd',
+      minimo: 2,
+      maximo: 40,
+    });
+  });
+
+  it('paquetes del servidor, IVA por tipo igual que el cobro y próximo cobro a un mes', () => {
+    expect(PAQUETES_COMPLEMENTO.extra_users).toEqual([5, 10, 25, 50]);
+    expect(PAQUETES_COMPLEMENTO.extra_branches).toEqual([1, 3, 5, 10]);
+    expect(ivaPctComplemento('extra_users')).toBe(0);
+    expect(ivaPctComplemento('extra_branches')).toBe(0);
+    expect(ivaPctComplemento('phone_number')).toBe(19);
+    expect(proximoCobroComplemento(new Date('2026-12-09T15:00:00Z'))).toBe('2027-01-09');
+    expect(proximoCobroComplemento(new Date('2027-01-31T15:00:00Z'))).toBe('2027-02-28');
   });
 });
 

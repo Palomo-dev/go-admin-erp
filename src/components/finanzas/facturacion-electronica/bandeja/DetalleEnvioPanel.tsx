@@ -14,7 +14,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { Ban, Check, CircleAlert, CircleX, Clock, Copy, Download, FileDown, RefreshCw, Send, Undo2, UserPen, Wrench } from 'lucide-react';
+import { Ban, Check, CircleAlert, CircleX, Clock, Copy, Download, FileDown, RefreshCw, Send, ShoppingCart, Undo2, UserPen, Wrench } from 'lucide-react';
 import { EmptyState, FilaDato, ListaDatos, PanelAdaptable, SeccionPlegable, StatusBadge, Tarjeta, clasesBoton } from '@/components/kit';
 import { AvisoTonal } from '@/components/kit/AvisoTonal';
 import { ICONO_DOCUMENTO } from '@/components/kit/documento/documentos';
@@ -24,7 +24,8 @@ import { toastSuccess } from '@/components/ui/use-toast';
 import { useFormatDate } from '@/lib/context/OrganizationTimezoneContext';
 import { useMonedaOrganizacion } from '@/lib/hooks/useOrgCurrency';
 import { crearFormateadorMoneda } from '@/lib/utils/moneda';
-import { TONO_ESTADO, accionesEnvio, estadoEnvio, respuestaVisible, type FilaEnvio, type PasoLinea, type PermisosBandeja, type TipoPaso } from '@/lib/finanzas/facturacionElectronica/bandejaLogica';
+import { TONO_ESTADO, accionesEnvio, estadoEnvio, respuestaVisible, retenidoSinCupo, type FilaEnvio, type PasoLinea, type PermisosBandeja, type TipoPaso } from '@/lib/finanzas/facturacionElectronica/bandejaLogica';
+import { RUTA_COMPRAR_PAQUETE } from '@/lib/planes/consumosPlan';
 import { TIPO_CHIP, pedirDetalle, rutaDocumento, rutaTercero, type RespuestaDetalle } from './bandejaCliente';
 
 const ICONO_PASO: Record<TipoPaso, typeof Check> = {
@@ -107,12 +108,15 @@ export function DetalleEnvioPanel({ id, onCerrar, servicioActivo, permisos, onEn
     </span>
   ) : undefined;
 
+  // SG-38: retenido por cupo de facturas → se explica en lenguaje humano y la acción es comprar un paquete.
+  const sinCupo = !!f && retenidoSinCupo(f);
+
   const textoPaso = (p: PasoLinea): { titulo: string; detalle: string | null } => {
     switch (p.tipo) {
       case 'creado':
         return { titulo: t('linea.creado'), detalle: null };
       case 'retenido':
-        return { titulo: t('linea.retenido'), detalle: t('linea.retenidoDetalle') };
+        return { titulo: t('linea.retenido'), detalle: sinCupo ? t('linea.retenidoSinCupoDetalle') : t('linea.retenidoDetalle') };
       case 'enviado':
         return { titulo: t('linea.enviado'), detalle: f && f.intentos > 0 ? t('intentos.de', { n: entero(f.intentos), max: entero(f.maxIntentos), count: f.intentos }) : null };
       case 'aceptado':
@@ -128,7 +132,7 @@ export function DetalleEnvioPanel({ id, onCerrar, servicioActivo, permisos, onEn
       case 'cancelado':
         return { titulo: t('linea.cancelado'), detalle: null };
       case 'pendiente':
-        if (e === 'retenido') return { titulo: t('linea.envioDian'), detalle: t('linea.esperaConfirmacion') };
+        if (e === 'retenido') return { titulo: t('linea.envioDian'), detalle: sinCupo ? t('linea.esperaCupo') : t('linea.esperaConfirmacion') };
         if (e === 'reintento') return { titulo: t('linea.proximoIntento'), detalle: p.fecha ? t('paso.reintentoA', { hora: formatTime(p.fecha) }) : t('paso.reintentoPronto') };
         if (e === 'en_cola') return { titulo: t('linea.envioDian'), detalle: t('paso.envio_pronto') };
         return { titulo: t('linea.respuestaDian'), detalle: t('paso.esperando') };
@@ -154,16 +158,23 @@ export function DetalleEnvioPanel({ id, onCerrar, servicioActivo, permisos, onEn
             {t('detalle.cancelarEnvio')}
           </button>
         )}
-        <button
-          type="button"
-          className={clasesBoton({ variante: 'primario' })}
-          onClick={() => onEnviarHoy(f)}
-          disabled={!a.enviarHoy || ocupado !== null}
-          title={a.motivoEnviarHoy ? t(`motivos.${a.motivoEnviarHoy}`) : undefined}
-        >
-          <Send aria-hidden="true" className="size-4" strokeWidth={1.5} />
-          {t('detalle.enviarHoy')}
-        </button>
+        {sinCupo ? (
+          <Link href={RUTA_COMPRAR_PAQUETE} className={clasesBoton({ variante: 'primario' })}>
+            <ShoppingCart aria-hidden="true" className="size-4" strokeWidth={1.5} />
+            {t('acciones.comprarPaquete')}
+          </Link>
+        ) : (
+          <button
+            type="button"
+            className={clasesBoton({ variante: 'primario' })}
+            onClick={() => onEnviarHoy(f)}
+            disabled={!a.enviarHoy || ocupado !== null}
+            title={a.motivoEnviarHoy ? t(`motivos.${a.motivoEnviarHoy}`) : undefined}
+          >
+            <Send aria-hidden="true" className="size-4" strokeWidth={1.5} />
+            {t('detalle.enviarHoy')}
+          </button>
+        )}
       </div>
     );
   } else if (f && a && (e === 'rechazado' || e === 'error' || e === 'cancelado')) {
@@ -236,7 +247,15 @@ export function DetalleEnvioPanel({ id, onCerrar, servicioActivo, permisos, onEn
             </ol>
           </Tarjeta>
 
-          {e === 'retenido' && (
+          {e === 'retenido' && sinCupo && (
+            <AvisoTonal
+              tono="advertencia"
+              titulo={t('detalle.retenidoSinCupoTitulo')}
+              descripcion={t('detalle.retenidoSinCupoDescripcion')}
+              accion={{ etiqueta: t('acciones.comprarPaquete'), href: RUTA_COMPRAR_PAQUETE }}
+            />
+          )}
+          {e === 'retenido' && !sinCupo && (
             <AvisoTonal
               tono="advertencia"
               titulo={t('detalle.retenidoAvisoTitulo', { fecha: hoy })}

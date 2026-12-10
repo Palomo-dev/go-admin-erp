@@ -1183,19 +1183,91 @@
         "noPermite": "Votre forfait actuel ne permet pas d'achats. Vérifiez l'état du forfait.",
         "minutos": {
           "titulo": "Minutes de voix",
-          "ayuda": "Chaque appel déduit les minutes qu'il dure. Sans minutes, les nouveaux appels sont bloqués. TVA {iva} % en sus.",
-          "paquete": "{n} minutes"
+          "ayuda": "Each call uses the minutes it lasts. Without minutes no new calls can be made.",
+          "paquete": "{n} minutes",
+          "comprar": "Buy minutes"
         },
         "facturas": {
           "titulo": "Factures électroniques",
-          "ayuda": "Forfaits pour quand le quota de votre plan est épuisé, et la signature numérique Factus. Paiement en pesos colombiens.",
+          "ayuda": "For when your plan’s invoice quota runs out. Valid for 12 months.",
           "precioPaquete": "{precio} ({unitario} par facture) · validité {meses} mois",
-          "precioFirma": "{precio} · validité {meses} mois"
+          "precioFirma": "{precio} · validité {meses} mois",
+          "paquete": "{n} invoices",
+          "porFactura": "{precio} per invoice · valid {meses} months",
+          "comprar": "Buy pack"
         },
         "telefono": {
           "titulo": "Numéro de téléphone local (Colombie)",
           "ayuda": "{precio} par mois + TVA {iva} %. Minutes non incluses.",
-          "comprar": "Ajouter un numéro"
+          "comprar": "Ajouter un numéro",
+          "opcion": "1 local number",
+          "precio": "{precio}/mo + VAT {iva} %",
+          "sinPrecio": "Not available on your plan yet.",
+          "noDisponible": "Not available on your plan",
+          "noIncluyeMinutos": "Minutes not included: they are topped up separately.",
+          "requisitos": "Requirements: ID document and proof of address in the prefix area. GO Admin contacts you to assign it."
+        },
+        "descripcionVende": "{lista}. Charged right away, also during the free year; the card is requested at checkout.",
+        "descripcionSinVenta": "Your plan has no top-ups or packs for sale yet.",
+        "nombres": {
+          "minutos": "Voice minutes",
+          "facturas": "e-invoice packs",
+          "firma": "Factus digital signature",
+          "telefono": "local phone number"
+        },
+        "ivaAparte": "+ VAT {iva} %",
+        "enPesos": "Paid in pesos (COP)",
+        "mensual": "Mensuel",
+        "firma": {
+          "titulo": "Factus digital signature",
+          "ayuda": "Signing certificate for your tax ID’s e-invoicing.",
+          "vigencia": "Valid {meses} months",
+          "vigente": "Purchased · valid",
+          "vigenteHasta": "Valid until {fecha}",
+          "noComprada": "Not purchased",
+          "comprar": "Buy signature"
+        },
+        "dialogo": {
+          "titulo": {
+            "minutos": "Buy voice minutes",
+            "facturas": "Buy invoice pack",
+            "firma": "Buy Factus digital signature",
+            "telefono": "Add phone number"
+          },
+          "descripcion": {
+            "minutos": "Minutes are added to your balance as soon as the payment is confirmed. One-time payment.",
+            "facturas": "The pack’s invoices are added to your quota and used when the plan’s runs out. One-time payment.",
+            "firma": "Digital signature for your tax ID’s e-invoicing. One-time payment.",
+            "telefono": "Local Colombian number for calls. Billed monthly."
+          },
+          "nota": {
+            "minutos": "VAT {iva} % is added separately. Minutes don’t expire when the plan renews.",
+            "facturas": "Charged in Colombian pesos (COP). Expires 12 months after purchase.",
+            "firma": "Charged in Colombian pesos (COP). GO Admin handles the Factus activation.",
+            "telefono": "VAT {iva} % is added separately. Minutes not included. GO Admin assigns the number and lets you know."
+          },
+          "paquetes": "Packs",
+          "popular": "Populaire",
+          "precio": "{precio}",
+          "precioMes": "{precio}/mo",
+          "resumen": "Purchase summary",
+          "concepto": "Item",
+          "subtotal": "Subtotal",
+          "subtotalMes": "Monthly subtotal",
+          "iva": "VAT {pct} %",
+          "totalHoy": "Total due today",
+          "pagar": "Pay {total}",
+          "continuar": "Continuer",
+          "cancelar": "Annuler",
+          "cerrar": "Fermer",
+          "reintentar": "Réessayer",
+          "procesando": "Opening payment…",
+          "procesandoDescripcion": "Taking you to the secure payment page. Don’t close this window.",
+          "errorTitulo": "The purchase could not start",
+          "errorDescripcion": "Nothing was charged. Check your connection and try again.",
+          "sinPermiso": "Only billing administrators can buy.",
+          "noPermiteTitulo": "Your plan doesn’t allow this purchase",
+          "verPlan": "View plan"
         }
       },
       "comisionWeb": {
@@ -1207,6 +1279,36 @@
         "exonerada": "Ce mois-ci vous ne payez pas {monto} : vous êtes dans votre année gratuite.",
         "pendiente": "En attente de facturation : {monto}.",
         "nota": "Les commandes annulées ou remboursées avant la facturation ne sont pas facturées."
+      },
+      "numeros": {
+        "titulo": "My numbers",
+        "disponibles": "Available: {n} of {m}",
+        "sinTope": "In use: {usados} · no limit on your plan",
+        "configurar": "Set up calls",
+        "columnas": {
+          "numero": "Number",
+          "uso": "Used for",
+          "asignado": "Assigned to",
+          "estado": "Status"
+        },
+        "usos": {
+          "llamadas": "Calls",
+          "whatsapp": "WhatsApp",
+          "sms": "SMS"
+        },
+        "estados": {
+          "activo": "Active",
+          "pendienteAsignar": "Purchased · pending assignment",
+          "inactivo": "Inactive"
+        },
+        "porAsignar": "To be assigned",
+        "sinAsignar": "Whole team",
+        "vacio": {
+          "titulo": "You have no numbers yet",
+          "descripcion": "Add a local number to make and receive calls from the CRM. After payment, GO Admin assigns it and it shows up here.",
+          "agregar": "Add number"
+        },
+        "notaManual": "GO Admin assigns the number manually after payment. To change its label, who receives it or deactivate it, go to Set up calls."
       }
     },
     "myOrgs": {
@@ -2977,7 +3079,18 @@
           "saldo": "{n} disponibles",
           "incluyeInvitaciones": "{n, plural, one {Inclut # invitation en cours} other {Inclut # invitations en cours}}",
           "creditosDetalle": "{plan} restants du forfait · {comprados} achetés · renouvellement le {fecha}",
-          "creditosDetalleSinFecha": "{plan} restants du forfait · {comprados} achetés"
+          "creditosDetalleSinFecha": "{plan} restants du forfait · {comprados} achetés",
+          "facturas": "E-invoices",
+          "minutos": "Voice minutes",
+          "numeros": "Numbers",
+          "usadasDe": "{actual} of {maximo} used",
+          "facturasSinTope": "{n} this month · no limit",
+          "facturasDetalle": "From the plan this month: {plan} · from packs: {paquetes}",
+          "facturasDetalleVence": "From the plan this month: {plan} · from packs: {paquetes}, expiring {fecha}",
+          "facturasDetalleSinTope": "Your plan has no e-invoice limit.",
+          "facturasSinPlan": "Your plan doesn’t include invoices: buy a pack to send them to the DIAN.",
+          "minutosDisponibles": "{n} available",
+          "minutosDetalle": "{restantes} left · {comprados} purchased"
         },
         "menu": {
           "portal": "Portail de facturation",
@@ -59405,7 +59518,8 @@
       "minutos": {
         "etiqueta": "Minutes vocales",
         "ayuda": "1 minute est réservée à la numérotation et le reste est réglé au raccrochage (onglet Crédits)."
-      }
+      },
+      "verMisNumeros": "Voir Mes numéros et acheter"
     },
     "recordingConsentSection": {
       "toasts": {

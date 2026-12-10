@@ -1183,19 +1183,91 @@
         "noPermite": "Tu plan actual no permite compras. Revisa el estado del plan.",
         "minutos": {
           "titulo": "Minutos de voz",
-          "ayuda": "Cada llamada descuenta los minutos que dura. Sin minutos no se pueden hacer llamadas nuevas. IVA {iva} % aparte.",
-          "paquete": "{n} minutos"
+          "ayuda": "Cada llamada descuenta los minutos que dura. Sin minutos no se pueden hacer llamadas nuevas.",
+          "paquete": "{n} minutos",
+          "comprar": "Comprar minutos"
         },
         "facturas": {
           "titulo": "Facturas electrónicas",
-          "ayuda": "Paquetes para cuando el cupo de tu plan se acaba, y la firma digital de Factus. Pago en pesos colombianos.",
+          "ayuda": "Para cuando el cupo de facturas de tu plan se acaba. Vigencia de 12 meses.",
           "precioPaquete": "{precio} ({unitario} por factura) · vigencia {meses} meses",
-          "precioFirma": "{precio} · vigencia {meses} meses"
+          "precioFirma": "{precio} · vigencia {meses} meses",
+          "paquete": "{n} facturas",
+          "porFactura": "{precio} por factura · vigencia {meses} meses",
+          "comprar": "Comprar paquete"
         },
         "telefono": {
           "titulo": "Número de teléfono local (Colombia)",
           "ayuda": "{precio} al mes + IVA {iva} %. No incluye minutos.",
-          "comprar": "Agregar número"
+          "comprar": "Agregar número",
+          "opcion": "1 número local",
+          "precio": "{precio}/mes + IVA {iva} %",
+          "sinPrecio": "Todavía no disponible en tu plan.",
+          "noDisponible": "No disponible en tu plan",
+          "noIncluyeMinutos": "No incluye minutos: se recargan aparte.",
+          "requisitos": "Requisitos: documento de identidad y comprobante de dirección en la zona del prefijo. GO Admin te contacta para asignarlo."
+        },
+        "descripcionVende": "{lista}. Se cobran desde ya, también en el año gratis; la tarjeta se pide al pagar.",
+        "descripcionSinVenta": "Tu plan todavía no tiene recargas ni paquetes a la venta.",
+        "nombres": {
+          "minutos": "Minutos de voz",
+          "facturas": "paquetes de facturas electrónicas",
+          "firma": "firma digital Factus",
+          "telefono": "número de teléfono local"
+        },
+        "ivaAparte": "+ IVA {iva} %",
+        "enPesos": "Pago en pesos (COP)",
+        "mensual": "Mensual",
+        "firma": {
+          "titulo": "Firma digital Factus",
+          "ayuda": "Certificado de firma para la facturación electrónica de tu NIT.",
+          "vigencia": "Vigencia {meses} meses",
+          "vigente": "Comprada · vigente",
+          "vigenteHasta": "Vigente hasta el {fecha}",
+          "noComprada": "No comprada",
+          "comprar": "Comprar firma"
+        },
+        "dialogo": {
+          "titulo": {
+            "minutos": "Comprar minutos de voz",
+            "facturas": "Comprar paquete de facturas",
+            "firma": "Comprar firma digital Factus",
+            "telefono": "Agregar número de teléfono"
+          },
+          "descripcion": {
+            "minutos": "Los minutos se suman a tu saldo apenas se confirma el pago. Pago único.",
+            "facturas": "Las facturas del paquete se suman a tu cupo y se usan cuando se acaba el del plan. Pago único.",
+            "firma": "Firma digital para la facturación electrónica de tu NIT. Pago único.",
+            "telefono": "Número local de Colombia para llamadas. Se cobra cada mes."
+          },
+          "nota": {
+            "minutos": "El IVA {iva} % se suma aparte. Los minutos no vencen al renovarse el plan.",
+            "facturas": "Se cobra en pesos colombianos (COP). Vence a los 12 meses de la compra.",
+            "firma": "Se cobra en pesos colombianos (COP). La activación con Factus la hace GO Admin.",
+            "telefono": "El IVA {iva} % se suma aparte. No incluye minutos. GO Admin asigna el número y te avisa."
+          },
+          "paquetes": "Paquetes",
+          "popular": "Popular",
+          "precio": "{precio}",
+          "precioMes": "{precio}/mes",
+          "resumen": "Resumen de la compra",
+          "concepto": "Concepto",
+          "subtotal": "Subtotal",
+          "subtotalMes": "Subtotal mensual",
+          "iva": "IVA {pct} %",
+          "totalHoy": "Total a pagar hoy",
+          "pagar": "Pagar {total}",
+          "continuar": "Continuar",
+          "cancelar": "Cancelar",
+          "cerrar": "Cerrar",
+          "reintentar": "Reintentar",
+          "procesando": "Abriendo el pago…",
+          "procesandoDescripcion": "Te llevamos a la pasarela de pago segura. No cierres esta ventana.",
+          "errorTitulo": "No se pudo iniciar la compra",
+          "errorDescripcion": "No se hizo ningún cobro. Revisa tu conexión e inténtalo de nuevo.",
+          "sinPermiso": "Solo quien administra la facturación puede comprar.",
+          "noPermiteTitulo": "Tu plan no permite esta compra",
+          "verPlan": "Ver plan"
         }
       },
       "comisionWeb": {
@@ -1207,6 +1279,36 @@
         "exonerada": "Este mes no pagas {monto}: estás en tu año gratis.",
         "pendiente": "Pendiente por cobrar: {monto}.",
         "nota": "Los pedidos cancelados o reembolsados antes del cobro no se cobran."
+      },
+      "numeros": {
+        "titulo": "Mis números",
+        "disponibles": "Disponibles: {n} de {m}",
+        "sinTope": "En uso: {usados} · sin tope en tu plan",
+        "configurar": "Configurar llamadas",
+        "columnas": {
+          "numero": "Número",
+          "uso": "Para qué sirve",
+          "asignado": "Asignado a",
+          "estado": "Estado"
+        },
+        "usos": {
+          "llamadas": "Llamadas",
+          "whatsapp": "WhatsApp",
+          "sms": "SMS"
+        },
+        "estados": {
+          "activo": "Activo",
+          "pendienteAsignar": "Comprado · pendiente de asignar",
+          "inactivo": "Inactivo"
+        },
+        "porAsignar": "Por asignar",
+        "sinAsignar": "Todo el equipo",
+        "vacio": {
+          "titulo": "Aún no tienes números",
+          "descripcion": "Agrega un número local para llamar y recibir llamadas desde el CRM. Después de pagar, GO Admin lo asigna y aparece aquí.",
+          "agregar": "Agregar número"
+        },
+        "notaManual": "La asignación del número la hace GO Admin a mano después del pago. Para cambiar la etiqueta, a quién llega o desactivarlo, ve a Configurar llamadas."
       }
     },
     "myOrgs": {
@@ -2977,7 +3079,18 @@
           "saldo": "{n} disponibles",
           "incluyeInvitaciones": "{n, plural, one {Incluye # invitación vigente} other {Incluye # invitaciones vigentes}}",
           "creditosDetalle": "Quedan {plan} del plan · {comprados} comprados · se renuevan el {fecha}",
-          "creditosDetalleSinFecha": "Quedan {plan} del plan · {comprados} comprados"
+          "creditosDetalleSinFecha": "Quedan {plan} del plan · {comprados} comprados",
+          "facturas": "Facturas electrónicas",
+          "minutos": "Minutos de voz",
+          "numeros": "Números",
+          "usadasDe": "{actual} de {maximo} usadas",
+          "facturasSinTope": "{n} este mes · sin tope",
+          "facturasDetalle": "Del mes del plan: {plan} · de paquetes: {paquetes}",
+          "facturasDetalleVence": "Del mes del plan: {plan} · de paquetes: {paquetes}, vencen el {fecha}",
+          "facturasDetalleSinTope": "Tu plan no tiene tope de facturas electrónicas.",
+          "facturasSinPlan": "Tu plan no incluye facturas: compra un paquete para enviarlas a la DIAN.",
+          "minutosDisponibles": "{n} disponibles",
+          "minutosDetalle": "Quedan {restantes} · {comprados} comprados"
         },
         "menu": {
           "portal": "Portal de facturación",
@@ -59403,7 +59516,8 @@
       "minutos": {
         "etiqueta": "Minutos de voz",
         "ayuda": "Se reserva 1 minuto al marcar y se liquida el resto al colgar (pestaña Créditos)."
-      }
+      },
+      "verMisNumeros": "Ver Mis números y comprar"
     },
     "recordingConsentSection": {
       "toasts": {

@@ -14,3 +14,19 @@ export function ivaDeCompra(netoMenor: number, pct: number | null | undefined): 
 export function totalConIva(netoMenor: number, pct: number | null | undefined): number {
   return netoMenor + ivaDeCompra(netoMenor, pct);
 }
+
+/**
+ * Importe de compra (menor unidad → texto). Sin decimales si es entero
+ * («US$ 25», «$ 8.000»), con 2 si no («US$ 0,20»). COP nunca lleva decimales.
+ */
+export function formatoCompra(menor: number, moneda: string, locale: string): string {
+  const codigo = (moneda || 'usd').toUpperCase();
+  const valor = menor / 100;
+  const entero = Number.isInteger(valor) || codigo === 'COP';
+  return new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency: codigo,
+    minimumFractionDigits: entero ? 0 : 2,
+    maximumFractionDigits: entero ? 0 : 2,
+  }).format(codigo === 'COP' ? Math.round(valor) : valor);
+}

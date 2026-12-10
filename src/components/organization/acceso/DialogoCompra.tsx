@@ -33,7 +33,7 @@ import {
   type FaseCompra,
   type TipoCompra,
 } from '@/lib/organizacion/plan';
-import { ivaDeCompra } from '@/lib/organizacion/compraResumen';
+import { formatoCompra, ivaDeCompra } from '@/lib/organizacion/compraResumen';
 
 const ICONO = { usuarios: UserPlus, sucursales: Building2, creditos: Sparkles } as const;
 
@@ -160,10 +160,9 @@ export function DialogoCompra({
     return precio ? n * precio.unitarioCentavos : null;
   };
   const dinero = useMemo(() => {
-    const moneda = (precio?.moneda ?? 'usd').toUpperCase();
-    // Precios de cupo en centavos (USD hoy): 2 decimales como mucho.
-    return (centavos: number) =>
-      new Intl.NumberFormat(locale, { style: 'currency', currency: moneda, maximumFractionDigits: 2 }).format(centavos / 100);
+    const moneda = precio?.moneda ?? 'usd';
+    // Precios de cupo en centavos (USD hoy): sin decimales si es entero («US$ 25»).
+    return (centavos: number) => formatoCompra(centavos, moneda, locale);
   }, [precio?.moneda, locale]);
   const fecha = (v: string | null | undefined) => (v ? formatDateInTz(v.length === 10 ? `${v}T12:00:00Z` : v, timezone, { locale, day: 'numeric', month: 'long' }) : '');
 

@@ -63,7 +63,7 @@ export function PlanUsageMeter({
           {Icono && <Icono aria-hidden="true" className="size-4 shrink-0 text-fg-secondary" strokeWidth={1.5} />}
           {etiqueta}
         </span>
-        <div className="flex items-center gap-3">
+        <div className="ml-auto flex items-center gap-3">
           <span className="text-sm tabular-nums text-fg-secondary">{valor}</span>
           {onComprar ? (
             <button type="button" onClick={onComprar} className={claseComprar}>

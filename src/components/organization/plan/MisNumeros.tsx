@@ -45,7 +45,8 @@ export function MisNumeros({ numeros, onAgregar }: { numeros: ConsumosPlan['nume
   const accion = (
     <Link href={HREF_TELEFONIA} className={clasesBoton({ variante: 'fantasma', tamano: 'sm' })}>
       <Settings2 aria-hidden="true" className="size-4" strokeWidth={1.5} />
-      {t('configurar')}
+      {/* En celular solo el icono (el título «Mis números» no se corta); el nombre sigue para el lector. */}
+      <span className="sr-only sm:not-sr-only">{t('configurar')}</span>
     </Link>
   );
   return (
@@ -64,7 +65,22 @@ export function MisNumeros({ numeros, onAgregar }: { numeros: ConsumosPlan['nume
           accion={onAgregar ? { etiqueta: t('vacio.agregar'), onClick: onAgregar } : undefined}
         />
       ) : (
-        <div className="overflow-x-auto">
+        <>
+          {/* Celular (390 px): una fila por número con el estado a la derecha, sin tabla que se corte. */}
+          <ul className="flex flex-col divide-y divide-line sm:hidden">
+            {lista.map((n) => (
+              <li key={n.id} className="flex items-start justify-between gap-3 py-2.5 first:pt-0">
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <span className="text-sm font-medium tabular-nums text-fg">{n.numero ? formatoNumero(n.numero) : t('porAsignar')}</span>
+                  <span className="text-xs text-fg-secondary">
+                    {[n.etiqueta, n.usos.map((u) => t(`usos.${u}`)).join(' · ') || null, n.asignadoA ?? t('sinAsignar')].filter(Boolean).join(' · ')}
+                  </span>
+                </div>
+                <StatusBadge estado={n.estado} etiqueta={t(`estados.${n.estado}`)} tono={TONO[n.estado]} tamano="sm" className="shrink-0" />
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto sm:block">
           <table className="w-full min-w-[520px] text-sm">
             <thead>
               <tr className="border-b border-line text-left text-xs text-fg-secondary">
@@ -90,7 +106,8 @@ export function MisNumeros({ numeros, onAgregar }: { numeros: ConsumosPlan['nume
               ))}
             </tbody>
           </table>
-        </div>
+          </div>
+        </>
       )}
       <p className="mt-3 text-xs text-fg-muted">{t('notaManual')}</p>
     </Tarjeta>

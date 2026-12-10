@@ -55,7 +55,7 @@ export function CupoFacturasTarjeta({ cupo: cupoProp, retenidosSinCupo: retenido
 
   const l = lecturaCupoFacturas(cupo);
   const comprar = (
-    <Link href={RUTA_COMPRAR_PAQUETE} className={clasesBoton({ variante: 'secundario', tamano: 'sm' })}>
+    <Link href={RUTA_COMPRAR_PAQUETE} className={clasesBoton({ variante: l.tipo === 'sinPlan' || retenidos > 0 ? 'primario' : 'secundario', tamano: 'sm' })}>
       <ShoppingCart aria-hidden="true" className="size-4" strokeWidth={1.5} />
       {t('comprarPaquete')}
     </Link>
@@ -78,7 +78,8 @@ export function CupoFacturasTarjeta({ cupo: cupoProp, retenidosSinCupo: retenido
   }
 
   return (
-    <Tarjeta titulo={t('titulo')} descripcion={t('descripcion')} accion={comprar} className={className}>
+    // «Comprar paquete» va al pie: en la columna angosta de Servicio el título no se corta.
+    <Tarjeta titulo={t('titulo')} descripcion={t('descripcion')} pie={comprar} className={className}>
       <div className="flex flex-col gap-4">
         {l.tipo === 'sinPlan' && <AvisoTonal tono="advertencia" titulo={t('sinPlan')} compacto />}
         <PlanUsageMeter
@@ -110,7 +111,6 @@ export function CupoFacturasTarjeta({ cupo: cupoProp, retenidosSinCupo: retenido
             tono="advertencia"
             titulo={t('retenidos', { count: retenidos, n: entero(retenidos) })}
             descripcion={t('retenidosDescripcion')}
-            accion={{ etiqueta: t('comprarPaquete'), href: RUTA_COMPRAR_PAQUETE }}
             compacto
           />
         )}

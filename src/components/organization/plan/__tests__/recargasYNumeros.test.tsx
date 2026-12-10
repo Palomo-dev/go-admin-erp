@@ -89,10 +89,14 @@ describe('SG-38 · Mis números', () => {
       />,
     );
     expect(screen.getByText('Disponibles: 1 de 2')).toBeTruthy();
-    expect(screen.getByText('+57 300 111 2233')).toBeTruthy();
-    expect(screen.getByText('Activo')).toBeTruthy();
-    expect(screen.getByText('Inactivo')).toBeTruthy();
-    expect(screen.getByText('Comprado · pendiente de asignar')).toBeTruthy();
+    // celular (lista) y escritorio (tabla)
+    expect(screen.getAllByText('+57 300 111 2233')).toHaveLength(2);
+    // celular (lista) y escritorio (tabla)
+    expect(screen.getAllByText('Activo')).toHaveLength(2);
+    // celular (lista) y escritorio (tabla)
+    expect(screen.getAllByText('Inactivo')).toHaveLength(2);
+    // celular (lista) y escritorio (tabla)
+    expect(screen.getAllByText('Comprado · pendiente de asignar')).toHaveLength(2);
     expect(screen.getByRole('link', { name: /Configurar llamadas/ }).getAttribute('href')).toBe('/app/configuracion?modulo=crm&tab=telefonia');
   });
 

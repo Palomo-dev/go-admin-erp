@@ -1271,7 +1271,7 @@
           "equivaleA": "Equivalent (approx.)"
         },
         "equivalenteUsd": "≈ {precio}",
-        "notaTasa": "The dollar amount is approximate, using the {fecha} rate (US$1 = {tasa}). You are charged in pesos."
+        "notaTasa": "The dollar amount is approximate, using the {fecha} rate (US$1 = {tasa})."
       },
       "comisionWeb": {
         "titulo": "Web sales fee",

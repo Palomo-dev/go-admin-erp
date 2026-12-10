@@ -62,6 +62,8 @@ export function OpcionPaquete({ titulo, precio, detalle, seleccionada, onSelecci
           <span className="min-w-0">{titulo}</span>
           {seleccionada && <Check aria-hidden="true" className="hidden size-4 shrink-0 text-fg-secondary lg:inline" strokeWidth={2} />}
         </span>
+        {/* En celular el detalle va bajo el nombre (antes se ocultaba y se perdía, p. ej. la bonificación). */}
+        {detalle ? <span className="text-xs text-fg-secondary lg:hidden">{detalle}</span> : null}
         {insignia ? (
           <span className="lg:hidden">
             <StatusBadge estado="popular" etiqueta={insignia} tono="marca" apariencia="solido" tamano="sm" />

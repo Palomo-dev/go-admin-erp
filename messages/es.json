@@ -1271,7 +1271,7 @@
           "equivaleA": "Equivale a (aprox.)"
         },
         "equivalenteUsd": "≈ {precio}",
-        "notaTasa": "El equivalente en dólares es aproximado, con la tasa del {fecha} (1 US$ = {tasa}). El cobro es en pesos."
+        "notaTasa": "El equivalente en dólares es aproximado, con la tasa del {fecha} (1 US$ = {tasa})."
       },
       "comisionWeb": {
         "titulo": "Comisión por ventas web",

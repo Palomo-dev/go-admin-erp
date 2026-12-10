@@ -1271,7 +1271,7 @@
           "equivaleA": "Équivaut à (env.)"
         },
         "equivalenteUsd": "≈ {precio}",
-        "notaTasa": "Le montant en dollars est approximatif, au taux du {fecha} (1 US$ = {tasa}). Le paiement est en pesos."
+        "notaTasa": "Le montant en dollars est approximatif, au taux du {fecha} (1 US$ = {tasa})."
       },
       "comisionWeb": {
         "titulo": "Commission sur les ventes web",

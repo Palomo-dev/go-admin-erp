@@ -49743,7 +49743,8 @@
         "esperandoFactura": "Waiting for the DIAN to accept the original invoice",
         "sinRespuesta": "The DIAN did not respond; it will retry automatically",
         "rechazo": "The DIAN rejected the document",
-        "error": "The document could not be sent"
+        "error": "The document could not be sent",
+        "retenidoSinCupo": "On hold: no invoice allowance. The sale is already recorded"
       },
       "paso": {
         "confirmar": "Your confirmation",
@@ -49752,13 +49753,15 @@
         "esperando": "Waiting for the DIAN",
         "reintentar": "Review and retry",
         "reintentoA": "Retry at {hora}",
-        "reintentoPronto": "Automatic retry"
+        "reintentoPronto": "Automatic retry",
+        "comprarPaquete": "Buy package"
       },
       "rapidas": {
         "enviarHoy": "Send today",
         "corregir": "Fix",
         "reintentar": "Retry",
-        "pdfXml": "PDF and XML"
+        "pdfXml": "PDF and XML",
+        "comprarPaquete": "Buy package"
       },
       "acciones": {
         "verDetalle": "View submission details",
@@ -49767,7 +49770,8 @@
         "descargarXml": "Download XML",
         "enviarHoy": "Send with today's date",
         "reintentar": "Retry",
-        "cancelar": "Cancel submission"
+        "cancelar": "Cancel submission",
+        "comprarPaquete": "Buy package"
       },
       "motivos": {
         "servicio_inactivo": "It can be sent once GO Admin activates the service",
@@ -49860,7 +49864,9 @@
         "mensajeTecnico": "Message",
         "intentos": "Attempts",
         "noEncontrado": "We couldn't find this submission",
-        "error": "The submission could not be loaded"
+        "error": "The submission could not be loaded",
+        "retenidoSinCupoTitulo": "On hold: no invoice allowance. The sale is already recorded",
+        "retenidoSinCupoDescripcion": "Buy an invoice package and this document is sent to the DIAN automatically; nothing else to do."
       },
       "linea": {
         "creado": "Document created",
@@ -49878,7 +49884,9 @@
         "envioDian": "Submission to the DIAN",
         "esperaConfirmacion": "Awaiting your confirmation.",
         "proximoIntento": "Next attempt",
-        "respuestaDian": "DIAN response"
+        "respuestaDian": "DIAN response",
+        "retenidoSinCupoDetalle": "No invoice allowance. The sale is already recorded.",
+        "esperaCupo": "Sent automatically when you buy an invoice package"
       }
     },
     "cotizaciones": {
@@ -51416,6 +51424,25 @@
         "error_desconocido": "Something went wrong. Try again.",
         "documento_de_compra": "This document was created from a purchase invoice and uses its lines: fix the purchase instead of the document."
       }
+    },
+    "cupoFacturas": {
+      "titulo": "Invoice allowance",
+      "descripcion": "E-invoices you can send to the DIAN with your plan and your packages.",
+      "comprarPaquete": "Buy package",
+      "medidor": "E-invoices",
+      "sinTope": "No limit",
+      "sinTopeDetalle": "{n} sent this month. Your plan has no invoice limit.",
+      "quedan": "{n} left",
+      "detalle": "From plan {plan} · from packages {paquetes}",
+      "detalleVence": "From plan {plan} · from packages {paquetes}, expires on {fecha}",
+      "sinPlan": "Your plan does not include invoices: buy a package to send them to the DIAN",
+      "sinPlanDetalle": "From plan 0 · from packages 0",
+      "firma": "Factus digital signature",
+      "firmaVigente": "Purchased · valid",
+      "firmaVigenteHasta": "Purchased · valid until {fecha}",
+      "firmaNoComprada": "Not purchased",
+      "retenidos": "{count, plural, one {# document on hold} other {{n} documents on hold}}: no invoice allowance",
+      "retenidosDescripcion": "The sale is already recorded. When you buy a package they are sent to the DIAN automatically."
     }
   },
   "finanzasTesoreriaR3": {

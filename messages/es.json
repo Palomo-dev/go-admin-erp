@@ -49741,7 +49741,8 @@
         "esperandoFactura": "Espera a que la DIAN acepte la factura de origen",
         "sinRespuesta": "La DIAN no respondió; se reintenta solo",
         "rechazo": "La DIAN rechazó el documento",
-        "error": "No se pudo enviar el documento"
+        "error": "No se pudo enviar el documento",
+        "retenidoSinCupo": "Retenido: sin cupo de facturas. La venta ya quedó registrada"
       },
       "paso": {
         "confirmar": "Tu confirmación",
@@ -49750,13 +49751,15 @@
         "esperando": "Esperando a la DIAN",
         "reintentar": "Revisar y reintentar",
         "reintentoA": "Reintento a las {hora}",
-        "reintentoPronto": "Reintento automático"
+        "reintentoPronto": "Reintento automático",
+        "comprarPaquete": "Comprar paquete"
       },
       "rapidas": {
         "enviarHoy": "Enviar hoy",
         "corregir": "Corregir",
         "reintentar": "Reintentar",
-        "pdfXml": "PDF y XML"
+        "pdfXml": "PDF y XML",
+        "comprarPaquete": "Comprar paquete"
       },
       "acciones": {
         "verDetalle": "Ver detalle del envío",
@@ -49765,7 +49768,8 @@
         "descargarXml": "Descargar XML",
         "enviarHoy": "Enviar con la fecha de hoy",
         "reintentar": "Reintentar",
-        "cancelar": "Cancelar el envío"
+        "cancelar": "Cancelar el envío",
+        "comprarPaquete": "Comprar paquete"
       },
       "motivos": {
         "servicio_inactivo": "Se puede enviar cuando GO Admin active el servicio",
@@ -49858,7 +49862,9 @@
         "mensajeTecnico": "Mensaje",
         "intentos": "Intentos",
         "noEncontrado": "No encontramos este envío",
-        "error": "No se pudo cargar el envío"
+        "error": "No se pudo cargar el envío",
+        "retenidoSinCupoTitulo": "Retenido: sin cupo de facturas. La venta ya quedó registrada",
+        "retenidoSinCupoDescripcion": "Compra un paquete de facturas y este documento sale solo a la DIAN; no tienes que hacer nada más."
       },
       "linea": {
         "creado": "Documento creado",
@@ -49876,7 +49882,9 @@
         "envioDian": "Envío a la DIAN",
         "esperaConfirmacion": "Espera tu confirmación.",
         "proximoIntento": "Próximo intento",
-        "respuestaDian": "Respuesta de la DIAN"
+        "respuestaDian": "Respuesta de la DIAN",
+        "retenidoSinCupoDetalle": "Sin cupo de facturas. La venta ya quedó registrada.",
+        "esperaCupo": "Se envía solo al comprar un paquete de facturas"
       }
     },
     "cotizaciones": {
@@ -51414,6 +51422,25 @@
         "error_desconocido": "Algo salió mal. Intenta de nuevo.",
         "documento_de_compra": "Este documento nació de una factura de compra y usa sus líneas: corrige la compra en lugar del documento."
       }
+    },
+    "cupoFacturas": {
+      "titulo": "Cupo de facturas",
+      "descripcion": "Facturas electrónicas que puedes enviar a la DIAN con tu plan y tus paquetes.",
+      "comprarPaquete": "Comprar paquete",
+      "medidor": "Facturas electrónicas",
+      "sinTope": "Sin tope",
+      "sinTopeDetalle": "{n} enviadas este mes. Tu plan no tiene tope de facturas.",
+      "quedan": "Te quedan {n}",
+      "detalle": "Del plan {plan} · de paquetes {paquetes}",
+      "detalleVence": "Del plan {plan} · de paquetes {paquetes}, vence el {fecha}",
+      "sinPlan": "Tu plan no incluye facturas: compra un paquete para enviarlas a la DIAN",
+      "sinPlanDetalle": "Del plan 0 · de paquetes 0",
+      "firma": "Firma digital Factus",
+      "firmaVigente": "Comprada · vigente",
+      "firmaVigenteHasta": "Comprada · vigente hasta {fecha}",
+      "firmaNoComprada": "No comprada",
+      "retenidos": "{count, plural, one {# documento retenido} other {{n} documentos retenidos}}: sin cupo de facturas",
+      "retenidosDescripcion": "La venta ya quedó registrada. Al comprar un paquete se envían solos a la DIAN, sin hacer nada más."
     }
   },
   "finanzasTesoreriaR3": {

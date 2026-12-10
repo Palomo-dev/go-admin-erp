@@ -49743,7 +49743,8 @@
         "esperandoFactura": "En attente de l'acceptation de la facture d'origine par la DIAN",
         "sinRespuesta": "La DIAN n'a pas répondu ; nouvel essai automatique",
         "rechazo": "La DIAN a rejeté le document",
-        "error": "Le document n'a pas pu être envoyé"
+        "error": "Le document n'a pas pu être envoyé",
+        "retenidoSinCupo": "On hold: no invoice allowance. The sale is already recorded"
       },
       "paso": {
         "confirmar": "Votre confirmation",
@@ -49752,13 +49753,15 @@
         "esperando": "En attente de la DIAN",
         "reintentar": "Vérifier et réessayer",
         "reintentoA": "Nouvel essai à {hora}",
-        "reintentoPronto": "Nouvel essai automatique"
+        "reintentoPronto": "Nouvel essai automatique",
+        "comprarPaquete": "Buy package"
       },
       "rapidas": {
         "enviarHoy": "Envoyer aujourd'hui",
         "corregir": "Corriger",
         "reintentar": "Réessayer",
-        "pdfXml": "PDF et XML"
+        "pdfXml": "PDF et XML",
+        "comprarPaquete": "Buy package"
       },
       "acciones": {
         "verDetalle": "Voir le détail de l'envoi",
@@ -49767,7 +49770,8 @@
         "descargarXml": "Télécharger le XML",
         "enviarHoy": "Envoyer à la date du jour",
         "reintentar": "Réessayer",
-        "cancelar": "Annuler l'envoi"
+        "cancelar": "Annuler l'envoi",
+        "comprarPaquete": "Buy package"
       },
       "motivos": {
         "servicio_inactivo": "Il pourra être envoyé quand GO Admin activera le service",
@@ -49860,7 +49864,9 @@
         "mensajeTecnico": "Message",
         "intentos": "Tentatives",
         "noEncontrado": "Envoi introuvable",
-        "error": "Impossible de charger l'envoi"
+        "error": "Impossible de charger l'envoi",
+        "retenidoSinCupoTitulo": "On hold: no invoice allowance. The sale is already recorded",
+        "retenidoSinCupoDescripcion": "Buy an invoice package and this document is sent to the DIAN automatically; nothing else to do."
       },
       "linea": {
         "creado": "Document créé",
@@ -49878,7 +49884,9 @@
         "envioDian": "Envoi à la DIAN",
         "esperaConfirmacion": "Attend votre confirmation.",
         "proximoIntento": "Prochain essai",
-        "respuestaDian": "Réponse de la DIAN"
+        "respuestaDian": "Réponse de la DIAN",
+        "retenidoSinCupoDetalle": "No invoice allowance. The sale is already recorded.",
+        "esperaCupo": "Sent automatically when you buy an invoice package"
       }
     },
     "cotizaciones": {
@@ -51416,6 +51424,25 @@
         "error_desconocido": "Une erreur s'est produite. Réessayez.",
         "documento_de_compra": "Ce document provient d'une facture d'achat et utilise ses lignes : corrigez l'achat plutôt que le document."
       }
+    },
+    "cupoFacturas": {
+      "titulo": "Invoice allowance",
+      "descripcion": "E-invoices you can send to the DIAN with your plan and your packages.",
+      "comprarPaquete": "Buy package",
+      "medidor": "E-invoices",
+      "sinTope": "No limit",
+      "sinTopeDetalle": "{n} sent this month. Your plan has no invoice limit.",
+      "quedan": "{n} left",
+      "detalle": "From plan {plan} · from packages {paquetes}",
+      "detalleVence": "From plan {plan} · from packages {paquetes}, expires on {fecha}",
+      "sinPlan": "Your plan does not include invoices: buy a package to send them to the DIAN",
+      "sinPlanDetalle": "From plan 0 · from packages 0",
+      "firma": "Factus digital signature",
+      "firmaVigente": "Purchased · valid",
+      "firmaVigenteHasta": "Purchased · valid until {fecha}",
+      "firmaNoComprada": "Not purchased",
+      "retenidos": "{count, plural, one {# document on hold} other {{n} documents on hold}}: no invoice allowance",
+      "retenidosDescripcion": "The sale is already recorded. When you buy a package they are sent to the DIAN automatically."
     }
   },
   "finanzasTesoreriaR3": {

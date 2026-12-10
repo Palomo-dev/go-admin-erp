@@ -403,9 +403,20 @@ export function normalizarJob(j: JobCrudo, proveedores: ReadonlyMap<number, Prov
  * Clave i18n de la última respuesta (`bandeja.respuesta.<clave>`) y, si la DIAN
  * dijo algo concreto, ese texto (ya sin el nombre del proveedor).
  */
+/** Motivo de retención por falta de cupo de facturas (SG-38, `cupoFacturas.server.ts`). */
+export const MOTIVO_SIN_CUPO = 'sin_cupo';
+
+/**
+ * SG-38: retenido porque se acabó el cupo de facturas del plan y de los paquetes.
+ * La venta ya quedó registrada; sale solo al comprar un paquete.
+ */
+export function retenidoSinCupo(f: Pick<FilaEnvio, 'estadoCola' | 'retenido' | 'intentos' | 'motivoRetencion'>): boolean {
+  return estadoEnvio(f) === 'retenido' && f.motivoRetencion === MOTIVO_SIN_CUPO;
+}
+
 export function respuestaVisible(f: FilaEnvio): { clave: string; texto: string | null } {
   const estado = estadoEnvio(f);
-  if (estado === 'retenido') return { clave: 'retenido', texto: null };
+  if (estado === 'retenido') return { clave: retenidoSinCupo(f) ? 'retenidoSinCupo' : 'retenido', texto: null };
   if (estado === 'aceptado') return { clave: 'aceptado', texto: null };
   if (estado === 'cancelado') return { clave: 'cancelado', texto: null };
   if (estado === 'en_cola') return { clave: 'enCola', texto: null };

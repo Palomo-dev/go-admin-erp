@@ -24,7 +24,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { Ban, Check, Clock, FileText, Inbox, Loader2, RefreshCw, Send, Zap } from 'lucide-react';
+import { Ban, Check, Clock, FileText, Inbox, Loader2, RefreshCw, Send, ShoppingCart, Zap } from 'lucide-react';
 import { EmptyState, FilaDato, ListaDatos, PageHeader, StatusBadge, Tarjeta, clasesBoton } from '@/components/kit';
 import { AvisoTonal } from '@/components/kit/AvisoTonal';
 import { BarraProgreso } from '@/components/kit/BarraProgreso';
@@ -43,7 +43,10 @@ import { usePermisosFinanzas } from '@/lib/finanzas/usePermisosFinanzas';
 import { crearFormateadorMoneda } from '@/lib/utils/moneda';
 import { consumoRango, leerRango, ordenarRangos, TONO_RANGO, type RangoNumeracion } from '@/lib/finanzas/facturacionElectronica/resolucionesLogica';
 import { pasosActivacion, pasosListos, puedeSolicitarActivacion, type CampoEmisor, type EstadoServicio } from '@/lib/finanzas/facturacionElectronica/servicioLogica';
+import { MOTIVO_SIN_CUPO } from '@/lib/finanzas/facturacionElectronica/bandejaLogica';
+import { RUTA_COMPRAR_PAQUETE, type CupoFacturasVista } from '@/lib/planes/consumosPlan';
 import { cancelarEnvio, ErrorPeticion, pedirJson } from './bandeja/bandejaCliente';
+import { CupoFacturasTarjeta } from './CupoFacturasTarjeta';
 
 const RUTA_BANDEJA = '/app/finanzas/facturacion-electronica';
 const RUTA_ORGANIZACION = '/app/organizacion/informacion';
@@ -69,9 +72,13 @@ interface RespuestaConfig {
     id: string;
     document_type: string;
     created_at: string;
+    hold_reason?: string | null;
     invoice: Uno<{ number: string | null; total: number | null; currency: string | null; issue_date: string | null; customer: Uno<{ full_name: string | null; company_name: string | null }> }>;
     support_document: Uno<{ number: string | null; reference_code: string | null; total: number | null; currency: string | null; issue_date: string | null }>;
   }>;
+  /** SG-38: cupo de facturas (null si no aplica) y documentos retenidos por cupo. */
+  cupo?: CupoFacturasVista | null;
+  retenidosSinCupo?: number;
   emisor?: { faltan: CampoEmisor[]; nit: string | null; dv: number | string | null; razonSocial: string | null; correo: string | null };
 }
 type Retenido = RespuestaConfig['held'][number];
@@ -83,6 +90,7 @@ interface Props {
 
 export default function ConfiguracionServicioFE({ incrustado = false }: Props = {}) {
   const t = useTranslations('finanzasDocumentosR3.servicio');
+  const tb = useTranslations('finanzasDocumentosR3.bandeja');
   const permisos = usePermisosFinanzas();
   const moneda = useMonedaOrganizacion();
   const entero = useFormatoEntero();
@@ -453,11 +461,17 @@ export default function ConfiguracionServicioFE({ incrustado = false }: Props = 
                       <div className="flex min-w-0 flex-col">
                         <span className="truncate text-sm font-medium text-fg">{numero}</span>
                         <span className="text-xs text-fg-muted">{t('retenidos.ventaDel', { fecha: formatDate(fecha) })}</span>
+                        {r.hold_reason === MOTIVO_SIN_CUPO && <span className="text-xs text-warning-text">{tb('respuesta.retenidoSinCupo')}</span>}
                       </div>
                       <span className="hidden truncate text-sm text-fg sm:block">{cliente?.company_name || cliente?.full_name || '—'}</span>
                       <span className="hidden text-right text-sm tabular-nums text-fg sm:block">{totalDoc != null ? fmt(totalDoc) : '—'}</span>
                       <div className="flex items-center justify-end gap-1">
-                        {activo ? (
+                        {r.hold_reason === MOTIVO_SIN_CUPO ? (
+                          <Link href={RUTA_COMPRAR_PAQUETE} className={clasesBoton({ variante: 'fantasma', tamano: 'sm' })}>
+                            <ShoppingCart aria-hidden="true" className="size-4" strokeWidth={1.5} />
+                            {tb('acciones.comprarPaquete')}
+                          </Link>
+                        ) : activo ? (
                           <button
                             type="button"
                             className={clasesBoton({ variante: 'fantasma', tamano: 'sm' })}
@@ -521,6 +535,8 @@ export default function ConfiguracionServicioFE({ incrustado = false }: Props = 
               </>
             )}
           </Tarjeta>
+
+          {datos && <CupoFacturasTarjeta cupo={datos.cupo ?? null} retenidosSinCupo={datos.retenidosSinCupo ?? 0} />}
 
           <Tarjeta titulo={t('comportamiento.titulo')}>
             <div className="flex flex-col gap-4">

@@ -117,3 +117,29 @@ export function medidorFacturas(c: CupoFacturasVista): { actual: number; maximo:
 export function planSinFacturas(c: CupoFacturasVista | null): boolean {
   return !!c && c.aplica && !c.ilimitado && c.planMensual === 0;
 }
+
+/** Ancla de «Recargas y paquetes» en Organización › Plan y facturación. */
+export const ID_RECARGAS_PLAN = 'recargas-y-paquetes';
+/** «Comprar paquete» desde Facturación electrónica: Plan › Recargas y paquetes. */
+export const RUTA_COMPRAR_PAQUETE = `/app/organizacion/plan#${ID_RECARGAS_PLAN}`;
+
+export type LecturaCupoFacturas =
+  | { tipo: 'sinTope'; usadas: number }
+  | { tipo: 'sinPlan'; dePaquetes: number }
+  | { tipo: 'conTope'; quedan: number; delPlan: number; dePaquetes: number; usadas: number; maximo: number };
+
+/**
+ * Puro: qué dice la tarjeta «Cupo de facturas».
+ * - sin tope: Ultimate (ilimitado) o un plan que no hace cumplir el tope;
+ * - sinPlan: tope 0 que se hace cumplir (Esencial) → «Tu plan no incluye facturas…»
+ *   (con paquetes comprados dice cuántas quedan de paquetes);
+ * - conTope: «Te quedan N · del plan M · de paquetes P».
+ */
+export function lecturaCupoFacturas(c: CupoFacturasVista): LecturaCupoFacturas {
+  if (!c.aplica || c.ilimitado || c.planMensual == null) return { tipo: 'sinTope', usadas: c.usadasMesPlan };
+  const delPlan = Math.max(0, c.planRestante ?? c.planMensual - c.usadasMesPlan);
+  const dePaquetes = Math.max(0, c.paquetesRestante);
+  if (c.planMensual === 0 && dePaquetes === 0) return { tipo: 'sinPlan', dePaquetes };
+  const quedan = Math.max(0, c.totalRestante ?? delPlan + dePaquetes);
+  return { tipo: 'conTope', quedan, delPlan, dePaquetes, usadas: c.usadasMesPlan, maximo: c.planMensual + dePaquetes };
+}

@@ -27,11 +27,11 @@ import { useFormatoEntero, useLocaleIntl } from '@/components/kit/useIdiomaKit';
 import { useFormatDate } from '@/lib/context/OrganizationTimezoneContext';
 import { formatDateInTz } from '@/lib/utils/dateDisplay';
 import { formatoCompra } from '@/lib/organizacion/compraResumen';
-import type { CupoFacturasVista } from '@/lib/planes/consumosPlan';
+import { ID_RECARGAS_PLAN, type CupoFacturasVista } from '@/lib/planes/consumosPlan';
 import { bloquesExtras, bloquesQueSeVenden, type BloqueExtra, type PreciosExtras } from './extrasPlanLogica';
 import { DialogoCompraExtra, type OpcionExtra } from './DialogoCompraExtra';
 
-export const ID_RECARGAS = 'recargas-y-paquetes';
+export const ID_RECARGAS = ID_RECARGAS_PLAN;
 
 export interface ExtrasPlanProps {
   organizationId: number;
@@ -102,6 +102,14 @@ export function ExtrasPlan({ organizationId, puedeComprar, pedido, onPedidoChang
       vivo = false;
     };
   }, []);
+
+  // «Comprar paquete» desde Facturación electrónica llega con #recargas-y-paquetes:
+  // la tarjeta se dibuja después de leer los precios, así que se baja a ella aquí.
+  const listo = precios !== null;
+  useEffect(() => {
+    if (!listo || typeof window === 'undefined' || window.location.hash !== `#${ID_RECARGAS}`) return;
+    document.getElementById(ID_RECARGAS)?.scrollIntoView({ block: 'start' });
+  }, [listo]);
 
   // Regreso de la pasarela (?minutos=…, ?facturas=…).
   useEffect(() => {

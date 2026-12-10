@@ -34,6 +34,8 @@ import { useBranch } from '@/lib/context/BranchContext';
 import { useFormatDate } from '@/lib/context/OrganizationTimezoneContext';
 import { formatPlainDate } from '@/lib/utils/dateDisplay';
 import { ErrorPeticion, pedirJson } from '@/components/finanzas/facturacion-electronica/bandeja/bandejaCliente';
+import { CupoFacturasTarjeta } from '@/components/finanzas/facturacion-electronica/CupoFacturasTarjeta';
+import type { CupoFacturasVista } from '@/lib/planes/consumosPlan';
 import {
   TONO_RANGO,
   avisosRangos,
@@ -61,6 +63,8 @@ export function FacturacionConfigPanel() {
   const [rangos, setRangos] = useState<Rango[]>([]);
   const [puedeEditar, setPuedeEditar] = useState(false);
   const [servicio, setServicio] = useState<'active' | 'pending_activation' | 'suspended' | null>(null);
+  // SG-38: el cupo de facturas llega en la misma lectura de `GET /api/factus/config`.
+  const [cupo, setCupo] = useState<{ cupo: CupoFacturasVista | null; retenidosSinCupo: number } | null>(null);
   const [estado, setEstado] = useState<'cargando' | 'listo' | 'error' | 'sinPermiso'>('cargando');
   const [busqueda, setBusqueda] = useState('');
   const [alcance, setAlcance] = useState<'activas' | 'todas'>('activas');
@@ -72,11 +76,14 @@ export function FacturacionConfigPanel() {
     try {
       const [r, c] = await Promise.all([
         pedirJson<{ rangos: Rango[]; puedeEditar: boolean }>('/api/factus/rangos'),
-        pedirJson<{ service: { status: 'active' | 'pending_activation' | 'suspended' } }>('/api/factus/config').catch(() => null),
+        pedirJson<{ service: { status: 'active' | 'pending_activation' | 'suspended' }; cupo?: CupoFacturasVista | null; retenidosSinCupo?: number }>('/api/factus/config').catch(
+          () => null,
+        ),
       ]);
       setRangos(r.rangos ?? []);
       setPuedeEditar(!!r.puedeEditar);
       setServicio(c?.service.status ?? null);
+      setCupo({ cupo: c?.cupo ?? null, retenidosSinCupo: Number(c?.retenidosSinCupo) || 0 });
       setEstado('listo');
     } catch (e) {
       setEstado(e instanceof ErrorPeticion && (e.status === 401 || e.status === 403) ? 'sinPermiso' : 'error');
@@ -270,6 +277,8 @@ export function FacturacionConfigPanel() {
           </Link>
         </div>
       )}
+
+      {cupo && <CupoFacturasTarjeta cupo={cupo.cupo} retenidosSinCupo={cupo.retenidosSinCupo} />}
 
       {aviso && (
         <AvisoTonal

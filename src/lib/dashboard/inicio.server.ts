@@ -88,6 +88,29 @@ function argsRango(ctx: Ctx, r: RangoPeriodo, sucursal: number | null) {
 }
 
 /** ¿La persona ve esta página en su menú? (las secciones las resuelve el servidor). */
+/**
+ * SG-48 punto 6: memo por instancia (20 s, clave usuario + organización) del menú
+ * visible, SOLO para decidir los enlaces «Ir» / «Ver ventas» de ventas, tienda
+ * web y primeros pasos: antes se leía 3 veces por carga del inicio (3 consultas
+ * + capacidades cada vez). No se usa para decidir qué datos se calculan ni para
+ * autorizar: eso sigue leyendo en cada petición (módulos y permisos del servidor).
+ */
+const MEMO_SECCIONES_MS = 20_000;
+const memoSecciones = new Map<string, { vence: number; valor: Promise<Awaited<ReturnType<typeof seccionesVisiblesServidor>>> }>();
+function seccionesParaEnlaces(ctx: Ctx): Promise<Awaited<ReturnType<typeof seccionesVisiblesServidor>>> {
+  const clave = `${ctx.userId}:${ctx.organizationId}`;
+  const ahora = Date.now();
+  const guardado = memoSecciones.get(clave);
+  if (guardado && guardado.vence > ahora) return guardado.valor;
+  if (memoSecciones.size > 500) memoSecciones.clear();
+  const valor = seccionesVisiblesServidor(ctx).catch(() => {
+    memoSecciones.delete(clave);
+    return [];
+  });
+  memoSecciones.set(clave, { vence: ahora + MEMO_SECCIONES_MS, valor });
+  return valor;
+}
+
 function paginaVisible(secciones: Awaited<ReturnType<typeof seccionesVisiblesServidor>>, href: string): boolean {
   return secciones.some((s) => s.modulos.some((m) => m.paginas.some((p) => p.href === href)));
 }
@@ -142,7 +165,7 @@ const PAGINA_VENTAS = '/app/pos/ventas';
 export async function ventasDelPeriodo(ctx: Ctx, rango: RangoPeriodo, sucursal: number | null): Promise<VentasPeriodo> {
   const [res, secciones] = await Promise.all([
     ctx.supabase.rpc('fn_inicio_ventas_periodo', argsRango(ctx, rango, sucursal)),
-    seccionesVisiblesServidor(ctx).catch(() => []),
+    seccionesParaEnlaces(ctx),
   ]);
   if (res.error) throw errorRpc('fn_inicio_ventas_periodo', res.error);
   const r = res.data as Omit<VentasPeriodo, 'sucursales' | 'hrefVentas'>;
@@ -190,7 +213,7 @@ const PAGINA_ANALITICA_WEB = RUTA_ANALITICA_SITIO_WEB;
 export async function tiendaWeb(ctx: Ctx, rango: RangoPeriodo, sucursal: number | null): Promise<TiendaWeb> {
   const [res, secciones] = await Promise.all([
     ctx.supabase.rpc('fn_inicio_tienda_web', argsRango(ctx, rango, sucursal)),
-    seccionesVisiblesServidor(ctx).catch(() => []),
+    seccionesParaEnlaces(ctx),
   ]);
   if (res.error) throw errorRpc('fn_inicio_tienda_web', res.error);
   const visible = paginaVisible(secciones, PAGINA_PEDIDOS_ONLINE);
@@ -279,7 +302,7 @@ export async function primerosPasos(ctx: Ctx): Promise<PrimerosPasos> {
       if (a.error) throw errorRpc('inventory_adjustments', a.error);
       return (a.data ?? []).length > 0;
     })(),
-    seccionesVisiblesServidor(ctx).catch(() => []),
+    seccionesParaEnlaces(ctx),
   ]);
   return armarPrimerosPasos(
     { modulos, sucursales, miembros, productos, impuestos, clientes, inventarioInicial },

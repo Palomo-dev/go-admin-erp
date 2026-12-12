@@ -501,6 +501,14 @@ export const createSupabaseClient = () => {
                 console.warn('🚫 [AUTH] Refresh token inválido detectado, activando bloqueo anti-bucle');
               }
 
+              // 12-dic-2026: un 429 del refresh también bloquea 60 s. El límite de
+              // Supabase es por IP: seguir pidiendo refresh tras un 429 prolonga el
+              // bloqueo y cierra la sesión de las demás pestañas y equipos de la red.
+              if (response.status === 429 && isTokenRefreshRequest && typeof window !== 'undefined') {
+                console.warn('🚫 [AUTH] 429 en el refresh: bloqueo anti-bucle de 60 s');
+                blockRefresh();
+              }
+
               if (response.status === 429 && retriesLeft > 0 && !isAuthRequest) {
                 console.log(`Límite de solicitudes alcanzado, reintentando en ${delay}ms (${retriesLeft} intentos restantes)`);
                 await new Promise(res => setTimeout(res, delay));

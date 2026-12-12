@@ -294,20 +294,44 @@ export function adoptarSesionRotada(clave: string, copia: CopiaSesion): void {
  *   puede saber cuál se envió → «limpiar» + bloqueo de 60 s (protección de
  *   septiembre contra el bucle 400/429).
  */
+/**
+ * Anti-bucle de la adopción (QA 12-dic-2026). En producción (master con
+ * a72bb4db9) el bloque 400 adoptaba sin bloquear, y un 400 con el MISMO token
+ * viejo se repetía cada ~2 s: 2.919 «Already Used» y 37.852 429
+ * «over_request_rate_limit» desde una IP el 11-dic (18:57–20:32, Bogotá). El
+ * límite de Supabase es por IP, así que los 429 cerraban también las demás
+ * pestañas y equipos de esa red. Regla: como mucho UNA adopción por ventana;
+ * cualquier 400 dentro de la ventana después de adoptar se trata como token
+ * inválido (borrar + bloqueo de 60 s, como desde septiembre).
+ */
+export const VENTANA_ADOPCION_MS = 60_000;
+/** La sesión adoptada debe vivir al menos esto (el SDK 2.69.1 renueva 90 s antes de vencer). */
+export const VIDA_MINIMA_ADOPCION_MS = 120_000;
+let ultimaAdopcionMs = 0;
+/** Solo para tests. */
+export function reiniciarAntiBucleAdopcion(): void {
+  ultimaAdopcionMs = 0;
+}
+
 export async function decidirRefresh400(
   clave: string,
   cuerpoPeticion: unknown,
   bloquear: () => void,
   opciones: OpcionesDecision = {},
 ): Promise<DecisionRefresh400> {
+  const ahora = Date.now();
+  const adopcionReciente = ultimaAdopcionMs > 0 && ahora - ultimaAdopcionMs < VENTANA_ADOPCION_MS;
   const enviado = refreshTokenEnviado(cuerpoPeticion);
   let copia: CopiaSesion | null = null;
-  try {
-    copia = await esperarSesionMasNueva(clave, enviado, opciones);
-  } catch {
-    copia = null;
+  if (!adopcionReciente) {
+    try {
+      copia = await esperarSesionMasNueva(clave, enviado, opciones);
+    } catch {
+      copia = null;
+    }
   }
-  if (copia) {
+  if (copia && expira(copia.sesion) * 1000 - Date.now() > VIDA_MINIMA_ADOPCION_MS) {
+    ultimaAdopcionMs = Date.now();
     adoptarSesionRotada(clave, copia);
     return { accion: 'adoptar', copia };
   }

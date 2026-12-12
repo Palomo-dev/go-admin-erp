@@ -8,6 +8,7 @@
 import {
   copiaMasNueva,
   decidirRefresh400,
+  reiniciarAntiBucleAdopcion,
   haySesionMasNueva,
   leerCopiasSesion,
   refreshTokenEnviado,
@@ -27,6 +28,7 @@ function borrarCookies() {
 }
 
 beforeEach(() => {
+  reiniciarAntiBucleAdopcion();
   localStorage.clear();
   sessionStorage.clear();
   borrarCookies();
@@ -156,14 +158,42 @@ describe('bloque 400 del interceptor', () => {
     expect(localStorage.getItem(CLAVE)).toBeNull();
   });
 
-  it('no se forma bucle: adoptar varias veces deja la misma sesión rotada', async () => {
-    localStorage.setItem(CLAVE, sesion('rotado'));
+  it('no se forma bucle: solo UNA adopción por minuto; los 400 siguientes limpian y bloquean (bucle del 11-dic)', async () => {
     const bloquear = jest.fn();
-    for (let i = 0; i < 3; i++) {
-      const d = await decidirRefresh400(CLAVE, cuerpo('viejo'), bloquear, { esperaMs: 100, pasoMs: 50 });
-      expect(d.accion).toBe('adoptar');
-    }
+    localStorage.setItem(CLAVE, sesion('rotado'));
+    const d1 = await decidirRefresh400(CLAVE, cuerpo('viejo'), bloquear, { esperaMs: 100, pasoMs: 50 });
+    expect(d1.accion).toBe('adoptar');
     expect(bloquear).not.toHaveBeenCalled();
-    expect(JSON.parse(localStorage.getItem(CLAVE)!).refresh_token).toBe('rotado');
+    for (let i = 0; i < 3; i++) {
+      localStorage.setItem(CLAVE, sesion('rotado'));
+      const d = await decidirRefresh400(CLAVE, cuerpo('viejo'), bloquear, { esperaMs: 100, pasoMs: 50 });
+      expect(d.accion).toBe('limpiar');
+    }
+    expect(bloquear).toHaveBeenCalledTimes(3);
+    expect(localStorage.getItem(CLAVE)).toBeNull();
   });
+
+  it('pasada la ventana de 60 s se puede volver a adoptar', async () => {
+    const real = Date.now;
+    const t0 = real();
+    try {
+      localStorage.setItem(CLAVE, sesion('rotado'));
+      Date.now = () => t0;
+      expect((await decidirRefresh400(CLAVE, cuerpo('viejo'), jest.fn(), { esperaMs: 50, pasoMs: 10 })).accion).toBe('adoptar');
+      Date.now = () => t0 + 61_000;
+      localStorage.setItem(CLAVE, sesion('rotado2'));
+      expect((await decidirRefresh400(CLAVE, cuerpo('rotado'), jest.fn(), { esperaMs: 50, pasoMs: 10 })).accion).toBe('adoptar');
+    } finally {
+      Date.now = real;
+    }
+  });
+
+  it('no adopta una sesión que vence en menos de 2 min (el SDK la volvería a renovar enseguida)', async () => {
+    localStorage.setItem(CLAVE, sesion('rotado', 60));
+    const bloquear = jest.fn();
+    const d = await decidirRefresh400(CLAVE, cuerpo('viejo'), bloquear, { esperaMs: 50, pasoMs: 10 });
+    expect(d.accion).toBe('limpiar');
+    expect(bloquear).toHaveBeenCalledTimes(1);
+  });
+
 });

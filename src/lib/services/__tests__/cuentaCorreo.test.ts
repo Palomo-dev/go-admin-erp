@@ -57,6 +57,8 @@ describe('correo operativo según la cuenta', () => {
         return {
           select() { return this; },
           eq() { return this; },
+          in() { return this; },
+          not() { return this; },
           order() { return this; },
           limit() { return this; },
           maybeSingle: async () => ({ data: null, error: { message: 'timeout' } }),
@@ -72,6 +74,8 @@ describe('correo operativo según la cuenta', () => {
         return {
           select() { return this; },
           eq() { return this; },
+          in() { return this; },
+          not() { return this; },
           order() { return this; },
           limit() { return this; },
           maybeSingle: async () => (
@@ -98,11 +102,17 @@ function baseAnotada(opts: {
   const consultas: string[] = [];
   const db = {
     from(tabla: string) {
-      const filtro: { en?: number[]; igual?: number } = {};
+      const filtro: { en?: number[]; igual?: number; estados?: string[] } = {};
       const constructor = {
         select() { return constructor; },
-        in(_columna: string, valores: number[]) { filtro.en = valores; return constructor; },
+        in(columna: string, valores: unknown[]) {
+          // «status in (…)» es el filtro de vigentes; «organization_id/id in (…)» es el lote.
+          if (columna === 'status') filtro.estados = valores as string[];
+          else filtro.en = valores as number[];
+          return constructor;
+        },
         eq(_columna: string, valor: number) { filtro.igual = valor; return constructor; },
+        not() { return constructor; },
         order() { return constructor; },
         limit() { return constructor; },
         // Una por una (`veredictoCorreoOperativo`).
@@ -113,6 +123,7 @@ function baseAnotada(opts: {
           }
           const propias = opts.suscripciones
             .filter((s) => s.organization_id === filtro.igual)
+            .filter((s) => !filtro.estados || filtro.estados.includes(s.status))
             .sort((a, b) => b.created_at.localeCompare(a.created_at));
           return { data: propias[0] ?? null, error: null };
         },
@@ -140,6 +151,8 @@ describe('veredictosCorreoOperativo (por lote)', () => {
     { id: 121, status: 'active' },
     { id: 122, status: 'suspended' },
     { id: 123, status: 'active' },
+    { id: 124, status: 'active' },
+    { id: 125, status: 'active' },
   ];
   const suscripciones = [
     // 120: la más reciente está al día, aunque la anterior se canceló.
@@ -150,6 +163,11 @@ describe('veredictosCorreoOperativo (por lote)', () => {
     // 122: suspendida, con suscripción activa.
     { organization_id: 122, status: 'active', created_at: '2026-09-01T00:00:00Z' },
     // 123: sin suscripción.
+    // 124 (caso SG-46): una fila cancelada MÁS NUEVA que la vigente no debe cortar el correo.
+    { organization_id: 124, status: 'trialing', trial_end: '2028-01-04T00:00:00Z', created_at: '2026-11-03T00:00:00Z' },
+    { organization_id: 124, status: 'canceled', created_at: '2026-11-28T00:00:00Z' },
+    // 125: solo una cancelada y ninguna vigente: sigue sin correo operativo.
+    { organization_id: 125, status: 'canceled', created_at: '2026-11-28T00:00:00Z' },
   ];
 
   test('dos consultas para todas las organizaciones y el mismo veredicto que una por una', async () => {
@@ -166,6 +184,17 @@ describe('veredictosCorreoOperativo (por lote)', () => {
 
     // Igual que preguntar una por una.
     for (const id of ids) {
+      const una = baseAnotada({ organizaciones, suscripciones });
+      await expect(veredictoCorreoOperativo(una.db as never, id, AHORA)).resolves.toEqual(veredictos.get(id));
+    }
+  });
+
+  test('SG-46: la cancelada más nueva no tapa a la vigente; sin ninguna vigente sigue cancelada (lote y una por una)', async () => {
+    const lote = baseAnotada({ organizaciones, suscripciones });
+    const veredictos = await veredictosCorreoOperativo(lote.db as never, [124, 125], AHORA);
+    expect(veredictos.get(124)).toEqual({ enviar: true });
+    expect(veredictos.get(125)).toEqual({ enviar: false, motivo: 'suscripcion_cancelada' });
+    for (const id of [124, 125]) {
       const una = baseAnotada({ organizaciones, suscripciones });
       await expect(veredictoCorreoOperativo(una.db as never, id, AHORA)).resolves.toEqual(veredictos.get(id));
     }

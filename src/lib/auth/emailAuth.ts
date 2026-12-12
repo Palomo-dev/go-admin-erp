@@ -1,5 +1,6 @@
 import { supabase, signInWithEmail } from '@/lib/supabase/config';
 import { codigoDeErrorAuth, type CodigoErrorLogin } from '@/lib/auth/codigosAcceso';
+import { elegirSuscripcionVigente } from '@/lib/subscriptions/suscripcionVigente';
 
 /**
  * Inicio de sesión con correo y contraseña (acceso v3, docs/design/AUTH-ACCESO-V2.md
@@ -125,6 +126,8 @@ export async function getUserOrganizations(userId: string): Promise<Organizacion
         subscriptions(
           plan_id,
           status,
+          created_at,
+          updated_at,
           plans(
             id,
             name
@@ -140,7 +143,7 @@ export async function getUserOrganizations(userId: string): Promise<Organizacion
     throw new Error('organizaciones');
   }
 
-  type Suscripcion = { plan_id?: number | null; status?: string | null; plans?: { id?: number; name?: string } | null };
+  type Suscripcion = { plan_id?: number | null; status?: string | null; created_at?: string | null; updated_at?: string | null; plans?: { id?: number; name?: string } | null };
   type Miembro = {
     organization_id: number;
     role_id?: number;
@@ -156,7 +159,8 @@ export async function getUserOrganizations(userId: string): Promise<Organizacion
 
   return ((ownedOrgs || []) as unknown as Miembro[]).map((member) => {
     const subscriptions = member.organizations?.subscriptions || [];
-    const activeSub = subscriptions.find((s) => s.status === 'active') || subscriptions[0];
+    // La que rige (como fn_plan_vigente), no «la primera» ni solo «active» (SG-46).
+    const activeSub = elegirSuscripcionVigente(subscriptions);
     return {
       id: member.organizations?.id || member.organization_id,
       name: member.organizations?.name || '—',

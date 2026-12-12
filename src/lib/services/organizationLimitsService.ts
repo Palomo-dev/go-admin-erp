@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { leerSuscripcionVigente } from '@/lib/subscriptions/suscripcionVigente';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -19,11 +20,12 @@ export async function getOrganizationUserLimits(organizationId: number): Promise
   });
 
   // Obtener límite del plan
-  const { data: planData, error: planError } = await supabase
-    .from('subscriptions')
-    .select('plans(max_users)')
-    .eq('organization_id', organizationId)
-    .single();
+  // La suscripción que rige (como fn_plan_vigente). Antes `.single()` fallaba con dos filas (SG-46).
+  const { data: planData, error: planError } = await leerSuscripcionVigente<{ plans: unknown }>(
+    supabase,
+    organizationId,
+    'plans(max_users)'
+  );
 
   if (planError) {
     console.error('Error getting plan limits:', planError);

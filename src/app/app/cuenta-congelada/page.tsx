@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase/config';
+import { leerSuscripcionVigente } from '@/lib/subscriptions/suscripcionVigente';
 import SubscriptionPlanSelector from '@/components/subscription/SubscriptionPlanSelector';
 import {
   LockClosedIcon,
@@ -76,13 +77,12 @@ export default function CuentaCongeladaPage() {
 
           // Verificar estado de suscripción: si está activa o trial vigente, redirigir a /app/inicio
           if (org.status === 'active') {
-            const { data: sub } = await supabase
-              .from('subscriptions')
-              .select('status, trial_end, current_period_end')
-              .eq('organization_id', org.id)
-              .order('created_at', { ascending: false })
-              .limit(1)
-              .maybeSingle();
+            // La que rige (como fn_plan_vigente), no una cancelada más nueva (SG-46).
+            const { data: sub } = await leerSuscripcionVigente<{
+              status: string;
+              trial_end: string | null;
+              current_period_end: string | null;
+            }>(supabase, org.id, 'status, trial_end, current_period_end');
 
             if (sub) {
               const now = new Date();

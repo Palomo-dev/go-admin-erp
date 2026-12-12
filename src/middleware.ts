@@ -17,6 +17,7 @@ import { moduloDeRuta, paginaDeRuta } from '@/lib/navigation/rutasModulos';
 import { bloqueoGate, urlReescritura, type BloqueoGate } from '@/lib/organizacion/accesoModulo';
 import { reportarSentryServidor } from '@/lib/monitoring/sentryServidor';
 import { motivoCookieCorrupta } from '@/lib/auth/motivoCookieCorrupta';
+import { FILTRO_VIGENTE_REST, ORDEN_SUSCRIPCION_RECIENTE_REST } from '@/lib/subscriptions/suscripcionVigente';
 
 const ACTIVITY_UPDATE_INTERVAL = 10 * 60 * 1000; // 10 minutos
 // La marca solo evita un UPDATE por petición. Si la cookie dura 10 minutos,
@@ -821,18 +822,29 @@ async function checkOrgAndSubscriptionStatus(ctx: GateContext, pathname: string)
     return NextResponse.redirect(redirectUrl);
   }
 
-  // Caso 2: Verificar suscripcion (la mas reciente)
-  const subs = await edgeSelect<{
+  // Caso 2: Verificar suscripcion. Misma regla que fn_plan_vigente (SG-46): la mas reciente
+  // active/trialing/past_due; solo si no hay ninguna, la mas reciente de cualquier estado.
+  // Una fila cancelada mas nueva que la vigente NO congela la cuenta.
+  const columnasSub = 'select=status,trial_end,current_period_end,stripe_subscription_id,stripe_customer_id';
+  type FilaSubMw = {
     status: string;
     trial_end: string | null;
     current_period_end: string | null;
     stripe_subscription_id: string | null;
     stripe_customer_id: string | null;
-  }>(
-    `subscriptions?select=status,trial_end,current_period_end,stripe_subscription_id,stripe_customer_id` +
-      `&organization_id=eq.${orgId}&order=created_at.desc&limit=1`,
-    { deadline: ctx.deadline, accessToken: ctx.accessToken }
+  };
+  const opcionesSub = { deadline: ctx.deadline, accessToken: ctx.accessToken };
+  let subs = await edgeSelect<FilaSubMw>(
+    `subscriptions?${columnasSub}&organization_id=eq.${orgId}&${FILTRO_VIGENTE_REST}&${ORDEN_SUSCRIPCION_RECIENTE_REST}&limit=1`,
+    opcionesSub
   );
+  // null = consulta fallida (se permite, como antes); [] = no hay vigente: se mira la mas reciente de cualquier estado.
+  if (subs && subs.length === 0) {
+    subs = await edgeSelect<FilaSubMw>(
+      `subscriptions?${columnasSub}&organization_id=eq.${orgId}&${ORDEN_SUSCRIPCION_RECIENTE_REST}&limit=1`,
+      opcionesSub
+    );
+  }
 
   if (!subs || subs.length === 0) return null; // Sin suscripcion registrada: se maneja client-side
   const subData = subs[0];

@@ -23,6 +23,7 @@ import { NextResponse } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { withOrg } from '@/lib/utils/orgContext';
 import { getServiceClient } from '@/lib/supabase/server-service';
+import { leerSuscripcionVigente } from '@/lib/subscriptions/suscripcionVigente';
 import { leerCupoPlan, type UsoCupo } from '@/lib/services/cupoPlanService';
 import { estadoVisibleDeSuscripcion, MONEDA_PLAN_SAAS, precioPlanSaas } from '@/lib/organizacion/plan';
 
@@ -39,6 +40,19 @@ interface PlanFila {
   max_users: number | null;
   max_branches: number | null;
   ai_credits_monthly: number | null;
+}
+
+/** Fila de la suscripción que rige (columnas que lee esta ruta). */
+interface FilaSuscripcionPlan {
+  status: string | null;
+  trial_start: string | null;
+  trial_end: string | null;
+  current_period_end: string | null;
+  billing_period: string | null;
+  cancel_at_period_end: boolean | null;
+  stripe_subscription_id: string | null;
+  stripe_customer_id: string | null;
+  plans: PlanFila | PlanFila[] | null;
 }
 
 const DIA = 24 * 60 * 60 * 1000;
@@ -90,15 +104,12 @@ export const GET = withOrg(async (ctx) => {
   const servicio = getServiceClient();
 
   const [suscripcion, cupoPlan, ia, cupoIa, renovacionIa] = await Promise.all([
-    servicio
-      .from('subscriptions')
-      .select(
-        'status, trial_start, trial_end, current_period_end, billing_period, cancel_at_period_end, stripe_subscription_id, stripe_customer_id, plans(name, code, price_usd_month, price_usd_year, trial_days, max_users, max_branches, ai_credits_monthly)'
-      )
-      .eq('organization_id', org)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle(),
+    // La suscripción que rige (como fn_plan_vigente), no una cancelada más nueva (SG-46).
+    leerSuscripcionVigente<FilaSuscripcionPlan>(
+      servicio,
+      org,
+      'status, trial_start, trial_end, current_period_end, billing_period, cancel_at_period_end, stripe_subscription_id, stripe_customer_id, plans(name, code, price_usd_month, price_usd_year, trial_days, max_users, max_branches, ai_credits_monthly)'
+    ),
     leerCupoPlan(servicio, org).catch((err: unknown) => {
       console.error('[api/me/plan] fn_cupo_plan', err instanceof Error ? err.message : err);
       return undefined;

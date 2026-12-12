@@ -21,8 +21,12 @@ import { aplicarReembolsoComision, registrarComisionExtra } from '@/lib/stripe/c
 import { vendedorDeOrg, type TipoCargoExtra } from '@/lib/stripe/clienteStripeOrg'
 import { esFacturaComisionWeb, liberarComisionWebAnulada, marcarComisionWebPagada } from '@/lib/stripe/comisionWeb.server'
 import { periodoSuscripcionISO } from '@/lib/stripe/periodoSuscripcion'
+import { leerSuscripcionVigente } from '@/lib/subscriptions/suscripcionVigente'
 import { avisoEventoIgnorado, protegerGratisVigente, type SuscripcionLocal } from '@/lib/stripe/protegerGratisVigente'
 import type Stripe from 'stripe'
+
+/** Fila local de suscripción que el webhook actualiza (columnas que lee al buscarla). */
+type SuscripcionExistente = SuscripcionLocal & { id: string }
 
 /** Campos de la factura de Stripe que se leen (en las versiones nuevas de la API ya no están todos tipados). */
 type FacturaStripe = {
@@ -381,13 +385,29 @@ async function updateSubscriptionInDatabase(
         planId = planData?.id || null
       }
 
-      // Buscar suscripción existente por organization_id o stripe_subscription_id
-      const { data: existingSub } = await supabase
+      // Buscar la fila a actualizar (SG-46). Antes: .or(organization_id, stripe_subscription_id).limit(1).single(),
+      // sin orden: con dos filas (p. ej. año gratis + Stripe) `.single()` fallaba, `existingSub` quedaba
+      // nulo y se insertaba una fila nueva, o se escribía sobre la fila equivocada.
+      //   1) la fila con ese stripe_subscription_id exacto (si hubiera varias, la más reciente);
+      //   2) respaldo: la suscripción que rige a la organización (como fn_plan_vigente: la más reciente
+      //      active/trialing/past_due; si no hay, la más reciente de cualquier estado).
+      // Si la lectura falla, se lanza: el webhook responde 500 y Stripe reintenta (no se inserta a ciegas).
+      const columnasExistente = 'id, status, trial_end, current_period_end, metadata'
+      const { data: porStripeId, error: errorPorStripeId } = await supabase
         .from('subscriptions')
-        .select('id, status, trial_end, current_period_end, metadata')
-        .or(`organization_id.eq.${organizationId},stripe_subscription_id.eq.${subscription.id}`)
+        .select(columnasExistente)
+        .eq('stripe_subscription_id', subscription.id)
+        .order('created_at', { ascending: false })
+        .order('updated_at', { ascending: false })
         .limit(1)
-        .single()
+        .maybeSingle()
+      if (errorPorStripeId) throw new Error(`No se pudo buscar la suscripción ${subscription.id}: ${errorPorStripeId.message}`)
+      let existingSub: SuscripcionExistente | null = (porStripeId as SuscripcionExistente | null) ?? null
+      if (!existingSub) {
+        const respaldo = await leerSuscripcionVigente<SuscripcionExistente>(supabase, organizationId, columnasExistente)
+        if (respaldo.error) throw new Error(`No se pudo buscar la suscripción de la organización ${organizationId}: ${respaldo.error.message}`)
+        existingSub = respaldo.data
+      }
 
       const subscriptionData = {
         organization_id: organizationId,

@@ -16,6 +16,7 @@ import { NextResponse } from 'next/server';
 import { getServerUserClient } from '@/lib/supabase/server-user';
 import { getServiceClient } from '@/lib/supabase/server-service';
 import { isOrgAdminLike } from '@/lib/utils/orgAdmin';
+import { elegirSuscripcionVigentePorOrganizacion } from '@/lib/subscriptions/suscripcionVigente';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,6 +41,8 @@ interface SuscripcionFila {
   organization_id: number;
   status: string | null;
   created_at: string;
+  updated_at: string | null;
+  plan_id: number | null;
   plans: { name: string | null; code: string | null } | null;
 }
 
@@ -69,18 +72,17 @@ export async function GET() {
   const membresias = ((data ?? []) as unknown as MembresiaFila[]).filter((m) => m.organizations);
   const ids = membresias.map((m) => m.organization_id);
 
-  const suscripciones = new Map<number, SuscripcionFila>();
+  let suscripciones = new Map<number, SuscripcionFila>();
   if (ids.length > 0) {
     const { data: subs, error: errorSubs } = await getServiceClient()
       .from('subscriptions')
-      .select('organization_id, status, created_at, plans(name, code)')
+      .select('organization_id, status, created_at, updated_at, plan_id, plans(name, code)')
       .in('organization_id', ids)
       .order('created_at', { ascending: false });
     if (errorSubs) console.warn('[api/me/organizaciones] suscripciones', errorSubs.message);
-    // La más reciente de cada organización (vienen ordenadas de más nueva a más vieja).
-    for (const s of (subs ?? []) as unknown as SuscripcionFila[]) {
-      if (!suscripciones.has(s.organization_id)) suscripciones.set(s.organization_id, s);
-    }
+    // La que rige en cada organización (como fn_plan_vigente): la más reciente activa, en prueba o con
+    // pago pendiente; si no hay, la más reciente. Una cancelada más nueva no tapa a la vigente (SG-46).
+    suscripciones = elegirSuscripcionVigentePorOrganizacion((subs ?? []) as unknown as SuscripcionFila[]);
   }
 
   const organizaciones = membresias

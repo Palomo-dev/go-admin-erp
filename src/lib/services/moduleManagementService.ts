@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase/config';
+import { leerSuscripcionVigente } from '@/lib/subscriptions/suscripcionVigente';
 import { MODULE_PAGES } from '@/lib/config/modulePages';
 import { canonicalModuleCode } from '@/lib/config/moduleAliases';
 import { opcionalesActivos } from '@/lib/organizacion/modulos';
@@ -171,7 +172,7 @@ export const moduleManagementService = {
     ] = await Promise.all([
       supabaseClient.from('organizations').select('id, name').eq('id', organizationId).single(),
       supabaseClient.rpc('get_current_plan', { org_id: organizationId }),
-      supabaseClient.from('subscriptions').select('metadata').eq('organization_id', organizationId).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+      leerSuscripcionVigente<{ metadata: { custom_config?: Record<string, number | undefined> } | null }>(supabaseClient, organizationId, 'metadata'),
       supabaseClient.from('organization_modules')
         .select('module_code, is_active, modules!inner(*)')
         .eq('organization_id', organizationId)

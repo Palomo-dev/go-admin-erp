@@ -29,6 +29,7 @@ import { hasOrgAdminOrPermission } from '@/lib/utils/orgContext';
 import { isOrgAdminLike } from '@/lib/utils/orgAdmin';
 import { OrgContextError } from '@/lib/utils/orgContextError';
 import { getServiceClient } from '@/lib/supabase/server-service';
+import { leerSuscripcionVigente } from '@/lib/subscriptions/suscripcionVigente';
 import { moduleManagementService } from '@/lib/services/moduleManagementService';
 import { getOrganizationTimezone } from '@/lib/services/organizationTimezoneService';
 import { toPlainDate } from '@/lib/utils/dateDisplay';
@@ -129,15 +130,13 @@ async function leerCargo(ctx: Ctx): Promise<CargoLeido> {
   };
 }
 
-/** Plan vigente de la organización (la suscripción más reciente). */
+/** Plan vigente de la organización (la suscripción que rige, como fn_plan_vigente; SG-46). */
 async function leerPlanActual(servicio: SupabaseClient, org: number): Promise<PlanModulos | null> {
-  const { data, error } = await servicio
-    .from('subscriptions')
-    .select('plans(code, name, max_modules, price_cop_month, is_active, is_custom_enterprise, module_config)')
-    .eq('organization_id', org)
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  const { data, error } = await leerSuscripcionVigente<unknown>(
+    servicio,
+    org,
+    'plans(code, name, max_modules, price_cop_month, is_active, is_custom_enterprise, module_config)'
+  );
   if (error) throw new Error(`No se pudo leer el plan: ${error.message}`);
   const plan = (data as { plans?: PlanModulos | PlanModulos[] | null } | null)?.plans;
   return (Array.isArray(plan) ? plan[0] : plan) ?? null;

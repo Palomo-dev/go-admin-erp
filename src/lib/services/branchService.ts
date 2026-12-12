@@ -107,23 +107,28 @@ export const branchService = {
   async getAccessibleBranches(
     organizationId: number
   ): Promise<{ branches: Branch[]; canSelectAll: boolean }> {
-    const all = await this.getBranches(organizationId);
+    // SG-48: sucursales y membresía en paralelo, y el usuario de la sesión ya
+    // cargada (getSession, local) en vez de auth.getUser() (viaje de red). Esto
+    // solo decide qué se DIBUJA en el selector: el acceso real lo siguen
+    // validando el servidor y RLS.
+    const [all, member] = await Promise.all([
+      this.getBranches(organizationId),
+      (async () => {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const userId = sessionData?.session?.user?.id;
+        if (!userId) return null;
+        const { data } = await supabase
+          .from('organization_members')
+          .select('id, role_id, is_super_admin')
+          .eq('user_id', userId)
+          .eq('organization_id', organizationId)
+          .eq('is_active', true)
+          .maybeSingle();
+        return data;
+      })(),
+    ]);
 
-    const { data: userData } = await supabase.auth.getUser();
-    const userId = userData?.user?.id;
-    if (!userId) {
-      return { branches: all, canSelectAll: all.length > 1 };
-    }
-
-    const { data: member } = await supabase
-      .from('organization_members')
-      .select('id, role_id, is_super_admin')
-      .eq('user_id', userId)
-      .eq('organization_id', organizationId)
-      .eq('is_active', true)
-      .maybeSingle();
-
-    // Sin membresía activa: no restringimos (fail-open de UX)
+    // Sin sesión o sin membresía activa: no restringimos (fail-open de UX, igual que antes)
     if (!member) {
       return { branches: all, canSelectAll: all.length > 1 };
     }

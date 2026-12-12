@@ -241,10 +241,17 @@ const MODULOS_BASE = ['clientes', 'organizations', 'roles', 'configuracion'];
 export async function primerosPasos(ctx: Ctx): Promise<PrimerosPasos> {
   const org = ctx.organizationId;
   const db = ctx.supabase;
-  const contar = async (q: PromiseLike<{ count: number | null; error: { message?: string; code?: string } | null }>, etiqueta: string) => {
+  // «Existe al menos uno» en vez de conteos exactos (SG-48): armarPrimerosPasos
+  // solo compara «> 0» (y «miembros > 1»), así que basta traer hasta 1 o 2
+  // ids. Con count exact la base recorría todas las filas (p. ej. 10 mil
+  // clientes con la política RLS por fila); con limit es inmediato.
+  const existen = async (
+    q: PromiseLike<{ data: unknown[] | null; error: { message?: string; code?: string } | null }>,
+    etiqueta: string,
+  ) => {
     const r = await q;
     if (r.error) throw errorRpc(etiqueta, r.error);
-    return r.count ?? 0;
+    return (r.data ?? []).length;
   };
   const alguno = async (tabla: string) => {
     const r = await db.from(tabla).select('id').eq('organization_id', org).limit(1);
@@ -252,16 +259,17 @@ export async function primerosPasos(ctx: Ctx): Promise<PrimerosPasos> {
     return (r.data ?? []).length > 0;
   };
   const [modulos, sucursales, miembros, productos, impuestos, clientes, movimientos, inventarioInicial, secciones] = await Promise.all([
-    contar(
-      db.from('organization_modules').select('id', { count: 'exact', head: true }).eq('organization_id', org).eq('is_active', true)
-        .not('module_code', 'in', `(${MODULOS_BASE.join(',')})`),
+    existen(
+      db.from('organization_modules').select('id').eq('organization_id', org).eq('is_active', true)
+        .not('module_code', 'in', `(${MODULOS_BASE.join(',')})`).limit(1),
       'organization_modules',
     ),
-    contar(db.from('branches').select('id', { count: 'exact', head: true }).eq('organization_id', org), 'branches'),
-    contar(db.from('organization_members').select('id', { count: 'exact', head: true }).eq('organization_id', org).eq('is_active', true), 'organization_members'),
-    contar(db.from('products').select('id', { count: 'exact', head: true }).eq('organization_id', org).eq('status', 'active'), 'products'),
-    contar(db.from('organization_taxes').select('id', { count: 'exact', head: true }).eq('organization_id', org), 'organization_taxes'),
-    contar(db.from('customers').select('id', { count: 'exact', head: true }).eq('organization_id', org), 'customers'),
+    existen(db.from('branches').select('id').eq('organization_id', org).limit(1), 'branches'),
+    // Límite 2: el paso «equipo» exige más de un miembro activo.
+    existen(db.from('organization_members').select('id').eq('organization_id', org).eq('is_active', true).limit(2), 'organization_members'),
+    existen(db.from('products').select('id').eq('organization_id', org).eq('status', 'active').limit(1), 'products'),
+    existen(db.from('organization_taxes').select('id').eq('organization_id', org).limit(1), 'organization_taxes'),
+    existen(db.from('customers').select('id').eq('organization_id', org).limit(1), 'customers'),
     Promise.all(['sales', 'invoice_sales', 'stock_movements', 'reservations'].map(alguno)).then((r) => r.some(Boolean)),
     (async () => {
       const r = await db.from('stock_movements').select('id').eq('organization_id', org).eq('source', 'initial').limit(1);

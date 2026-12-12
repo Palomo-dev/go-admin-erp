@@ -173,6 +173,18 @@ describe('bloque 400 del interceptor', () => {
     expect(localStorage.getItem(CLAVE)).toBeNull();
   });
 
+  it('la ventana sobrevive a una recarga de la pestaña (sessionStorage)', async () => {
+    localStorage.setItem(CLAVE, sesion('rotado'));
+    expect((await decidirRefresh400(CLAVE, cuerpo('viejo'), jest.fn(), { esperaMs: 50, pasoMs: 10 })).accion).toBe('adoptar');
+    jest.resetModules();
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const recargado = require('../sesionCompartida') as typeof import('../sesionCompartida');
+    localStorage.setItem(CLAVE, sesion('rotado'));
+    const bloquear = jest.fn();
+    expect((await recargado.decidirRefresh400(CLAVE, cuerpo('viejo'), bloquear, { esperaMs: 50, pasoMs: 10 })).accion).toBe('limpiar');
+    expect(bloquear).toHaveBeenCalledTimes(1);
+  });
+
   it('pasada la ventana de 60 s se puede volver a adoptar', async () => {
     const real = Date.now;
     const t0 = real();

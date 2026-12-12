@@ -307,10 +307,35 @@ export function adoptarSesionRotada(clave: string, copia: CopiaSesion): void {
 export const VENTANA_ADOPCION_MS = 60_000;
 /** La sesión adoptada debe vivir al menos esto (el SDK 2.69.1 renueva 90 s antes de vencer). */
 export const VIDA_MINIMA_ADOPCION_MS = 120_000;
-let ultimaAdopcionMs = 0;
+// En memoria y en sessionStorage: si el bucle incluye recargas de la página
+// (cada recarga reinicia la memoria), la ventana sigue valiendo en esa pestaña.
+const CLAVE_ADOPCION = 'sb-adopcion-400-ms';
+let ultimaAdopcionMemoria = 0;
+function ultimaAdopcion(): number {
+  let guardada = 0;
+  try {
+    guardada = Number(typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(CLAVE_ADOPCION) : 0) || 0;
+  } catch {
+    /* sin sessionStorage */
+  }
+  return Math.max(ultimaAdopcionMemoria, guardada);
+}
+function marcarAdopcion(ms: number): void {
+  ultimaAdopcionMemoria = ms;
+  try {
+    if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(CLAVE_ADOPCION, String(ms));
+  } catch {
+    /* sin sessionStorage */
+  }
+}
 /** Solo para tests. */
 export function reiniciarAntiBucleAdopcion(): void {
-  ultimaAdopcionMs = 0;
+  ultimaAdopcionMemoria = 0;
+  try {
+    if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(CLAVE_ADOPCION);
+  } catch {
+    /* ignore */
+  }
 }
 
 export async function decidirRefresh400(
@@ -320,7 +345,8 @@ export async function decidirRefresh400(
   opciones: OpcionesDecision = {},
 ): Promise<DecisionRefresh400> {
   const ahora = Date.now();
-  const adopcionReciente = ultimaAdopcionMs > 0 && ahora - ultimaAdopcionMs < VENTANA_ADOPCION_MS;
+  const ultima = ultimaAdopcion();
+  const adopcionReciente = ultima > 0 && ahora - ultima < VENTANA_ADOPCION_MS;
   const enviado = refreshTokenEnviado(cuerpoPeticion);
   let copia: CopiaSesion | null = null;
   if (!adopcionReciente) {
@@ -331,7 +357,7 @@ export async function decidirRefresh400(
     }
   }
   if (copia && expira(copia.sesion) * 1000 - Date.now() > VIDA_MINIMA_ADOPCION_MS) {
-    ultimaAdopcionMs = Date.now();
+    marcarAdopcion(Date.now());
     adoptarSesionRotada(clave, copia);
     return { accion: 'adoptar', copia };
   }

@@ -15,7 +15,7 @@
  */
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { resolverRefresh400, respuestaDeSesion } from '../sesionCompartida';
+import { reiniciarAntiBucleAdopcion, resolverRefresh400, respuestaDeSesion } from '../sesionCompartida';
 
 /* eslint-disable @typescript-eslint/no-require-imports */
 const authJsRuta = process.env.AUTH_JS_DIR || '@supabase/auth-js';
@@ -127,6 +127,7 @@ function borrarCookies() {
 }
 
 beforeEach(() => {
+  reiniciarAntiBucleAdopcion();
   localStorage.clear();
   borrarCookies(); // el interceptor también lee la cookie: no debe quedar la de otro caso
   jest.spyOn(console, 'warn').mockImplementation(() => {});
@@ -212,6 +213,27 @@ describe(`refresh con 400 «Already Used» contra auth-js ${VERSION_SDK}`, () =>
     expect(servidor).toHaveBeenCalledTimes(1);
   });
 
+  it('bucle del 11-dic: el mismo token viejo una y otra vez con otra sesión guardada → 1 adopción y luego borra y bloquea', async () => {
+    // Producción (a72bb4db9): cada recarga/llamada volvía a mandar el token viejo
+    // 13064, el interceptor «adoptaba» sin bloquear y se repetía cada ~2 s.
+    const bloquear = jest.fn();
+    const servidor = jest.fn(async () => {
+      guardar(sesion('B', 3600)); // siempre hay «otra» sesión guardada
+      return ya400();
+    });
+    const resultados: (string | null)[] = [];
+    for (let i = 0; i < 4; i++) {
+      guardar(sesion('A', -10)); // la página vuelve a leer el token viejo
+      const { cliente, listo } = crearCliente(servidor as unknown as Servidor, true, bloquear);
+      await listo;
+      const { data } = await cliente.getSession();
+      resultados.push(data.session?.refresh_token ?? null);
+    }
+    expect(resultados[0]).toBe('B');
+    expect(resultados.slice(1)).toEqual([null, null, null]);
+    expect(bloquear).toHaveBeenCalledTimes(3);
+  });
+
   // Documenta la causa raíz; solo tiene sentido con el SDK fijado en el lock.
   (VERSION_SDK.startsWith('2.69.') ? it : it.skip)(
     'CONTROL (solo 2.69.x): sin la 200 sintética el SDK borra la sesión aunque el storage ya tenga la rotada',
@@ -255,6 +277,10 @@ describe('config.ts: tiempo y reintentos del refresh (revisión de código)', ()
     const ms = Number((m as RegExpMatchArray)[1].replace(/_/g, ''));
     expect(ms).toBeGreaterThanOrEqual(30_000);
     expect(ms).toBeLessThanOrEqual(45_000);
+  });
+
+  it('un 429 del refresh activa el bloqueo de 60 s (el límite de Supabase es por IP)', () => {
+    expect(src).toMatch(/response\.status === 429 && isTokenRefreshRequest && typeof window !== 'undefined'\) \{[\s\S]{0,200}blockRefresh\(\)/);
   });
 
   it('el wrapper no reintenta el refresh con el mismo token (ni por error de red ni por 429)', () => {

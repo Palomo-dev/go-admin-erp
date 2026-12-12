@@ -8,7 +8,10 @@ import { isAuthenticated } from '@/lib/supabase/auth-manager';
 import { AppHeader } from '@/components/shell/header/AppHeader';
 import { CabeceraMovilProvider } from '@/components/shell/header/cabeceraMovil';
 import type { PaginaBuscable } from './Header/GlobalSearch';
-import AIAssistantPanel from './Header/AIAssistantPanel';
+// SG-48: el panel del asistente (con react-markdown y remark-gfm) sale del JS
+// del arranque: se baja aparte, después de pintar. Él mismo pinta su pestaña
+// lateral y el atajo Ctrl/⌘+J; mientras llega no ocupa espacio en el diseño.
+const AIAssistantPanel = dynamic(() => import('./Header/AIAssistantPanel'), { ssr: false });
 import { contextoDesdeEvento, esSoloActualizacion, EVENTO_ABRIR_ASISTENTE } from '@/lib/ai/assistant/panelUi';
 import { SidebarShell } from '@/components/shell/sidebar/SidebarShell';
 import { CATALOGO_NAV } from '@/lib/navigation/catalog';

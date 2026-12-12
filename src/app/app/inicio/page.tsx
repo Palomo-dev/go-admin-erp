@@ -32,7 +32,13 @@ import { useToast } from '@/components/ui/use-toast';
 import { useOrganization } from '@/lib/hooks/useOrganization';
 import { cuentaInventarioPorTipo } from '@/lib/inventario/cargaInicial';
 import { supabase } from '@/lib/supabase/config';
-import { PageHeader, EmptyState, RowActionsMenu, clasesBoton, useEsEscritorio, type AccionFila } from '@/components/kit';
+// Archivos concretos del kit, no el barril (SG-48: el barril arrastra todo el kit al arranque).
+import { PageHeader } from '@/components/kit/PageHeader';
+import { EmptyState } from '@/components/kit/EmptyState';
+import { RowActionsMenu } from '@/components/kit/RowActionsMenu';
+import { clasesBoton } from '@/components/kit/botonClases';
+import { useEsEscritorio } from '@/components/kit/useEsEscritorio';
+import type { AccionFila } from '@/components/kit/acciones';
 import { useBranch } from '@/lib/context/BranchContext';
 import { usePermissionContext } from '@/hooks/usePermissionContext';
 import { veePanelCompleto } from '@/lib/dashboard/accesoPanel';

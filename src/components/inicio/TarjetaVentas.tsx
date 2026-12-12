@@ -18,7 +18,7 @@
  * hay total ni gráfica (no se suman monedas). Sin permiso de ventas (403) no
  * se pinta.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/kit/EmptyState';
@@ -26,7 +26,9 @@ import { StatusBadge } from '@/components/kit/StatusBadge';
 import { useFormatDate } from '@/lib/context/OrganizationTimezoneContext';
 import { queryPeriodo, type FechasPeriodo, type HorasPeriodo, type PeriodoInicio } from '@/lib/dashboard/periodo';
 import { formatoVariacion, useLecturaInicio, type LecturaInicio } from './useLecturaInicio';
-import { GraficoVentas } from './GraficoVentas';
+// SG-48: recharts (~90 KB gzip) sale del JS del arranque. Mientras llega, un
+// hueco del MISMO tamaño (misma clase) para que el diseño no salte.
+const GraficoVentas = lazy(() => import('./GraficoVentas').then((m) => ({ default: m.GraficoVentas })));
 import { DetalleVentas } from './DetalleVentas';
 import { claveComparacion, clavesLeyenda } from './textosPeriodo';
 import { CANALES_CONOCIDOS, vistaVentas, type DatosVentas } from './vistaVentas';
@@ -173,15 +175,17 @@ export function TarjetaVentas({
               </div>
             )}
             {vista.hayGrafica ? (
-              <GraficoVentas
-                puntos={vista.puntos}
-                etiqueta={vista.etiqueta}
-                importe={vista.importe}
-                leyendaActual={t(`leyenda.${leyenda.actual}`)}
-                leyendaAnterior={t(`leyenda.${leyenda.anterior}`)}
-                titulo={t('grafica')}
-                className="min-h-[180px] w-full flex-1"
-              />
+              <Suspense fallback={<div className="min-h-[180px] w-full flex-1" aria-hidden />}>
+                <GraficoVentas
+                  puntos={vista.puntos}
+                  etiqueta={vista.etiqueta}
+                  importe={vista.importe}
+                  leyendaActual={t(`leyenda.${leyenda.actual}`)}
+                  leyendaAnterior={t(`leyenda.${leyenda.anterior}`)}
+                  titulo={t('grafica')}
+                  className="min-h-[180px] w-full flex-1"
+                />
+              </Suspense>
             ) : (
               <p className="flex min-h-[120px] flex-1 items-center justify-center text-center text-[13px] text-fg-secondary">
                 {vista.moneda ? t('sinGrafica') : t('sinGraficaMonedas')}

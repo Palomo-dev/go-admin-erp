@@ -18,8 +18,22 @@ function baseFalsa(tablas: Record<string, Fila[]>) {
   const cliente = {
     from(tabla: string) {
       const filtros: Array<(f: Fila) => boolean> = [];
+      const ordenes: Array<[string, boolean]> = [];
       let cambios: Fila | null = null;
-      const filas = () => (tablas[tabla] ?? []).filter((f) => filtros.every((fn) => fn(f)));
+      const filas = () => {
+        const rs = (tablas[tabla] ?? []).filter((f) => filtros.every((fn) => fn(f)));
+        // order(col, {ascending}): se aplican en el orden pedido, como PostgREST.
+        return ordenes.length === 0
+          ? rs
+          : [...rs].sort((a, b) => {
+              for (const [c, asc] of ordenes) {
+                const x = String(a[c] ?? '');
+                const y = String(b[c] ?? '');
+                if (x !== y) return (x < y ? -1 : 1) * (asc ? 1 : -1);
+              }
+              return 0;
+            });
+      };
       const aplicar = () => {
         const rs = filas();
         if (cambios) {
@@ -32,6 +46,8 @@ function baseFalsa(tablas: Record<string, Fila[]>) {
         select: () => q,
         eq: (c: string, v: unknown) => (filtros.push((f) => f[c] === v), q),
         not: () => q,
+        in: (c: string, vs: unknown[]) => (filtros.push((f) => vs.includes(f[c])), q),
+        order: (c: string, o?: { ascending?: boolean }) => (ordenes.push([c, o?.ascending !== false]), q),
         limit: () => q,
         or: (expr: string) => {
           const partes = expr.split(',').map((p) => p.split('.eq.'));
@@ -202,5 +218,63 @@ describe('SG-38 · plan anual al terminar el año gratis sin tarjeta', () => {
     await POST(peticion(evento('customer.subscription.updated', { status: 'active', trial_end: null, metadata: {} })));
     expect(base.tablas.subscriptions[0]).toEqual(antes);
     expect(base.escrituras.filter((e) => e.tabla === 'subscriptions')).toEqual([]);
+  });
+});
+
+describe('SG-46 · el webhook busca primero por stripe_subscription_id y, si no, la suscripción que rige', () => {
+  const GRATIS = '2028-01-04T00:00:00.000Z';
+
+  /** Org con año gratis (trialing, más vieja) + fila de Stripe cancelada (más nueva), como la org 358. */
+  function dosFilas() {
+    return [
+      filaLocal({ id: 'gratis', stripe_subscription_id: null, status: 'trialing', trial_end: GRATIS, current_period_end: GRATIS, created_at: '2026-11-03T00:00:00Z', updated_at: '2026-11-03T00:00:00Z' }),
+      filaLocal({ id: 'stripe', stripe_subscription_id: 'sub_120', status: 'canceled', trial_end: null, current_period_end: null, metadata: {}, created_at: '2026-11-28T00:00:00Z', updated_at: '2026-12-12T00:00:00Z' }),
+    ];
+  }
+
+  test('con dos filas, un evento de esa suscripción de Stripe actualiza SU fila y no inserta otra ni toca la del año gratis', async () => {
+    base = baseFalsa({ subscriptions: dosFilas(), plans: [] });
+    const res = await POST(peticion(evento('customer.subscription.updated', { status: 'past_due', trial_end: null })));
+    expect(res.status).toBe(200);
+    expect(base.tablas.subscriptions).toHaveLength(2);
+    expect(base.escrituras.filter((e) => e.tabla === 'subscriptions' && e.op === 'insert')).toEqual([]);
+    const gratis = base.tablas.subscriptions.find((f) => f.id === 'gratis')!;
+    const stripe = base.tablas.subscriptions.find((f) => f.id === 'stripe')!;
+    expect(gratis).toMatchObject({ status: 'trialing', trial_end: GRATIS, stripe_subscription_id: null });
+    expect(stripe).toMatchObject({ status: 'past_due', stripe_subscription_id: 'sub_120' });
+  });
+
+  test('si ninguna fila tiene ese stripe_subscription_id, el respaldo es la vigente (no una cancelada más nueva)', async () => {
+    const filas = dosFilas();
+    filas[1].stripe_subscription_id = 'sub_otra_vieja';
+    base = baseFalsa({ subscriptions: filas, plans: [{ id: 6, code: 'esencial' }] });
+    const res = await POST(
+      peticion(
+        evento('customer.subscription.created', {
+          status: 'active',
+          trial_end: null,
+          current_period_start: HOY,
+          current_period_end: HOY + 86400 * 30,
+          metadata: { organizationId: '120', planCode: 'esencial', billingPeriod: 'monthly' },
+        } as Partial<Stripe.Subscription>),
+      ),
+    );
+    expect(res.status).toBe(200);
+    expect(base.tablas.subscriptions).toHaveLength(2);
+    expect(base.tablas.subscriptions.find((f) => f.id === 'gratis')).toMatchObject({ stripe_subscription_id: 'sub_120', plan_id: 6 });
+    expect(base.tablas.subscriptions.find((f) => f.id === 'stripe')).toMatchObject({ status: 'canceled', stripe_subscription_id: 'sub_otra_vieja' });
+  });
+
+  test('si la lectura de la fila falla, responde error (Stripe reintenta) y no inserta a ciegas', async () => {
+    base = baseFalsa({ subscriptions: dosFilas(), plans: [] });
+    const original = base.cliente.from.bind(base.cliente);
+    base.cliente.from = ((tabla: string) => {
+      const q = original(tabla) as Record<string, unknown>;
+      if (tabla === 'subscriptions') q.maybeSingle = async () => ({ data: null, error: { message: 'timeout' } });
+      return q;
+    }) as typeof base.cliente.from;
+    const res = await POST(peticion(evento('customer.subscription.updated', { status: 'past_due', trial_end: null })));
+    expect(res.status).toBeGreaterThanOrEqual(500);
+    expect(base.escrituras.filter((e) => e.op === 'insert')).toEqual([]);
   });
 });

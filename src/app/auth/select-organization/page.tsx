@@ -41,6 +41,7 @@ import { SearchInput } from '@/components/kit/SearchInput';
 import { FormField } from '@/components/kit/FormField';
 import { clasesBoton } from '@/components/kit/botonClases';
 import { Input } from '@/components/ui/input';
+import { elegirSuscripcionVigente } from '@/lib/subscriptions/suscripcionVigente';
 import { EscenaAcceso, TarjetaAcceso, AvisoAcceso, IconoDestacado, DividerTexto, Enlace } from '@/components/kit/acceso';
 import { TarjetaOrganizacion } from '@/components/kit/acceso/TarjetaOrganizacion';
 
@@ -142,7 +143,7 @@ function SelectOrganizationContent() {
           supabase
             .from('organization_members')
             .select(
-              'organization_id, organizations!inner(id, name, status, logo_url, organization_types(name), subscriptions(plan_id, status, plans(name)))',
+              'organization_id, organizations!inner(id, name, status, logo_url, organization_types(name), subscriptions(plan_id, status, created_at, updated_at, plans(name)))',
             )
             .eq('user_id', s.user.id)
             .eq('is_active', true)
@@ -157,12 +158,12 @@ function SelectOrganizationContent() {
             status: string;
             logo_url: string | null;
             organization_types?: { name?: string } | null;
-            subscriptions?: { status?: string; plans?: { name?: string } | null }[] | null;
+            subscriptions?: { status?: string; plan_id?: number | null; created_at?: string | null; updated_at?: string | null; plans?: { name?: string } | null }[] | null;
           };
         };
         const filas: OrgFila[] = ((miembros ?? []) as unknown as Fila[]).map((m) => {
           const subs = m.organizations.subscriptions ?? [];
-          const activa = subs.find((x) => x.status === 'active') ?? subs[0];
+          const activa = elegirSuscripcionVigente(subs); // la que rige (SG-46)
           return {
             id: Number(m.organizations.id),
             name: m.organizations.name,

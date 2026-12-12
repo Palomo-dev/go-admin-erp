@@ -13,6 +13,7 @@
  * una empresa de temporada puede estar días sin entrar y seguir al día.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { elegirSuscripcionVigentePorOrganizacion, leerSuscripcionVigente } from '@/lib/subscriptions/suscripcionVigente';
 
 export type MotivoSinCorreoOperativo =
   | 'organizacion_suspendida'
@@ -86,6 +87,9 @@ interface FilaSuscripcion {
   status?: string | null;
   trial_end?: string | null;
   current_period_end?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+  plan_id?: number | null;
 }
 
 function filaUnica<T>(data: T | T[] | null | undefined): T | null {
@@ -114,13 +118,12 @@ export async function veredictoCorreoOperativo(
   const motivoOrg = motivoSinCorreoOperativo({ estadoOrganizacion: filaOrg.status }, ahora);
   if (motivoOrg) return { enviar: false, motivo: motivoOrg };
 
-  const { data: subs, error: errorSub } = await db
-    .from('subscriptions')
-    .select('status, trial_end, current_period_end')
-    .eq('organization_id', organizationId)
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  // La suscripción que rige (como fn_plan_vigente), no una cancelada más nueva (SG-46).
+  const { data: subs, error: errorSub } = await leerSuscripcionVigente<FilaSuscripcion>(
+    db,
+    organizationId,
+    'status, trial_end, current_period_end'
+  );
   if (errorSub) {
     console.error('[cuenta-correo] suscripcion', { organizationId, message: errorSub.message });
     return { enviar: false, motivo: 'consulta' };
@@ -146,7 +149,7 @@ const TOPE_FILAS = 1000;
  * Veredicto de VARIAS organizaciones con dos consultas por lote (organizaciones y
  * suscripciones), en vez de dos por organización. La regla es la misma de
  * `veredictoCorreoOperativo`, organización por organización: cuenta la suscripción
- * más reciente.
+ * que rige (activa, en prueba o con pago pendiente más reciente; si no hay, la más reciente).
  *
  * Para qué: el cron de avisos (cada 5 minutos) preguntaba una por una, dos veces
  * por corrida: ~24.000 consultas al día (medido el 2026-11-24) por un dato que
@@ -174,7 +177,7 @@ export async function veredictosCorreoOperativo(
       db.from('organizations').select('id, status').in('id', lote),
       db
         .from('subscriptions')
-        .select('organization_id, status, trial_end, current_period_end, created_at')
+        .select('organization_id, status, trial_end, current_period_end, created_at, updated_at, plan_id')
         .in('organization_id', lote)
         .order('created_at', { ascending: false })
         .limit(TOPE_FILAS),
@@ -189,12 +192,8 @@ export async function veredictosCorreoOperativo(
 
     const estados = new Map<number, string | null | undefined>();
     for (const org of (rOrgs.data ?? []) as (FilaOrganizacion & { id: number })[]) estados.set(Number(org.id), org.status);
-    // Vienen de la más reciente a la más vieja: la primera de cada organización es la que cuenta.
-    const reciente = new Map<number, FilaSuscripcion>();
-    for (const sub of subs) {
-      const org = Number(sub.organization_id);
-      if (!reciente.has(org)) reciente.set(org, sub);
-    }
+    // Cuenta la suscripción que rige (como fn_plan_vigente), no la más reciente a secas (SG-46).
+    const reciente = elegirSuscripcionVigentePorOrganizacion(subs);
 
     for (const id of lote) {
       if (!estados.has(id)) {

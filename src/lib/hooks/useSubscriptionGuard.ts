@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { supabase } from '@/lib/supabase/config';
+import { leerSuscripcionVigente } from '@/lib/subscriptions/suscripcionVigente';
 
 const ALLOWED_ROUTES = [
   '/app/cuenta-congelada',
@@ -59,13 +60,12 @@ export function useSubscriptionGuard() {
             .select('status')
             .eq('id', orgId)
             .single(),
-          supabase
-            .from('subscriptions')
-            .select('status, trial_end, current_period_end')
-            .eq('organization_id', orgId)
-            .order('created_at', { ascending: false })
-            .limit(1)
-            .maybeSingle(),
+          // La que rige (como fn_plan_vigente), no la más reciente a secas (SG-46).
+          leerSuscripcionVigente<{ status: string; trial_end: string | null; current_period_end: string | null }>(
+            supabase,
+            orgId,
+            'status, trial_end, current_period_end'
+          ),
         ]);
         const results = await Promise.race([
           queryPromise,

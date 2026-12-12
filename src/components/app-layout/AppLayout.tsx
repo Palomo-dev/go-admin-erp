@@ -3,6 +3,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { supabase } from '@/lib/supabase/config';
+import { leerSuscripcionVigente } from '@/lib/subscriptions/suscripcionVigente';
 import { isAuthenticated } from '@/lib/supabase/auth-manager';
 import { AppHeader } from '@/components/shell/header/AppHeader';
 import { CabeceraMovilProvider } from '@/components/shell/header/cabeceraMovil';
@@ -280,15 +281,9 @@ export const AppLayout = ({
       const isAllowed = allowedPaths.some(p => pathname?.startsWith(p) ?? false);
       if (isAllowed) return;
 
-      const { data } = await supabase
-        .from('subscriptions')
-        .select('status')
-        .eq('organization_id', orgId)
-        // Una organización puede tener más de una fila (p. ej. la de prueba y la
-        // pagada): se toma la más reciente en lugar de fallar con «varias filas».
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
+      // Una organización puede tener más de una fila (p. ej. la de prueba y la pagada):
+      // cuenta la que rige (como fn_plan_vigente), no una cancelada más nueva (SG-46).
+      const { data } = await leerSuscripcionVigente<{ status: string }>(supabase, orgId, 'status');
 
       if (data?.status === 'canceled') {
         console.warn('⚠️ Suscripción cancelada — redirigiendo a plan');

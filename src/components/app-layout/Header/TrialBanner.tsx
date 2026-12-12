@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { supabase } from '@/lib/supabase/config';
+import { leerSuscripcionVigente } from '@/lib/subscriptions/suscripcionVigente';
 import { Clock, AlertTriangle, XCircle, X, CreditCard, ArrowRight, Ban } from 'lucide-react';
 
 interface TrialBannerProps {
@@ -40,9 +41,12 @@ export function TrialBanner({ orgId }: TrialBannerProps) {
     if (!orgId) return;
 
     const fetchSubscription = async () => {
-      const { data, error } = await supabase
-        .from('subscriptions')
-        .select(`
+      // La que rige (como fn_plan_vigente): con dos filas (prueba + pagada) `.single()` daba 406
+      // PGRST116 y la «más reciente» a secas tomaba una cancelada más nueva (SG-46).
+      const { data, error } = await leerSuscripcionVigente<unknown>(
+        supabase,
+        orgId,
+        `
           status,
           trial_start,
           trial_end,
@@ -50,13 +54,8 @@ export function TrialBanner({ orgId }: TrialBannerProps) {
           stripe_customer_id,
           current_period_end,
           plans ( name )
-        `)
-        .eq('organization_id', orgId)
-        // La más reciente: con dos filas (prueba + pagada) `.single()` daba 406 PGRST116
-        // en cada carga de /app. `maybeSingle` tampoco falla con 0 filas.
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
+        `
+      );
 
       if (error || !data) {
         setLoaded(true);

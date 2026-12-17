@@ -224,10 +224,21 @@ export interface ModuloNav {
  *  - verAnaliticaWeb: la misma regla que `GET /api/analitica-web`;
  *  - variasSedes: la organización tiene más de una sucursal activa.
  */
-export type CapacidadNav = 'gestionarNotificaciones' | 'verAnaliticaWeb' | 'variasSedes' | 'jefeDeEquipo';
+export type CapacidadNav =
+  | 'gestionarNotificaciones'
+  | 'verAnaliticaWeb'
+  | 'variasSedes'
+  | 'jefeDeEquipo'
+  | 'verFinanzas';
 
 /** Todas las capacidades del menú, en una sola lista (cliente y servidor). */
-export const CAPACIDADES_NAV: readonly CapacidadNav[] = ['gestionarNotificaciones', 'verAnaliticaWeb', 'variasSedes', 'jefeDeEquipo'];
+export const CAPACIDADES_NAV: readonly CapacidadNav[] = [
+  'gestionarNotificaciones',
+  'verAnaliticaWeb',
+  'variasSedes',
+  'jefeDeEquipo',
+  'verFinanzas',
+];
 
 export const SECCIONES: { codigo: CodigoSeccion; etiqueta: string }[] = [
   { codigo: 'principal', etiqueta: 'sectionMain' },
@@ -598,18 +609,18 @@ export const CATALOGO_NAV: ModuloNav[] = [
       { href: '/app/finanzas/cuentas-por-pagar', nombre: 'Cuentas por pagar', icono: HandCoins, grupo: 'Tesorería' },
       // R4-B: espejo de «Saldos a favor» del lado del proveedor (mismos diálogos).
       { href: '/app/finanzas/anticipos-proveedores', nombre: 'Anticipos a proveedores', icono: DollarSign, grupo: 'Tesorería' },
-      { href: '/app/finanzas/contabilidad', nombre: 'Contabilidad', icono: Calculator, grupo: 'Contabilidad' },
-      { href: '/app/finanzas/contabilidad/plan-cuentas', nombre: 'Plan de cuentas', icono: ListChecks, grupo: 'Contabilidad' },
-      { href: '/app/finanzas/contabilidad/actualizar-puc', nombre: 'Actualizar PUC', icono: RefreshCw, grupo: 'Contabilidad' },
+      { href: '/app/finanzas/contabilidad', nombre: 'Contabilidad', icono: Calculator, grupo: 'Contabilidad', requiere: 'verFinanzas' },
+      { href: '/app/finanzas/contabilidad/plan-cuentas', nombre: 'Plan de cuentas', icono: ListChecks, grupo: 'Contabilidad', requiere: 'verFinanzas' },
+      { href: '/app/finanzas/contabilidad/actualizar-puc', nombre: 'Actualizar PUC', icono: RefreshCw, grupo: 'Contabilidad', requiere: 'verFinanzas' },
       // Finanzas ronda 3 (frente C): el libro diario de trabajo es «Asientos»; el mayor
       // vuelve como página de trabajo (decisión 1, excepción documentada en
       // __tests__/reportesSoloEnReportes.test.ts) y «Salud contable» absorbe la bandeja
       // de pendientes como su primera pestaña (`/contabilidad/pendientes` redirige).
-      { href: '/app/finanzas/contabilidad/asientos', nombre: 'Libro diario', icono: FileText, grupo: 'Contabilidad' },
-      { href: '/app/finanzas/contabilidad/mayor-contable', nombre: 'Mayor contable', icono: BookOpen, grupo: 'Contabilidad' },
-      { href: '/app/finanzas/contabilidad/salud', nombre: 'Salud contable', icono: ShieldCheck, grupo: 'Contabilidad' },
-      { href: '/app/finanzas/contabilidad/plantillas', nombre: 'Plantillas de asientos', icono: FileText, grupo: 'Contabilidad' },
-      { href: '/app/finanzas/contabilidad/periodos-fiscales', nombre: 'Periodos contables', icono: CalendarClock, grupo: 'Contabilidad' },
+      { href: '/app/finanzas/contabilidad/asientos', nombre: 'Libro diario', icono: FileText, grupo: 'Contabilidad', requiere: 'verFinanzas' },
+      { href: '/app/finanzas/contabilidad/mayor-contable', nombre: 'Mayor contable', icono: BookOpen, grupo: 'Contabilidad', requiere: 'verFinanzas' },
+      { href: '/app/finanzas/contabilidad/salud', nombre: 'Salud contable', icono: ShieldCheck, grupo: 'Contabilidad', requiere: 'verFinanzas' },
+      { href: '/app/finanzas/contabilidad/plantillas', nombre: 'Plantillas de asientos', icono: FileText, grupo: 'Contabilidad', requiere: 'verFinanzas' },
+      { href: '/app/finanzas/contabilidad/periodos-fiscales', nombre: 'Periodos contables', icono: CalendarClock, grupo: 'Contabilidad', requiere: 'verFinanzas' },
       { href: '/app/finanzas/reglas-contables', nombre: 'Reglas contables', icono: Shield, grupo: 'Contabilidad' },
       { href: '/app/finanzas/centro-costos', nombre: 'Centros de costo', icono: GitBranch, grupo: 'Contabilidad' },
       { href: '/app/finanzas/activos-fijos', nombre: 'Activos fijos', icono: Building, grupo: 'Contabilidad' },

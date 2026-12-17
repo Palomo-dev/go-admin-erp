@@ -43,6 +43,7 @@ import {
 } from '@/lib/finanzas/planCuentasAlta';
 import { naturalezaDe, nivelDe, type NaturalezaPuc } from '@/lib/finanzas/pucJerarquia';
 import { usePermisosFinanzas } from '@/lib/finanzas/usePermisosFinanzas';
+import { esErrorSinPermiso, puedeCrearEnPantallaFinanzas } from '@/lib/finanzas/erroresPermiso';
 import { useMonedaOrganizacion } from '@/lib/hooks/useOrgCurrency';
 import { ContabilidadService, type ChartAccount } from '../ContabilidadService';
 import { AtajosCreacionCuenta, AvisoPadreAlta, FilaAltaCuenta, FilaPlanCuenta } from './FilaPlanCuenta';
@@ -71,7 +72,7 @@ export function PlanCuentasPage() {
 
   const [cuentas, setCuentas] = useState<ChartAccount[]>([]);
   const [saldos, setSaldos] = useState<Map<string, SaldoCuenta>>(new Map());
-  const [estado, setEstado] = useState<'cargando' | 'listo' | 'error'>('cargando');
+  const [estado, setEstado] = useState<'cargando' | 'listo' | 'error' | 'sinPermiso'>('cargando');
   const [abiertos, setAbiertos] = useState<Set<string>>(new Set());
   const [busqueda, setBusqueda] = useState('');
   const [fNivel, setFNivel] = useState('');
@@ -102,9 +103,17 @@ export function PlanCuentasPage() {
       setEstado('listo');
     } catch (error) {
       console.error('Error cargando el plan de cuentas:', error);
-      setEstado('error');
+      // `fn_plan_saldos` exige `finance.view`: 42501 / SIN_PERMISO no es un fallo de conexión.
+      setEstado(esErrorSinPermiso(error) ? 'sinPermiso' : 'error');
     }
   }, []);
+
+  // La falta de `finance.view` se detecta por el error real de la base (42501 / SIN_PERMISO).
+  const puedeCrear = puedeCrearEnPantallaFinanzas({
+    crear: permisos.crear,
+    ver: permisos.ver,
+    pantallaSinPermiso: estado === 'sinPermiso',
+  });
 
   useEffect(() => {
     void cargar();
@@ -403,7 +412,7 @@ export function PlanCuentasPage() {
         etiqueta: t(cuenta.is_active === false ? 'fila.activar' : 'fila.desactivar'),
         icono: Power,
         onSelect: () => void cambiarActiva(cuenta),
-        oculta: !permisos.crear,
+        oculta: !puedeCrear,
       },
       {
         id: 'eliminar',
@@ -411,7 +420,7 @@ export function PlanCuentasPage() {
         icono: Trash2,
         destructiva: true,
         onSelect: () => setABorrar(cuenta),
-        oculta: !permisos.crear || tieneMovimientos || tieneHijos,
+        oculta: !puedeCrear || tieneMovimientos || tieneHijos,
       },
     ];
   };
@@ -419,7 +428,7 @@ export function PlanCuentasPage() {
   const accionesCabecera: AccionFila[] = [
     { id: 'expandir', etiqueta: t('expandir'), icono: ChevronsUpDown, onSelect: () => setAbiertos(new Set(codigos)) },
     { id: 'colapsar', etiqueta: t('colapsar'), icono: ChevronsDownUp, onSelect: () => setAbiertos(new Set()) },
-    { id: 'importar', etiqueta: t('importar'), icono: FileUp, onSelect: () => refArchivo.current?.click(), oculta: !permisos.crear, separadorAntes: true },
+    { id: 'importar', etiqueta: t('importar'), icono: FileUp, onSelect: () => refArchivo.current?.click(), oculta: !puedeCrear, separadorAntes: true },
   ];
 
   const limpiarFiltros = () => {
@@ -477,7 +486,7 @@ export function PlanCuentasPage() {
               <Download className="size-4" aria-hidden />
               {t('exportar')}
             </button>
-            {permisos.crear ? (
+            {puedeCrear ? (
               <button type="button" onClick={() => setPanel({ modo: 'nueva' })} className={clasesBoton({ variante: 'primario' })}>
                 <Plus className="size-4" aria-hidden />
                 {t('nuevaCuenta')}
@@ -527,7 +536,9 @@ export function PlanCuentasPage() {
         </FilterPanel>
       </div>
 
-      {estado === 'error' ? (
+      {estado === 'sinPermiso' ? (
+        <EmptyState variante="forbidden" titulo={t('errores.sinPermiso')} />
+      ) : estado === 'error' ? (
         <EmptyState variante="error" titulo={t('errores.cargarTitulo')} descripcion={t('errores.cargar')} onReintentar={() => void cargar()} />
       ) : estado === 'cargando' ? (
         <div className="overflow-hidden rounded-xl border border-line bg-surface" aria-busy>
@@ -581,7 +592,7 @@ export function PlanCuentasPage() {
                   inactiva={cuenta.is_active === false}
                   resaltada={filtrando && coincide(cuenta)}
                   reciente={recientes.has(codigo)}
-                  crearDebajo={permisos.crear && puedeCrearDebajo(cuenta) ? t(`nivel.${nivelHija(codigo)}`) : undefined}
+                  crearDebajo={puedeCrear && puedeCrearDebajo(cuenta) ? t(`nivel.${nivelHija(codigo)}`) : undefined}
                   acciones={accionesFila(cuenta)}
                   onAlternar={() => alternar(codigo)}
                   onAbrir={() => setPanel({ modo: 'editar', codigo })}
@@ -701,7 +712,7 @@ export function PlanCuentasPage() {
           saldo={cuentaPanel ? saldos.get(cuentaPanel.account_code) ?? null : null}
           textoSaldo={cuentaPanel ? formatoSaldo(saldos.get(cuentaPanel.account_code)?.saldo ?? 0) : ''}
           sucesora={cuentaPanel ? sucesoras.get(cuentaPanel.account_code) ?? null : null}
-          puedeEditar={permisos.crear}
+          puedeEditar={puedeCrear}
           onCerrar={() => setPanel(null)}
           onGuardada={(guardada, esNueva) => {
             setCuentas((previo) => {

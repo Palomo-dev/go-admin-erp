@@ -45951,6 +45951,7 @@
     },
     "errores": {
       "cargarTitulo": "The chart of accounts could not be loaded",
+      "sinPermiso": "You don't have permission to view this section",
       "cargar": "Check your connection and try again.",
       "guardar": "The account could not be saved.",
       "eliminar": "It could not be deleted. It may have child accounts or entries.",
@@ -46290,6 +46291,7 @@
     }
   },
   "pendientesContables": {
+    "sinPermisoVer": "You don't have permission to view this section",
     "titulo": "Accounting exceptions",
     "subtitulo": "Documents that did not reach the ledger. None of this counts in reports until resolved.",
     "subtituloCorto": "Documents that did not reach the ledger.",
@@ -49206,6 +49208,7 @@
       }
     },
     "mayor": {
+      "sinPermisoVer": "You don't have permission to view this section",
       "titulo": "General ledger",
       "cuenta": "Account",
       "periodo": "Period",
@@ -49408,6 +49411,7 @@
       }
     },
     "puc": {
+      "sinPermisoVer": "You don't have permission to view this section",
       "titulo": "Update chart of accounts",
       "subtitulo": "The preview writes nothing. Applying creates the transfer entry and deactivates the source accounts.",
       "subtituloMovil": "Transfer preview",

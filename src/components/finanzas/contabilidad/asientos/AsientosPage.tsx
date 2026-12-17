@@ -54,6 +54,7 @@ import { useBranch } from '@/lib/context/BranchContext';
 import { useFormatDate, useOrgTimezone } from '@/lib/context/OrganizationTimezoneContext';
 import { useMonedaOrganizacion } from '@/lib/hooks/useOrgCurrency';
 import { usePermisosFinanzas } from '@/lib/finanzas/usePermisosFinanzas';
+import { ocultarCrearSinLectura } from '@/lib/finanzas/erroresPermiso';
 import { textoComprobante, esTipoComprobante, NOMBRE_COMPROBANTE } from '@/lib/finanzas/contabilidad/comprobante';
 import { celdasCsv } from '@/lib/finanzas/pendientesContables';
 import {
@@ -138,12 +139,13 @@ export function AsientosPage() {
   // «Nuevo asiento» desde el inicio de Contabilidad o el buscador: abre y limpia la URL.
   useEffect(() => {
     if (searchParams?.get('action') !== 'new') return;
-    setDialogo(true);
+    if (permisos.cargando) return;
+    if (!(permisos.crear && !permisos.ver)) setDialogo(true);
     const q = new URLSearchParams(searchParams.toString());
     q.delete('action');
     const resto = q.toString();
     router.replace(resto ? `${pathname}?${resto}` : pathname ?? '/app/finanzas/contabilidad/asientos');
-  }, [searchParams, router, pathname]);
+  }, [searchParams, router, pathname, permisos.cargando, permisos.ver, permisos.crear]);
 
   useEffect(() => {
     Promise.all([
@@ -379,6 +381,8 @@ export function AsientosPage() {
 
   const puedeCrear = permisos.crear;
   const motivoCrear = !puedeCrear && !permisos.cargando ? t('sinPermisoCrear') : undefined;
+  // Quien puede crear pero no puede leer la pantalla (`finance.view`) no ve «Nuevo asiento».
+  const ocultarCrear = ocultarCrearSinLectura(permisos) || estado === 'sinPermiso';
   const totalLibro = resumen ? resumen.asientos + resumen.contraAsientos : null;
   const cargandoResumen = resumen === null && estado === 'cargando';
   const rangoTexto = rango ? etiquetaRango(rango, locale) : t('todoElLibro');
@@ -406,16 +410,18 @@ export function AsientosPage() {
               <Download aria-hidden="true" className="size-4" strokeWidth={1.5} />
               {t('exportar')}
             </button>
-            <button
-              type="button"
-              className={clasesBoton({ variante: 'primario' })}
-              onClick={() => setDialogo(true)}
-              disabled={!!motivoCrear}
-              title={motivoCrear}
-            >
-              <Plus aria-hidden="true" className="size-4" strokeWidth={1.5} />
-              {t('nuevoAsiento')}
-            </button>
+            {!ocultarCrear && (
+              <button
+                type="button"
+                className={clasesBoton({ variante: 'primario' })}
+                onClick={() => setDialogo(true)}
+                disabled={!!motivoCrear}
+                title={motivoCrear}
+              >
+                <Plus aria-hidden="true" className="size-4" strokeWidth={1.5} />
+                {t('nuevoAsiento')}
+              </button>
+            )}
           </>
         }
       />
@@ -565,7 +571,7 @@ export function AsientosPage() {
         vacio={{
           titulo: t('vacio.titulo'),
           descripcion: t('vacio.descripcion'),
-          accion: puedeCrear ? { etiqueta: t('nuevoAsiento'), onClick: () => setDialogo(true), icono: Plus } : undefined,
+          accion: puedeCrear && !ocultarCrear ? { etiqueta: t('nuevoAsiento'), onClick: () => setDialogo(true), icono: Plus } : undefined,
         }}
         sinPermiso={{ titulo: t('sinPermiso.titulo'), descripcion: t('sinPermiso.descripcion') }}
         error={{ titulo: t('error.titulo'), descripcion: t('error.descripcion') }}

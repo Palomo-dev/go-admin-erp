@@ -50,9 +50,10 @@ import {
 } from '@/lib/finanzas/contabilidad/mayorLogica';
 import { ReportesContablesService, type FiltrosMayor, type LedgerAccount } from '../ReportesContablesService';
 import { ContabilidadService, type ChartAccount } from '../ContabilidadService';
+import { esErrorSinPermiso } from '@/lib/finanzas/erroresPermiso';
 import { EnlaceAsiento, useNumeroAsiento } from '../piezas';
 
-type Estado = 'sinCuenta' | 'cargando' | 'listo' | 'error';
+type Estado = 'sinCuenta' | 'cargando' | 'listo' | 'error' | 'sinPermiso';
 type Cuenta = Pick<ChartAccount, 'account_code' | 'name' | 'type'>;
 
 const TAMANOS = [25, 50, 100] as const;
@@ -128,7 +129,7 @@ function MayorContable() {
       if (turno !== consulta.current) return;
       console.error('No se pudo consultar el mayor:', error);
       setMayor(null);
-      setEstado('error');
+      setEstado(esErrorSinPermiso(error) ? 'sinPermiso' : 'error');
     }
   }, [cuenta, rango, filtros]);
 
@@ -387,6 +388,10 @@ function MayorContable() {
 
       {estado === 'sinCuenta' && (
         <EmptyState variante="empty" icono={BookOpen} titulo={t('sinCuenta.titulo')} descripcion={t('sinCuenta.descripcion')} />
+      )}
+
+      {estado === 'sinPermiso' && (
+        <EmptyState variante="forbidden" titulo={t('sinPermisoVer')} />
       )}
 
       {estado === 'error' && (

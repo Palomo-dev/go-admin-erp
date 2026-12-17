@@ -24,6 +24,7 @@ import {
 } from '@/components/kit';
 import { toastError, toastSuccess } from '@/components/ui/use-toast';
 import { useMonedaOrganizacion } from '@/lib/hooks/useOrgCurrency';
+import { esErrorSinPermiso } from '@/lib/finanzas/erroresPermiso';
 import {
   ActualizarPucService,
   resumenVistaPrevia,
@@ -34,7 +35,7 @@ import {
   type VistaPrevia,
 } from './ActualizarPucService';
 
-type Estado = 'cargando' | 'listo' | 'error';
+type Estado = 'cargando' | 'listo' | 'error' | 'sinPermiso';
 
 function detalleError(error: unknown): string {
   return String((error as { message?: unknown } | null)?.message ?? '');
@@ -61,7 +62,7 @@ export function ActualizarPucPage() {
     } catch (error) {
       console.error('No se pudo leer la vista previa del PUC:', error);
       setVista(null);
-      setEstado('error');
+      setEstado(esErrorSinPermiso(error) ? 'sinPermiso' : 'error');
     }
   }, []);
 
@@ -149,7 +150,9 @@ export function ActualizarPucPage() {
   ];
 
   const asiento = resultado?.journal_entry_id ?? resultado?.asientos?.[0] ?? null;
-  const puedeAplicar = estado === 'listo' && !!resumen && !resumen.alDia;
+  // Sin `finance.view`: aviso claro de falta de permiso, no un error de carga.
+  const sinLectura = estado === 'sinPermiso';
+  const puedeAplicar = estado === 'listo' && !!resumen && !resumen.alDia && !sinLectura;
 
   return (
     <div className="space-y-6 p-4 sm:p-6 lg:p-8">
@@ -205,7 +208,9 @@ export function ActualizarPucPage() {
         />
       )}
 
-      {estado === 'error' && (
+      {sinLectura && <EmptyState variante="forbidden" titulo={t('sinPermisoVer')} />}
+
+      {estado === 'error' && !sinLectura && (
         <AvisoTonal
           tono="peligro"
           rol="alert"
@@ -215,7 +220,7 @@ export function ActualizarPucPage() {
         />
       )}
 
-      {estado === 'listo' && resumen?.alDia ? (
+      {sinLectura ? null : estado === 'listo' && resumen?.alDia ? (
         <EmptyState variante="empty" titulo={t('vacio.titulo')} descripcion={t('vacio.descripcion')} />
       ) : estado !== 'error' ? (
         <>

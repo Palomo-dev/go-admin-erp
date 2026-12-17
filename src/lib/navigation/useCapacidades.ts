@@ -34,6 +34,7 @@ const VACIAS: Capacidades = {
     verAnaliticaWeb: false,
     variasSedes: false,
     jefeDeEquipo: false,
+    verFinanzas: false,
     crearSucursal: false,
     gestionarOrganizacion: false,
     gestionarMiembros: false,

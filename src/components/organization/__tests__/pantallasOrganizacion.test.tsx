@@ -26,6 +26,7 @@ const capacidades: { datos: Capacidades; cargando: boolean; error: boolean } = {
       verAnaliticaWeb: false,
       variasSedes: false,
       jefeDeEquipo: false,
+      verFinanzas: true,
       crearSucursal: false,
       gestionarOrganizacion: false,
       gestionarMiembros: false,

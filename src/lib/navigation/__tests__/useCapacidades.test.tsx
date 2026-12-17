@@ -16,6 +16,7 @@ const RESPUESTA: Capacidades = {
     verAnaliticaWeb: false,
     variasSedes: false,
     jefeDeEquipo: false,
+    verFinanzas: true,
     crearSucursal: false,
     gestionarOrganizacion: true,
     gestionarMiembros: true,

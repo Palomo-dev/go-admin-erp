@@ -89,16 +89,19 @@ export default function RootLayout({
             <PWARegister />
             {/* Se retira solo en /pos-display (pantalla del cliente del POS): ver src/lib/pos/display/route.ts. */}
             <PushNotificationManager />
-            <I18nProvider>
-              <SessionProvider>
+            {/* La sesión va POR FUERA del idioma (SG-48): se restaura en paralelo con la
+                descarga de los mensajes. SessionProvider no usa traducciones; todo lo que
+                las usa queda dentro de I18nProvider. */}
+            <SessionProvider>
+              <I18nProvider>
                 <LanguageSync />
                 {children}
                 {/* Se queda también en /pos-display: solo emite avisos de sesión y de acciones bajo /app; la pantalla del cliente no dispara toasts. */}
                 <Toaster />
                 {/* 95 archivos avisan con `toast` de sonner; sin este contenedor ninguno se veía. */}
                 <SonnerToaster />
-              </SessionProvider>
-            </I18nProvider>
+              </I18nProvider>
+            </SessionProvider>
           </SentryErrorBoundary>
         </NextThemesProvider>
       </body>

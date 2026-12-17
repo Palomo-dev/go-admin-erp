@@ -20,6 +20,7 @@ import { toastError, toastSuccess } from '@/components/ui/use-toast';
 import { useFormatDate } from '@/lib/context/OrganizationTimezoneContext';
 import { useMonedaOrganizacion } from '@/lib/hooks/useOrgCurrency';
 import { usePermisosFinanzas } from '@/lib/finanzas/usePermisosFinanzas';
+import { esErrorSinPermiso } from '@/lib/finanzas/erroresPermiso';
 import {
   SIN_DATO,
   accionDe,
@@ -37,7 +38,7 @@ import { useEtiquetasPendiente } from './useEtiquetasPendiente';
 const OPCIONES_TAMANO = [5, 25, 50, 100] as const;
 const LOTE_EXPORTAR = 200;
 
-type Estado = 'cargando' | 'listo' | 'error';
+type Estado = 'cargando' | 'listo' | 'error' | 'sinPermiso';
 
 function mesDe(fecha: string, locale: string): string {
   const [anio, mes] = fecha.split('-').map(Number);
@@ -90,7 +91,7 @@ export function PendientesContablesPage({ incrustada = false }: { incrustada?: b
       if (turno !== consulta.current) return;
       console.error('No se pudieron consultar los pendientes contables:', error);
       setResumen(null);
-      setEstado('error');
+      setEstado(esErrorSinPermiso(error) ? 'sinPermiso' : 'error');
     }
   }, [busqueda, pagina, tamano]);
 
@@ -185,11 +186,13 @@ export function PendientesContablesPage({ incrustada = false }: { incrustada?: b
 
   const kpis = kpisDe(resumen);
   const hayError = estado === 'error';
+  // Sin `finance.view`: aviso claro de falta de permiso, no un error de carga.
+  const sinLectura = estado === 'sinPermiso';
   const sinPendientes = estado === 'listo' && resumen?.pendientes === 0;
   const cargandoKpis = estado === 'cargando' && resumen === null;
   const texto = (valor: number | null) => (valor === null ? SIN_DATO : valor);
 
-  const botonExportar = !hayError && (
+  const botonExportar = !hayError && !sinLectura && (
     <button
       type="button"
       className={clasesBoton({ variante: 'secundario' })}
@@ -221,7 +224,9 @@ export function PendientesContablesPage({ incrustada = false }: { incrustada?: b
       )}
       {incrustada && botonExportar && !sinPendientes && <div className="flex justify-end">{botonExportar}</div>}
 
-      {hayError && (
+      {sinLectura && <EmptyState variante="forbidden" titulo={t('sinPermisoVer')} />}
+
+      {hayError && !sinLectura && (
         <AvisoTonal
           tono="peligro"
           rol="alert"
@@ -231,7 +236,7 @@ export function PendientesContablesPage({ incrustada = false }: { incrustada?: b
         />
       )}
 
-      {sinPendientes ? (
+      {sinLectura ? null : sinPendientes ? (
         <EmptyState
           variante="empty"
           titulo={t('vacio.titulo')}

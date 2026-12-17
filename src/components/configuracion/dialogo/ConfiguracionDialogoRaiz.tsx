@@ -19,7 +19,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { ConfirmDialog } from '@/components/kit';
+import { ConfirmDialog } from '@/components/kit/ConfirmDialog';
 import { destinoDesdeRutaVieja, esRutaVieja, hrefConDialogo, hrefSinDialogo, leerDestino, type DestinoDialogo } from '../config/dialogoUrl';
 import { EVENTO_ABRIR_CONFIGURACION, recordarPantalla, type OpcionesAbrirConfiguracion } from './abrirConfiguracion';
 import { CambiosContext, type CambiosPanel } from './cambiosSinGuardar';

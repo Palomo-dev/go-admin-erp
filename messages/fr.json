@@ -45951,6 +45951,7 @@
     },
     "errores": {
       "cargarTitulo": "Impossible de charger le plan comptable",
+      "sinPermiso": "Vous n'avez pas l'autorisation de voir cette section",
       "cargar": "Vérifiez votre connexion et réessayez.",
       "guardar": "Impossible d'enregistrer le compte.",
       "eliminar": "Suppression impossible. Il a peut-être des comptes enfants ou des écritures.",
@@ -46290,6 +46291,7 @@
     }
   },
   "pendientesContables": {
+    "sinPermisoVer": "Vous n'avez pas l'autorisation de voir cette section",
     "titulo": "Anomalies comptables",
     "subtitulo": "Documents qui ne sont pas entrés au grand livre. Rien de ceci ne compte dans les rapports avant résolution.",
     "subtituloCorto": "Documents qui ne sont pas entrés au grand livre.",
@@ -49206,6 +49208,7 @@
       }
     },
     "mayor": {
+      "sinPermisoVer": "Vous n'avez pas l'autorisation de voir cette section",
       "titulo": "Grand livre",
       "cuenta": "Compte",
       "periodo": "Période",
@@ -49408,6 +49411,7 @@
       }
     },
     "puc": {
+      "sinPermisoVer": "Vous n'avez pas l'autorisation de voir cette section",
       "titulo": "Mettre à jour le plan comptable",
       "subtitulo": "L'aperçu n'écrit rien. Appliquer crée l'écriture de transfert et désactive les comptes d'origine.",
       "subtituloMovil": "Aperçu du transfert",

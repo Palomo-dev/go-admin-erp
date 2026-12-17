@@ -71,6 +71,9 @@ const CALCULO: Record<CapacidadNav, (ctx: ContextoCapacidades) => Promise<boolea
   verAnaliticaWeb: puedeVerAnaliticaWeb,
   variasSedes: tieneVariasSedes,
   jefeDeEquipo: esJefeDeEquipo,
+  // verFinanzas: admin de la organización o `finance.view`, la misma regla que
+  // `GET /api/finanzas/permisos` usa para pintar las pantallas de Finanzas.
+  verFinanzas: (ctx) => hasOrgAdminOrPermission(sujeto(ctx), 'finance.view'),
 };
 
 /**

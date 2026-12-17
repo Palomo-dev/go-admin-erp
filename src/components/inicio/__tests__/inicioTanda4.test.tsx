@@ -70,7 +70,8 @@ describe('TarjetaVentas (gráfica dentro de la tarjeta)', () => {
     // Leyenda y rango (primer y último punto de la serie, en horas locales).
     expect(container.textContent).toContain('Ayer a la misma hora');
     expect(container.textContent).toContain('8 h — 17 h');
-    expect(container.querySelector('[role="img"]')).not.toBeNull();
+    // SG-48: la gráfica (recharts) se carga diferida: se espera a que llegue.
+    await waitFor(() => expect(container.querySelector('[role="img"]')).not.toBeNull());
 
     fireEvent.click(container.querySelector('#inicio-ventas-titulo button') as HTMLElement);
     const detalle = document.body.querySelector('[data-detalle="ventas"]') as HTMLElement;

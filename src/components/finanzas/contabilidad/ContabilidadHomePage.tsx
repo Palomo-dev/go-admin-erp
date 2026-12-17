@@ -53,6 +53,8 @@ import {
   type PeriodoActual,
 } from '@/lib/finanzas/contabilidad/inicioContabilidadLogica';
 import { ContabilidadService } from './ContabilidadService';
+import { usePermisosFinanzas } from '@/lib/finanzas/usePermisosFinanzas';
+import { ocultarCrearSinLectura } from '@/lib/finanzas/erroresPermiso';
 import { PeriodosFiscalesService } from './periodos-fiscales/PeriodosFiscalesService';
 import { ReglasContablesService } from '@/components/finanzas/reglas-contables/ReglasContablesService';
 import { SaludContableService } from './salud/SaludContableService';
@@ -92,6 +94,9 @@ export function ContabilidadHomePage() {
   const { isLoading: tzLoading } = useOrgTimezone();
   const [datos, setDatos] = useState<Datos>(VACIO);
   const turno = useRef(0);
+  const permisos = usePermisosFinanzas();
+  // «Nuevo asiento» se oculta solo si se sabe que hay `finance.create` sin `finance.view`.
+  const mostrarNuevoAsiento = !ocultarCrearSinLectura(permisos);
 
   const cargar = useCallback(async () => {
     const mio = ++turno.current;
@@ -167,10 +172,12 @@ export function ContabilidadHomePage() {
               <RefreshCw aria-hidden="true" className="size-4" strokeWidth={1.5} />
               <span className="hidden sm:inline">{t('actualizar')}</span>
             </button>
+            {mostrarNuevoAsiento && (
             <Link href="/app/finanzas/contabilidad/asientos?action=new" className={clasesBoton({ variante: 'primario' })}>
               <Plus aria-hidden="true" className="size-4" strokeWidth={1.5} />
               {t('nuevoAsiento')}
             </Link>
+            )}
           </>
         }
       />

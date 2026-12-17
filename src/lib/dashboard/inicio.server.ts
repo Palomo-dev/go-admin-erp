@@ -88,6 +88,29 @@ function argsRango(ctx: Ctx, r: RangoPeriodo, sucursal: number | null) {
 }
 
 /** ¿La persona ve esta página en su menú? (las secciones las resuelve el servidor). */
+/**
+ * SG-48 punto 6: memo por instancia (20 s, clave usuario + organización) del menú
+ * visible, SOLO para decidir los enlaces «Ir» / «Ver ventas» de ventas, tienda
+ * web y primeros pasos: antes se leía 3 veces por carga del inicio (3 consultas
+ * + capacidades cada vez). No se usa para decidir qué datos se calculan ni para
+ * autorizar: eso sigue leyendo en cada petición (módulos y permisos del servidor).
+ */
+const MEMO_SECCIONES_MS = 20_000;
+const memoSecciones = new Map<string, { vence: number; valor: Promise<Awaited<ReturnType<typeof seccionesVisiblesServidor>>> }>();
+function seccionesParaEnlaces(ctx: Ctx): Promise<Awaited<ReturnType<typeof seccionesVisiblesServidor>>> {
+  const clave = `${ctx.userId}:${ctx.organizationId}`;
+  const ahora = Date.now();
+  const guardado = memoSecciones.get(clave);
+  if (guardado && guardado.vence > ahora) return guardado.valor;
+  if (memoSecciones.size > 500) memoSecciones.clear();
+  const valor = seccionesVisiblesServidor(ctx).catch(() => {
+    memoSecciones.delete(clave);
+    return [];
+  });
+  memoSecciones.set(clave, { vence: ahora + MEMO_SECCIONES_MS, valor });
+  return valor;
+}
+
 function paginaVisible(secciones: Awaited<ReturnType<typeof seccionesVisiblesServidor>>, href: string): boolean {
   return secciones.some((s) => s.modulos.some((m) => m.paginas.some((p) => p.href === href)));
 }
@@ -142,7 +165,7 @@ const PAGINA_VENTAS = '/app/pos/ventas';
 export async function ventasDelPeriodo(ctx: Ctx, rango: RangoPeriodo, sucursal: number | null): Promise<VentasPeriodo> {
   const [res, secciones] = await Promise.all([
     ctx.supabase.rpc('fn_inicio_ventas_periodo', argsRango(ctx, rango, sucursal)),
-    seccionesVisiblesServidor(ctx).catch(() => []),
+    seccionesParaEnlaces(ctx),
   ]);
   if (res.error) throw errorRpc('fn_inicio_ventas_periodo', res.error);
   const r = res.data as Omit<VentasPeriodo, 'sucursales' | 'hrefVentas'>;
@@ -190,7 +213,7 @@ const PAGINA_ANALITICA_WEB = RUTA_ANALITICA_SITIO_WEB;
 export async function tiendaWeb(ctx: Ctx, rango: RangoPeriodo, sucursal: number | null): Promise<TiendaWeb> {
   const [res, secciones] = await Promise.all([
     ctx.supabase.rpc('fn_inicio_tienda_web', argsRango(ctx, rango, sucursal)),
-    seccionesVisiblesServidor(ctx).catch(() => []),
+    seccionesParaEnlaces(ctx),
   ]);
   if (res.error) throw errorRpc('fn_inicio_tienda_web', res.error);
   const visible = paginaVisible(secciones, PAGINA_PEDIDOS_ONLINE);
@@ -241,10 +264,17 @@ const MODULOS_BASE = ['clientes', 'organizations', 'roles', 'configuracion'];
 export async function primerosPasos(ctx: Ctx): Promise<PrimerosPasos> {
   const org = ctx.organizationId;
   const db = ctx.supabase;
-  const contar = async (q: PromiseLike<{ count: number | null; error: { message?: string; code?: string } | null }>, etiqueta: string) => {
+  // «Existe al menos uno» en vez de conteos exactos (SG-48): armarPrimerosPasos
+  // solo compara «> 0» (y «miembros > 1»), así que basta traer hasta 1 o 2
+  // ids. Con count exact la base recorría todas las filas (p. ej. 10 mil
+  // clientes con la política RLS por fila); con limit es inmediato.
+  const existen = async (
+    q: PromiseLike<{ data: unknown[] | null; error: { message?: string; code?: string } | null }>,
+    etiqueta: string,
+  ) => {
     const r = await q;
     if (r.error) throw errorRpc(etiqueta, r.error);
-    return r.count ?? 0;
+    return (r.data ?? []).length;
   };
   const alguno = async (tabla: string) => {
     const r = await db.from(tabla).select('id').eq('organization_id', org).limit(1);
@@ -252,16 +282,17 @@ export async function primerosPasos(ctx: Ctx): Promise<PrimerosPasos> {
     return (r.data ?? []).length > 0;
   };
   const [modulos, sucursales, miembros, productos, impuestos, clientes, movimientos, inventarioInicial, secciones] = await Promise.all([
-    contar(
-      db.from('organization_modules').select('id', { count: 'exact', head: true }).eq('organization_id', org).eq('is_active', true)
-        .not('module_code', 'in', `(${MODULOS_BASE.join(',')})`),
+    existen(
+      db.from('organization_modules').select('id').eq('organization_id', org).eq('is_active', true)
+        .not('module_code', 'in', `(${MODULOS_BASE.join(',')})`).limit(1),
       'organization_modules',
     ),
-    contar(db.from('branches').select('id', { count: 'exact', head: true }).eq('organization_id', org), 'branches'),
-    contar(db.from('organization_members').select('id', { count: 'exact', head: true }).eq('organization_id', org).eq('is_active', true), 'organization_members'),
-    contar(db.from('products').select('id', { count: 'exact', head: true }).eq('organization_id', org).eq('status', 'active'), 'products'),
-    contar(db.from('organization_taxes').select('id', { count: 'exact', head: true }).eq('organization_id', org), 'organization_taxes'),
-    contar(db.from('customers').select('id', { count: 'exact', head: true }).eq('organization_id', org), 'customers'),
+    existen(db.from('branches').select('id').eq('organization_id', org).limit(1), 'branches'),
+    // Límite 2: el paso «equipo» exige más de un miembro activo.
+    existen(db.from('organization_members').select('id').eq('organization_id', org).eq('is_active', true).limit(2), 'organization_members'),
+    existen(db.from('products').select('id').eq('organization_id', org).eq('status', 'active').limit(1), 'products'),
+    existen(db.from('organization_taxes').select('id').eq('organization_id', org).limit(1), 'organization_taxes'),
+    existen(db.from('customers').select('id').eq('organization_id', org).limit(1), 'customers'),
     Promise.all(['sales', 'invoice_sales', 'stock_movements', 'reservations'].map(alguno)).then((r) => r.some(Boolean)),
     (async () => {
       const r = await db.from('stock_movements').select('id').eq('organization_id', org).eq('source', 'initial').limit(1);
@@ -271,7 +302,7 @@ export async function primerosPasos(ctx: Ctx): Promise<PrimerosPasos> {
       if (a.error) throw errorRpc('inventory_adjustments', a.error);
       return (a.data ?? []).length > 0;
     })(),
-    seccionesVisiblesServidor(ctx).catch(() => []),
+    seccionesParaEnlaces(ctx),
   ]);
   return armarPrimerosPasos(
     { modulos, sucursales, miembros, productos, impuestos, clientes, inventarioInicial },

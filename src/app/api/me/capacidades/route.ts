@@ -65,6 +65,7 @@ export const GET = withOrg(async (ctx) => {
         verAnaliticaWeb: nav.has('verAnaliticaWeb'),
         variasSedes: nav.has('variasSedes'),
         jefeDeEquipo: nav.has('jefeDeEquipo'),
+        verFinanzas: nav.has('verFinanzas'),
         crearSucursal,
         gestionarOrganizacion,
         gestionarMiembros: esAdmin,

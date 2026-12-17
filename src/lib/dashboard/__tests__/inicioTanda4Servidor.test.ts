@@ -14,6 +14,7 @@ jest.mock('@/lib/utils/zonaHorariaServidor', () => ({ zonaHorariaEnServidor: asy
 jest.mock('@/lib/services/organizationOperatingHoursService', () => ({ getOperatingHours: async () => null }));
 
 import { actividadDelInicio, primerosPasos, ventasDelPeriodo } from '../inicio.server';
+import { pasosHechos } from '../primerosPasos';
 
 const rango = { inicio: '2026-09-30T05:00:00.000Z', fin: '2026-09-30T18:00:00.000Z', inicioAnterior: 'c', finAnterior: 'd' };
 
@@ -39,21 +40,36 @@ test('actividad: un 42501 de la base llega como 403', async () => {
   await expect(actividadDelInicio(ctx, rango, null, { tipo: null, pagina: 1, tamano: 4 })).rejects.toMatchObject({ status: 403 });
 });
 
-function consultas() {
+function consultas(
+  conteo: Record<string, number> = { organization_modules: 2, branches: 1, organization_members: 1, products: 4, organization_taxes: 0, customers: 0 },
+) {
   const filtros: Record<string, Array<[string, string, unknown]>> = {};
   const from = (tabla: string) => {
     const f = (filtros[tabla] ??= []);
     const q: Record<string, unknown> = {};
-    for (const m of ['select', 'limit']) q[m] = () => q;
+    let tope = Infinity;
+    q.select = (...args: unknown[]) => {
+      // SG-48: «existe al menos uno», nunca un conteo exacto.
+      expect(args[1]).toBeUndefined();
+      return q;
+    };
+    q.limit = (n: number) => {
+      tope = n;
+      f.push(['limit', 'limit', n]);
+      return q;
+    };
     for (const m of ['eq', 'not', 'in']) {
       q[m] = (col: string, ...val: unknown[]) => {
         f.push([m, col, val.length > 1 ? val : val[0]]);
         return q;
       };
     }
-    const conteo: Record<string, number> = { organization_modules: 2, branches: 1, organization_members: 1, products: 4, organization_taxes: 0, customers: 0 };
-    const res = tabla in conteo ? { count: conteo[tabla], data: null, error: null } : { data: tabla === 'stock_movements' ? [{ id: 1 }] : [], error: null };
-    q.then = (ok: (x: unknown) => void) => ok(res);
+    q.then = (ok: (x: unknown) => void) =>
+      ok(
+        tabla in conteo
+          ? { data: Array.from({ length: Math.min(conteo[tabla], tope) }, (_, i) => ({ id: i + 1 })), error: null }
+          : { data: tabla === 'stock_movements' ? [{ id: 1 }] : [], error: null },
+      );
     return q;
   };
   return { filtros, from };
@@ -81,4 +97,24 @@ test('ventas: «Ver ventas» solo si la persona ve esa página', async () => {
   const rpc = async () => ({ data: { actual: { neto: 1, por_sucursal: {} }, anterior: { neto: 0 }, monedas: ['COP'], moneda_base: 'COP' }, error: null });
   const r = await ventasDelPeriodo({ organizationId: 120, userId: 'u', memberId: 1, supabase: { rpc } as never }, rango, null);
   expect(r.hrefVentas).toBe('/app/pos/ventas');
+});
+
+// SG-48: los conteos exactos pasaron a «existe al menos uno» (limit 1; limit 2
+// en miembros). La salida debe ser idéntica a la de los conteos de antes.
+describe.each([
+  ['org sin datos', { organization_modules: 0, branches: 0, organization_members: 1, products: 0, organization_taxes: 0, customers: 0 }],
+  ['org con datos parciales', { organization_modules: 3, branches: 1, organization_members: 1, products: 0, organization_taxes: 2, customers: 0 }],
+  ['org completa', { organization_modules: 12, branches: 4, organization_members: 37, products: 2400, organization_taxes: 5, customers: 10093 }],
+])('primeros pasos equivalentes a los conteos exactos: %s', (_n, conteo) => {
+  test('mismos pasos hechos y nunca trae más de 2 filas', async () => {
+    const { filtros, from } = consultas(conteo);
+    const p = await primerosPasos({ organizationId: 120, userId: 'u', memberId: 1, supabase: { from } as never });
+    const antes = pasosHechos({ ...conteo, modulos: conteo.organization_modules, sucursales: conteo.branches, miembros: conteo.organization_members, productos: conteo.products, impuestos: conteo.organization_taxes, clientes: conteo.customers, inventarioInicial: true } as never);
+    for (const paso of p.pasos) expect(paso.hecho).toBe(antes[paso.id]);
+    expect(p.hechos).toBe(Object.values(antes).filter(Boolean).length);
+    for (const tabla of Object.keys(conteo)) {
+      const topes = filtros[tabla].filter((x) => x[0] === 'limit').map((x) => x[2] as number);
+      expect(topes).toEqual([tabla === 'organization_members' ? 2 : 1]);
+    }
+  });
 });

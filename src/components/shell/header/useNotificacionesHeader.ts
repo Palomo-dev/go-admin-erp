@@ -18,6 +18,7 @@
  *   RPC atómica.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { cuandoEsteLibre } from '@/lib/perf/cuandoEsteLibre';
 import { useTranslations } from 'next-intl';
 import { supabase } from '@/lib/supabase/config';
 import { useMonedaOrganizacion } from '@/lib/hooks/useOrgCurrency';
@@ -272,7 +273,12 @@ export function useNotificacionesHeader(organizationId: string | null) {
       }
     };
     cargarRef.current = cargar;
-    void cargar();
+    // SG-48: la primera carga de la campana espera a que el navegador esté libre
+    // (tope 1,5 s) para no competir con los datos del inicio. El sondeo de 30 s,
+    // Realtime, los contadores y las alertas siguen igual.
+    return cuandoEsteLibre(() => {
+      void cargar();
+    });
   }, [organizationId, orgNum, userId, pmActivo, posActivo, finanzasActivo, inventarioActivo]);
 
   // Realtime: notificaciones de la organización y lecturas propias.

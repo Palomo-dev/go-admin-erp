@@ -32,7 +32,13 @@ import { useToast } from '@/components/ui/use-toast';
 import { useOrganization } from '@/lib/hooks/useOrganization';
 import { cuentaInventarioPorTipo } from '@/lib/inventario/cargaInicial';
 import { supabase } from '@/lib/supabase/config';
-import { PageHeader, EmptyState, RowActionsMenu, clasesBoton, useEsEscritorio, type AccionFila } from '@/components/kit';
+// Archivos concretos del kit, no el barril (SG-48: el barril arrastra todo el kit al arranque).
+import { PageHeader } from '@/components/kit/PageHeader';
+import { EmptyState } from '@/components/kit/EmptyState';
+import { RowActionsMenu } from '@/components/kit/RowActionsMenu';
+import { clasesBoton } from '@/components/kit/botonClases';
+import { useEsEscritorio } from '@/components/kit/useEsEscritorio';
+import type { AccionFila } from '@/components/kit/acciones';
 import { useBranch } from '@/lib/context/BranchContext';
 import { usePermissionContext } from '@/hooks/usePermissionContext';
 import { veePanelCompleto } from '@/lib/dashboard/accesoPanel';
@@ -209,6 +215,7 @@ function InicioContent() {
   const pasos = estadoPasos.fase === 'listo' ? estadoPasos.datos : null;
   const verPasos = mostrarPrimerosPasos(pasos, pasosOcultos);
   const sinMovimientos = !!pasos && !pasos.hayMovimientos;
+  const cargandoPasos = estadoPasos.fase === 'cargando';
 
   useEffect(() => {
     setMounted(true);
@@ -443,9 +450,13 @@ function InicioContent() {
                 cuál, esqueleto: montar «Hoy» y ventas para una organización
                 nueva lanzaba sus consultas y los hacía parpadear. Si la
                 lectura de los pasos falla, se pinta el panel normal. */}
-            {estadoPasos.fase === 'cargando' ? (
-              <EsqueletoFilas />
-            ) : verPasos && pasos ? (
+            {/* SG-48: «Hoy», ventas y actividad se piden YA, en paralelo con «primeros
+                pasos» (antes esperaban su respuesta). Mientras esta carga se ve el
+                mismo esqueleto y los bloques quedan montados pero ocultos; si al final
+                toca «Primeros pasos» o «Todavía no hay movimientos», se desmontan y
+                lo ya cargado se descarta: se ve exactamente lo de antes. */}
+            {cargandoPasos && <EsqueletoFilas />}
+            {verPasos && pasos ? (
               <PrimerosPasos
                 datos={pasos}
                 onOcultar={() => alternarPasos(true)}
@@ -454,16 +465,18 @@ function InicioContent() {
                 )}
               />
             ) : (
-              <BloqueHoy organizationId={organization.id} sucursal={branchFilter} version={versionHoy} />
+              <div hidden={cargandoPasos}>
+                <BloqueHoy organizationId={organization.id} sucursal={branchFilter} version={versionHoy} />
+              </div>
             )}
 
             {/* «Ventas del periodo» | «Actividad reciente». Sin ningún
                 movimiento nunca: «Todavía no hay movimientos» (448:73622). */}
-            {estadoPasos.fase === 'cargando' ? null : sinMovimientos ? (
+            {sinMovimientos ? (
               <SinMovimientos hrefProductos={pasos?.hrefProductos ?? null} hrefPos={pasos?.hrefPos ?? null} />
             ) : (
               (verVentas || verActividad) && (
-                <>
+                <div hidden={cargandoPasos} className="space-y-6">
                   {errorFila && (
                     <EmptyState
                       variante="error"
@@ -507,7 +520,7 @@ function InicioContent() {
                       />
                     )}
                   </div>
-                </>
+                </div>
               )
             )}
 

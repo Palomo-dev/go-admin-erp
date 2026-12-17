@@ -119,10 +119,14 @@ export function usePermissionContext(organizationId?: number): UsePermissionCont
     // el panel de empleado a un administrador antes de saltar al correcto.
     setLoading(true);
 
-    // Debounce the loading to prevent rapid successive calls
+    // Antes esperaba 100 ms fijos (debounce). SG-48: se lanza en el siguiente
+    // tick: sigue juntando los cambios del mismo ciclo (y el doble efecto de
+    // StrictMode) en una sola lectura, sin sumar 100 ms al arranque. La regla
+    // «no repetir si no cambió org ni usuario» la siguen dando las
+    // dependencias de loadContext.
     timeoutRef.current = setTimeout(() => {
       loadContext();
-    }, 100);
+    }, 0);
 
     // Cleanup timeout on unmount
     return () => {

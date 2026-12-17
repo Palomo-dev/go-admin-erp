@@ -45949,6 +45949,7 @@
     },
     "errores": {
       "cargarTitulo": "No se pudo cargar el plan de cuentas",
+      "sinPermiso": "No tienes permiso para ver esta sección",
       "cargar": "Revisa tu conexión e inténtalo de nuevo.",
       "guardar": "No se pudo guardar la cuenta.",
       "eliminar": "No se pudo eliminar. Puede tener cuentas hijas o movimientos.",
@@ -46288,6 +46289,7 @@
     }
   },
   "pendientesContables": {
+    "sinPermisoVer": "No tienes permiso para ver esta sección",
     "titulo": "Pendientes contables",
     "subtitulo": "Documentos que no entraron al mayor. Nada de esto suma en los informes hasta resolverse.",
     "subtituloCorto": "Documentos que no entraron al mayor.",
@@ -49204,6 +49206,7 @@
       }
     },
     "mayor": {
+      "sinPermisoVer": "No tienes permiso para ver esta sección",
       "titulo": "Mayor contable",
       "cuenta": "Cuenta",
       "periodo": "Periodo",
@@ -49406,6 +49409,7 @@
       }
     },
     "puc": {
+      "sinPermisoVer": "No tienes permiso para ver esta sección",
       "titulo": "Actualizar PUC",
       "subtitulo": "La vista previa no escribe. Aplicar crea el asiento de traslado y deja inactivas las cuentas de origen.",
       "subtituloMovil": "Vista previa del traslado",

@@ -174,8 +174,11 @@ test('organización nueva: «Primeros pasos» en lugar de «Hoy» y «Todavía n
   await waitFor(() => expect(container.textContent).toContain('Todavía no hay movimientos'));
   expect(container.textContent).toContain('3 de 8 · 38 %');
   expect(titulos(container)).not.toContain('Hoy');
-  expect(rutas()).not.toContain('/api/inicio/ventas');
-  expect(rutas()).not.toContain('/api/inicio/actividad');
+  // SG-48: ventas y actividad se piden en paralelo con «primeros pasos» (ya no
+  // esperan su respuesta); como toca «Primeros pasos», lo cargado se descarta y
+  // no se pinta: ni la tarjeta de ventas ni la de actividad quedan en pantalla.
+  expect(container.querySelector('#inicio-ventas-titulo')).toBeNull();
+  expect(container.querySelector('[data-cifra="neto"]')).toBeNull();
 });
 
 test('error: si fallan ventas y actividad, un solo estado de error para la fila (445:137833)', async () => {

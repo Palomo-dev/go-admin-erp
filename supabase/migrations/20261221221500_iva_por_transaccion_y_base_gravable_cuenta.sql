@@ -595,6 +595,41 @@ begin
   insert into public.journal_entries (
     organization_id, branch_id, entry_date, memo, source, source_id, posted,
     created_by, currency_code, exchange_rate, base_currency_code, fact_key
+  ) values (
+    p_organization_id, p_branch_id, p_fecha, nullif(trim(p_memo), ''), 'manual', null, p_publicar,
+    v_uid, coalesce(p_currency_code, 'COP'), v_tasa, coalesce(p_base_currency_code, 'COP'),
+    'manual:' || gen_random_uuid()
+  ) returning id into v_entry_id;
+
+  insert into public.journal_lines (
+    journal_entry_id, account_code, description, debit, credit,
+    organization_id, currency_code, exchange_rate, debit_base, credit_base,
+    cost_center_id, tercero_nit, tercero_nombre, base_gravable
+  )
+  select v_entry_id, l->>'account_code', nullif(l->>'description', ''),
+         r.debito, r.credito,
+         p_organization_id, coalesce(p_currency_code, 'COP'), v_tasa,
+         r.debito_base, r.credito_base,
+         r.cost_center_id,
+         nullif(btrim(l->>'tercero_nit'), ''),
+         nullif(btrim(l->>'tercero_nombre'), ''),
+         nullif(l->>'base_gravable', '')::numeric
+    from jsonb_array_elements(p_lineas) l
+    cross join lateral public.fn_repartir_monto(
+      p_organization_id,
+      p_branch_id,
+      l->>'account_code',
+      nullif(l->>'cost_center_id', '')::uuid,
+      nullif(l->>'distribucion_id', '')::uuid,
+      coalesce((l->>'debit')::numeric, 0),
+      coalesce((l->>'credit')::numeric, 0),
+      coalesce((l->>'debit')::numeric, 0) * v_tasa,
+      coalesce((l->>'credit')::numeric, 0) * v_tasa
+    ) r;
+
+  return v_entry_id;
+end;
+$function$;
 
 CREATE OR REPLACE FUNCTION public.fn_asiento_manual_publicar(p_entry_id integer)
  RETURNS void

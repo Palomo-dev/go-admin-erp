@@ -201,10 +201,15 @@ describe('TaxForm — cuentas contables, doble cuenta IVA, INC y Autorretención
     expect(await screen.findByText(/Cuenta IVA generado en ventas/i)).toBeTruthy();
     expect(screen.getByText(/Cuenta IVA descontable en compras/i)).toBeTruthy();
 
-    await waitFor(() => {
-      const guardar = screen.getByRole('button', { name: 'Guardar cambios' }) as HTMLButtonElement;
-      expect(guardar.disabled).toBe(false);
-    });
+    // Sin cambios del usuario, «Guardar cambios» sigue deshabilitado aunque el formulario sea válido.
+    await screen.findByText('24080501');
+    const guardar = screen.getByRole('button', { name: 'Guardar cambios' }) as HTMLButtonElement;
+    await waitFor(() => expect(screen.getByText('24081001')).toBeTruthy());
+    expect(guardar.disabled).toBe(true);
+
+    // Cambiar la descripción es un cambio real y habilita el guardado.
+    fireEvent.change(document.querySelector('textarea') as HTMLTextAreaElement, { target: { value: 'IVA general' } });
+    await waitFor(() => expect(guardar.disabled).toBe(false));
 
     fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
 
@@ -244,6 +249,8 @@ describe('TaxForm — cuentas contables, doble cuenta IVA, INC y Autorretención
     expect(await screen.findByText(/Cuenta contable de INC/i)).toBeTruthy();
     expect(await screen.findByText('24950501')).toBeTruthy();
     const guardar = screen.getByRole('button', { name: 'Guardar cambios' }) as HTMLButtonElement;
+    expect(guardar.disabled).toBe(true);
+    fireEvent.change(document.querySelector('textarea') as HTMLTextAreaElement, { target: { value: 'INC restaurantes' } });
     await waitFor(() => expect(guardar.disabled).toBe(false));
     fireEvent.click(guardar);
 

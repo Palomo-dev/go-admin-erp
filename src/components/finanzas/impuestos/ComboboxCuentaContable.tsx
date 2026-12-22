@@ -156,6 +156,10 @@ export function ComboboxCuentaContable({
                   <span className="font-mono text-xs font-medium tabular-nums shrink-0">{seleccionada.codigo}</span>
                   <span className="truncate text-fg-secondary">· {seleccionada.nombre}</span>
                 </>
+              ) : valor && !mostrarInvalida ? (
+                // Código guardado que todavía no está en la lista (PUC cargando): se muestra
+                // el código sin marcarlo como inválido ni caer en «Selecciona la cuenta».
+                <span className="font-mono text-xs font-medium tabular-nums shrink-0">{valor}</span>
               ) : mostrarInvalida ? (
                 <>
                   <AlertTriangle className="h-4 w-4 shrink-0 text-danger-text" aria-hidden="true" />

@@ -26782,8 +26782,28 @@
         "impuesto_no_encontrado": "el impuesto no existe en esta organización.",
         "base_minima_invalida": "La base mínima debe ser un número mayor o igual a cero.",
         "retencion_no_encontrada": "la retención no existe en esta organización.",
-        "otro": "revisa tus permisos de impuestos e inténtalo de nuevo."
-      }
+        "otro": "revisa tus permisos de impuestos e inténtalo de nuevo.",
+        "cuenta_ventas_no_es_activo": "la cuenta en ventas o contrapartida debe ser una cuenta de activo de detalle.",
+        "cuenta_ventas_requerida": "la autorretención requiere una cuenta de activo de detalle (1355xx).",
+        "base_calculo_invalida": "la base de cálculo debe ser subtotal o IVA."
+      },
+      "tipoOperacion": "Tipo de retención",
+      "esAutorretencion": "Autorretención en Renta (Art. 114-1 E.T.)",
+      "esAutorretencionAyuda": "Se liquida internamente en ventas gravadas (subtotal antes de IVA) y no se descuenta del total a cobrar al cliente.",
+      "autorretencionNotaTitulo": "Asiento interno en ventas y notas crédito",
+      "autorretencionNota": "En ventas: Débito a auxiliar de activo (1355xx) contra Crédito a auxiliar de pasivo (2366xx / 2365xx) con el NIT de tu empresa. En notas crédito hace el asiento espejo sobre el subtotal devuelto.",
+      "cuentaCompras": "Cuenta en compras (pasivo crédito)",
+      "cuentaVentas": "Cuenta en ventas (activo débito)",
+      "cuentaVentasAyuda": "Opcional. Auxiliar de activo (ej. 1355xx) cuando tus clientes te practican esta retención en ventas.",
+      "cuentaAutorretencionCredito": "Cuenta pasivo crédito (2366 / 2365)",
+      "cuentaAutorretencionCreditoAyuda": "Auxiliar de pasivo de detalle (ej. 23663501 o 23657501) donde se acredita la autorretención por pagar.",
+      "cuentaAutorretencionDebito": "Contrapartida activo débito (1355)",
+      "cuentaAutorretencionDebitoAyuda": "Auxiliar de activo de detalle (ej. 13559501, 13553501 o 13551901) donde se debita el anticipo de autorretención.",
+      "baseCalculo": "Base de cálculo",
+      "baseCalculoSubtotal": "Subtotal antes de IVA (ReteFuente / ReteICA)",
+      "baseCalculoIva": "Valor del IVA (ReteIVA)",
+      "baseCalculoSubtotalAyuda": "La tarifa y la base mínima en UVT se aplican sobre el subtotal antes de IVA.",
+      "baseCalculoIvaAyuda": "La tarifa (ej. 15 %) se liquida sobre el IVA; la base mínima en UVT se evalúa sobre el subtotal."
     },
     "titulo": "Impuestos",
     "migas": {
@@ -26795,7 +26815,9 @@
       "equivalente": "≈ {valor} (UVT {anio})"
     },
     "cuenta": {
-      "automatica": "Automática según el tipo"
+      "automatica": "Automática según el tipo",
+      "requiereDetalle": "Cuenta inexistente o de título — elige una de detalle",
+      "autorretencion": "Autorretención en renta (Art. 114-1 E.T.)"
     },
     "uvtVigente": "UVT {anio}: {valor} · {norma}",
     "uvtSinDato": "Sin UVT registrada para el país: la base mínima no se puede convertir a moneda.",
@@ -67921,7 +67943,15 @@
         "cuenta_de_titulo": "la cuenta es de título y no recibe el IVA. Elige una de detalle.",
         "cuenta_no_es_pasivo": "la cuenta no es de pasivo.",
         "otro": "revisa que la cuenta exista y que tengas permiso de impuestos."
-      }
+      },
+      "cuentaIvaVentas": "Cuenta IVA generado en ventas (PUC)",
+      "cuentaIvaVentasAyuda": "Auxiliar de detalle para ventas (ej. 240805xx). Solo se muestran cuentas activas de detalle.",
+      "cuentaIvaCompras": "Cuenta IVA descontable en compras (PUC)",
+      "cuentaIvaComprasAyuda": "Opcional. Auxiliar de detalle para compras (ej. 240810xx).",
+      "cuentaInc": "Cuenta contable de INC (PUC)",
+      "cuentaIncAyuda": "Auxiliar de detalle de pasivo para Impuesto Nacional al Consumo (ej. 2495xxxx).",
+      "cuentaOtroImpuesto": "Cuenta contable del impuesto (PUC)",
+      "cuentaOtroImpuestoAyuda": "Auxiliar de detalle de pasivo para contabilizar este impuesto."
     }
   },
   "finanzasComisiones": {

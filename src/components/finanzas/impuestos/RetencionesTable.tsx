@@ -322,13 +322,31 @@ function CeldaBaseMinima({
 function CeldaCuenta({ retencion }: { retencion: RetencionConfigurada | undefined }) {
   const t = useTranslations('impuestosRetenciones');
   if (!retencion) return <span className="text-fg-muted">—</span>;
+  const cuentaInvalida = retencion.cuentaExiste === false || retencion.cuentaEsMovimiento === false;
+  const codigoMostrado = cuentaInvalida ? (retencion.cuentaGuardada ?? retencion.cuenta) : retencion.cuenta;
   return (
-    <div className="min-w-0">
-      <p className="truncate text-fg">
-        <span className="font-medium tabular-nums">{retencion.cuenta}</span>
-        {retencion.cuentaNombre && <span className="text-fg-secondary"> · {retencion.cuentaNombre}</span>}
+    <div className="min-w-0 space-y-0.5">
+      <p className={cuentaInvalida ? 'truncate text-danger-text' : 'truncate text-fg'}>
+        <span className="font-medium tabular-nums">{codigoMostrado || '—'}</span>
+        {!cuentaInvalida && retencion.cuentaNombre && (
+          <span className="text-fg-secondary"> · {retencion.cuentaNombre}</span>
+        )}
       </p>
-      {!retencion.cuentaPropia && <p className="text-xs text-fg-secondary">{t('cuenta.automatica')}</p>}
+      {cuentaInvalida && (
+        <p className="text-xs text-danger-text">{t('cuenta.requiereDetalle')}</p>
+      )}
+      {retencion.cuentaVentas && (
+        <p className="truncate text-xs text-fg-secondary">
+          <span className="font-medium tabular-nums">{retencion.cuentaVentas}</span>
+          {retencion.cuentaVentasNombre ? ` · ${retencion.cuentaVentasNombre}` : ''}
+        </p>
+      )}
+      {retencion.esAutorretencion && (
+        <p className="text-xs font-medium text-brand-deep">{t('cuenta.autorretencion')}</p>
+      )}
+      {!cuentaInvalida && !retencion.cuentaPropia && (
+        <p className="text-xs text-fg-secondary">{t('cuenta.automatica')}</p>
+      )}
     </div>
   );
 }

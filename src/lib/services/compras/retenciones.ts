@@ -1,24 +1,24 @@
 /**
- * Retenciones de compra en el navegador (D4 fase 3 del plan de compras,
- * docs/design/RETENCIONES-COMPRAS.md).
+ * Retenciones de compra/venta y autorretenciones en el navegador.
  *
  * Todo pasa por RPC con guarda en la base; la organización es la de la sesión
  * y la base la vuelve a validar:
- * - `fn_retenciones_configuracion`: tipo, cuenta contable resuelta (la misma
- *   `fn_cuenta_retencion_compra` del asiento) y base mínima de cada retención,
- *   la UVT vigente y cuántas plantillas del país faltan.
- * - `fn_retencion_configurar`: cuenta propia (pasivo activo) y base mínima.
- *   Exige finance.create o finance.approve.
+ * - `fn_retenciones_configuracion`: tipo, cuenta contable en compras (pasivo),
+ *   cuenta en ventas / contrapartida (activo 1355), base de cálculo (subtotal/iva),
+ *   bandera de autorretención, cuenta guardada (incluso si ya no existe o es de título)
+ *   y base mínima en UVT.
+ * - `fn_retencion_configurar`: cuenta pasivo, cuenta ventas/activo, base de cálculo,
+ *   autorretención y base mínima. Exige finance.create o finance.approve.
+ * - `fn_impuesto_vincular_cuenta`: cuenta de IVA generado / impuesto en ventas y
+ *   cuenta de IVA descontable en compras.
  * - `fn_retenciones_cargar_plantilla`: las retenciones del país que falten.
- * - `fn_factura_compra_asiento_previo`: el asiento que armaría la
- *   confirmación, sin confirmar (el disparador real dentro de un bloque que se
- *   deshace).
- * - `fn_certificado_retenciones_proveedor`: lo retenido a un proveedor en un
- *   periodo (el mismo cálculo del documento `certificado-retenciones`).
- * `fiscal_uvt` y `chart_of_accounts` se leen con la RLS de la sesión.
+ * - `fn_factura_compra_asiento_previo`: el asiento que armaría la confirmación.
+ * - `fn_certificado_retenciones_proveedor`: lo retenido a un proveedor en un periodo.
  */
 import { supabase } from '@/lib/supabase/config';
+import type { BaseCalculoRetencion } from './logica';
 
+export type { BaseCalculoRetencion };
 export type ClaseRetencion = 'retefuente' | 'reteiva' | 'reteica';
 
 export interface RetencionConfigurada {
@@ -31,11 +31,25 @@ export interface RetencionConfigurada {
   codigo: string | null;
   clase: ClaseRetencion;
   baseMinimaUvt: number | null;
-  /** Cuenta a la que va la retención en el asiento (propia o la de su clase). */
+  /** Cuenta pasivo en compras (o crédito en autorretención). */
   cuenta: string;
   cuentaNombre: string | null;
-  /** true si la organización eligió la cuenta; false si es la automática de su clase. */
+  /** true si la organización eligió la cuenta; false si venía sin mapeo propio. */
   cuentaPropia: boolean;
+  /** Código guardado en tax_account_mapping aunque ya no exista en PUC o sea de título. */
+  cuentaGuardada?: string | null;
+  /** false si la cuenta guardada ya no existe en chart_of_accounts. */
+  cuentaExiste?: boolean;
+  /** false si la cuenta guardada es de título (no de movimiento). */
+  cuentaEsMovimiento?: boolean;
+  /** Cuenta activo en ventas (1355xx) o contrapartida débito de autorretención. */
+  cuentaVentas?: string | null;
+  cuentaVentasNombre?: string | null;
+  cuentaVentasEsMovimiento?: boolean;
+  /** 'subtotal' (ReteFuente/ReteICA/Autorretención) o 'iva' (ReteIVA). */
+  baseCalculo?: BaseCalculoRetencion;
+  /** Autorretención Especial en Renta (Art. 114-1 E.T. / Dec. 2201). */
+  esAutorretencion?: boolean;
 }
 
 export interface UvtVigente {
@@ -57,6 +71,8 @@ export interface CuentaPasivo {
   nombre: string;
   parent_code: string | null;
 }
+
+export type CuentaActivo = CuentaPasivo;
 
 export interface LineaAsientoPrevio {
   cuenta: string;
@@ -99,6 +115,13 @@ const num = (v: unknown): number => {
 const numONulo = (v: unknown): number | null => (v === null || v === undefined || v === '' ? null : num(v));
 const textoONulo = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v : null);
 const esClase = (v: unknown): v is ClaseRetencion => v === 'retefuente' || v === 'reteiva' || v === 'reteica';
+const esBaseCalculo = (v: unknown): v is BaseCalculoRetencion => v === 'subtotal' || v === 'iva';
+
+function esErrorFirmaRpcAntigua(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const e = error as { code?: string; message?: string };
+  return e.code === 'PGRST202' || (typeof e.message === 'string' && e.message.includes('Could not find the function'));
+}
 
 export function aConfiguracionRetenciones(data: unknown): ConfiguracionRetenciones {
   const d = (data ?? {}) as Crudo;
@@ -109,20 +132,39 @@ export function aConfiguracionRetenciones(data: unknown): ConfiguracionRetencion
     paisNombre: textoONulo(d.pais_nombre),
     uvt: uvt && numONulo(uvt.valor) ? { anio: num(uvt.anio), valor: num(uvt.valor), norma: textoONulo(uvt.norma) } : null,
     plantillasPendientes: num(d.plantillas_pendientes),
-    retenciones: filas.map((f) => ({
-      id: String(f.id),
-      nombre: String(f.nombre ?? ''),
-      tarifa: num(f.tarifa),
-      activo: f.activo === true,
-      descripcion: textoONulo(f.descripcion),
-      plantillaId: numONulo(f.plantilla_id),
-      codigo: textoONulo(f.codigo),
-      clase: esClase(f.clase) ? f.clase : 'retefuente',
-      baseMinimaUvt: numONulo(f.base_minima_uvt),
-      cuenta: String(f.cuenta ?? ''),
-      cuentaNombre: textoONulo(f.cuenta_nombre),
-      cuentaPropia: f.cuenta_propia === true,
-    })),
+    retenciones: filas.map((f) => {
+      const clase: ClaseRetencion = esClase(f.clase) ? f.clase : 'retefuente';
+      const cuenta = String(f.cuenta ?? '');
+      const cuentaGuardada = textoONulo(f.cuenta_guardada) ?? (f.cuenta_propia === true ? textoONulo(cuenta) : null);
+      const baseCalculo: BaseCalculoRetencion = esBaseCalculo(f.base_calculo)
+        ? f.base_calculo
+        : clase === 'reteiva'
+          ? 'iva'
+          : 'subtotal';
+      return {
+        id: String(f.id),
+        nombre: String(f.nombre ?? ''),
+        tarifa: num(f.tarifa),
+        activo: f.activo === true,
+        descripcion: textoONulo(f.descripcion),
+        plantillaId: numONulo(f.plantilla_id),
+        codigo: textoONulo(f.codigo),
+        clase,
+        baseMinimaUvt: numONulo(f.base_minima_uvt),
+        cuenta,
+        cuentaNombre: textoONulo(f.cuenta_nombre),
+        cuentaPropia: f.cuenta_propia === true,
+        cuentaGuardada,
+        cuentaExiste: typeof f.cuenta_existe === 'boolean' ? f.cuenta_existe : true,
+        cuentaEsMovimiento: typeof f.cuenta_es_movimiento === 'boolean' ? f.cuenta_es_movimiento : true,
+        cuentaVentas: textoONulo(f.cuenta_ventas),
+        cuentaVentasNombre: textoONulo(f.cuenta_ventas_nombre),
+        cuentaVentasEsMovimiento:
+          typeof f.cuenta_ventas_es_movimiento === 'boolean' ? f.cuenta_ventas_es_movimiento : true,
+        baseCalculo,
+        esAutorretencion: f.es_autorretencion === true,
+      };
+    }),
   };
 }
 
@@ -168,12 +210,42 @@ export async function leerConfiguracionRetenciones(org: number): Promise<Configu
   return aConfiguracionRetenciones(data);
 }
 
-/** `cuenta` null: vuelve a la cuenta automática de su clase (2365 / 2367 / 2368). */
+export interface ValoresConfigurarRetencion {
+  cuenta: string | null;
+  baseMinimaUvt: number | null;
+  cuentaVentas?: string | null;
+  baseCalculo?: BaseCalculoRetencion;
+  esAutorretencion?: boolean;
+}
+
+/**
+ * Configura las cuentas contables, base de cálculo, autorretención y base mínima.
+ * Compatible con la firma de 4 parámetros mientras la migración nueva no se aplique.
+ */
 export async function configurarRetencion(
   org: number,
   id: string,
-  valores: { cuenta: string | null; baseMinimaUvt: number | null },
+  valores: ValoresConfigurarRetencion,
 ): Promise<void> {
+  const usaCamposNuevos =
+    valores.cuentaVentas !== undefined ||
+    valores.baseCalculo !== undefined ||
+    valores.esAutorretencion !== undefined;
+
+  if (usaCamposNuevos) {
+    const { error } = await supabase.rpc('fn_retencion_configurar', {
+      p_organization_id: org,
+      p_id: id,
+      p_cuenta: valores.cuenta,
+      p_base_minima_uvt: valores.baseMinimaUvt,
+      p_cuenta_ventas: valores.cuentaVentas ?? null,
+      p_base_calculo: valores.baseCalculo ?? 'subtotal',
+      p_es_autorretencion: valores.esAutorretencion ?? false,
+    });
+    if (!error) return;
+    if (!esErrorFirmaRpcAntigua(error)) throw error;
+  }
+
   const { error } = await supabase.rpc('fn_retencion_configurar', {
     p_organization_id: org,
     p_id: id,
@@ -183,8 +255,28 @@ export async function configurarRetencion(
   if (error) throw error;
 }
 
-/** Vincula un impuesto (IVA) a una cuenta de pasivo que exista en el plan. El IVA por pagar es 2408. */
-export async function vincularCuentaImpuesto(org: number, impuestoId: string, cuenta: string): Promise<void> {
+/**
+ * Vincula un impuesto (IVA, INC u otro) a su cuenta de ventas/pasivo y, para IVA,
+ * opcionalmente a su cuenta de IVA descontable en compras (240810xx).
+ * Compatible con la firma de 3 parámetros mientras la migración nueva no se aplique.
+ */
+export async function vincularCuentaImpuesto(
+  org: number,
+  impuestoId: string,
+  cuenta: string,
+  cuentaCompras?: string | null,
+): Promise<void> {
+  if (cuentaCompras !== undefined) {
+    const { error } = await supabase.rpc('fn_impuesto_vincular_cuenta', {
+      p_organization_id: org,
+      p_id: impuestoId,
+      p_cuenta: cuenta,
+      p_cuenta_compras: cuentaCompras || null,
+    });
+    if (!error) return;
+    if (!esErrorFirmaRpcAntigua(error)) throw error;
+  }
+
   const { error } = await supabase.rpc('fn_impuesto_vincular_cuenta', {
     p_organization_id: org,
     p_id: impuestoId,
@@ -199,13 +291,30 @@ export async function cargarPlantillaRetenciones(org: number): Promise<number> {
   return num((data as Crudo | null)?.creadas);
 }
 
-/** Cuentas de pasivo activas de la organización: las únicas válidas para una retención. */
+/** Cuentas de pasivo activas de la organización. */
 export async function cuentasDePasivo(org: number): Promise<CuentaPasivo[]> {
   const { data, error } = await supabase
     .from('chart_of_accounts')
     .select('account_code, name, parent_code')
     .eq('organization_id', org)
     .eq('type', 'liability')
+    .eq('is_active', true)
+    .order('account_code');
+  if (error) throw error;
+  return ((data ?? []) as Array<{ account_code: string; name: string; parent_code: string | null }>).map((c) => ({
+    codigo: c.account_code,
+    nombre: c.name,
+    parent_code: c.parent_code,
+  }));
+}
+
+/** Cuentas de activo activas de la organización (retenciones en ventas 1355xx y contrapartida de autorretención). */
+export async function cuentasDeActivo(org: number): Promise<CuentaActivo[]> {
+  const { data, error } = await supabase
+    .from('chart_of_accounts')
+    .select('account_code, name, parent_code')
+    .eq('organization_id', org)
+    .eq('type', 'asset')
     .eq('is_active', true)
     .order('account_code');
   if (error) throw error;
@@ -251,21 +360,4 @@ export async function asientoPrevioCompra(facturaId: string): Promise<AsientoPre
   const { data, error } = await supabase.rpc('fn_factura_compra_asiento_previo', { p_id: facturaId });
   if (error) throw error;
   return aAsientoPrevio(data);
-}
-
-/** Días calendario de la zona de la organización, ambos incluidos. */
-export async function resumenCertificadoRetenciones(
-  org: number,
-  proveedorId: number,
-  desde: string,
-  hasta: string,
-): Promise<ResumenCertificadoRetenciones> {
-  const { data, error } = await supabase.rpc('fn_certificado_retenciones_proveedor', {
-    p_organization_id: org,
-    p_supplier_id: proveedorId,
-    p_desde: desde,
-    p_hasta: hasta,
-  });
-  if (error) throw error;
-  return aResumenCertificado(data);
 }

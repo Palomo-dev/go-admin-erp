@@ -125,6 +125,10 @@ const TaxForm: React.FC<TaxFormProps> = ({
   // Cuentas contables (pasivo principal, IVA descontable en compras, activo en ventas / contrapartida)
   const [cuenta, setCuenta] = useState('');
   const [cuentaCompras, setCuentaCompras] = useState('');
+  const [cuentaDevolucionVentas, setCuentaDevolucionVentas] = useState('');
+  const [cuentaGastosServicios, setCuentaGastosServicios] = useState('');
+  const [cuentaDevolucionCompras, setCuentaDevolucionCompras] = useState('');
+  const [mostrarTransaccionesIva, setMostrarTransaccionesIva] = useState(false);
   const [cuentaVentas, setCuentaVentas] = useState('');
   const [baseMinima, setBaseMinima] = useState('');
   const [baseCalculo, setBaseCalculo] = useState<BaseCalculoRetencion>('subtotal');
@@ -134,6 +138,9 @@ const TaxForm: React.FC<TaxFormProps> = ({
   const [cuentasActivo, setCuentasActivo] = useState<CuentaActivo[]>([]);
   const [mapeoInexistente, setMapeoInexistente] = useState<string | null>(null);
   const [mapeoComprasInexistente, setMapeoComprasInexistente] = useState<string | null>(null);
+  const [mapeoDevVentasInexistente, setMapeoDevVentasInexistente] = useState<string | null>(null);
+  const [mapeoGastosInexistente, setMapeoGastosInexistente] = useState<string | null>(null);
+  const [mapeoDevComprasInexistente, setMapeoDevComprasInexistente] = useState<string | null>(null);
   const [mapeoVentasInexistente, setMapeoVentasInexistente] = useState<string | null>(null);
 
   const cuentaTocada = useRef(false);
@@ -186,6 +193,9 @@ const TaxForm: React.FC<TaxFormProps> = ({
     baseCalculoTocada.current = false;
     setMapeoInexistente(null);
     setMapeoComprasInexistente(null);
+    setMapeoDevVentasInexistente(null);
+    setMapeoGastosInexistente(null);
+    setMapeoDevComprasInexistente(null);
     setMapeoVentasInexistente(null);
   }, [open, tax?.id, retencion?.id]);
 
@@ -252,6 +262,9 @@ const TaxForm: React.FC<TaxFormProps> = ({
 
   const cuentaEnDetalle = cuentasDetalle.some((c) => c.codigo === cuenta);
   const cuentaComprasEnDetalle = cuentasDetalle.some((c) => c.codigo === cuentaCompras);
+  const cuentaDevVentasEnDetalle = cuentasDetalle.some((c) => c.codigo === cuentaDevolucionVentas);
+  const cuentaGastosEnDetalle = cuentasDetalle.some((c) => c.codigo === cuentaGastosServicios);
+  const cuentaDevComprasEnDetalle = cuentasDetalle.some((c) => c.codigo === cuentaDevolucionCompras);
   const cuentaVentasEnDetalle = cuentasActivoDetalle.some((c) => c.codigo === cuentaVentas);
 
   // Cargar plantillas de impuestos del país de la organización
@@ -324,6 +337,10 @@ const TaxForm: React.FC<TaxFormProps> = ({
       setUseTemplate(false);
       setCuenta('');
       setCuentaCompras('');
+      setCuentaDevolucionVentas('');
+      setCuentaGastosServicios('');
+      setCuentaDevolucionCompras('');
+      setMostrarTransaccionesIva(false);
       setCuentaVentas('');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -357,7 +374,33 @@ const TaxForm: React.FC<TaxFormProps> = ({
     if (cuentaTocada.current && cuentaComprasTocada.current) return;
     let cancelado = false;
 
-    const aplicar = (codigoVentas: string | null, codigoCompras: string | null) => {
+    const aplicarOpcional = (
+      codigo: string | null,
+      codigos: Set<string>,
+      setVal: (v: string) => void,
+      setInv: (v: string | null) => void,
+    ) => {
+      if (!codigo) {
+        setInv(null);
+        setVal('');
+        return;
+      }
+      if (codigos.has(codigo)) {
+        setInv(null);
+        setVal(codigo);
+      } else {
+        setInv(codigo);
+        setVal(codigo);
+      }
+    };
+
+    const aplicar = (
+      codigoVentas: string | null,
+      codigoCompras: string | null,
+      codigoDevVentas: string | null = null,
+      codigoGastos: string | null = null,
+      codigoDevCompras: string | null = null,
+    ) => {
       if (cancelado) return;
       const codigos = new Set(cuentasDetalle.map((c) => c.codigo));
 
@@ -367,7 +410,6 @@ const TaxForm: React.FC<TaxFormProps> = ({
             setMapeoInexistente(null);
             setCuenta(codigoVentas);
           } else {
-            // Mostrar explícitamente el código roto o de título sin borrarlo en silencio
             setMapeoInexistente(codigoVentas);
             setCuenta(codigoVentas);
           }
@@ -396,11 +438,18 @@ const TaxForm: React.FC<TaxFormProps> = ({
           }
         } else if (!editMode) {
           setMapeoComprasInexistente(null);
-          const sugCompras = sugerirCuentaDetalle(cuentasDetalle, PREFIJOS_CUENTA.ivaCompras, ['24081001']);
+          const sugCompras = sugerirCuentaDetalle(cuentasDetalle, PREFIJOS_CUENTA.ivaCompras, ['24085001', '24081001']);
           setCuentaCompras(sugCompras ?? '');
         } else {
           setMapeoComprasInexistente(null);
           setCuentaCompras('');
+        }
+
+        aplicarOpcional(codigoDevVentas, codigos, setCuentaDevolucionVentas, setMapeoDevVentasInexistente);
+        aplicarOpcional(codigoGastos, codigos, setCuentaGastosServicios, setMapeoGastosInexistente);
+        aplicarOpcional(codigoDevCompras, codigos, setCuentaDevolucionCompras, setMapeoDevComprasInexistente);
+        if (codigoDevVentas || codigoGastos || codigoDevCompras) {
+          setMostrarTransaccionesIva(true);
         }
       }
     };
@@ -415,26 +464,33 @@ const TaxForm: React.FC<TaxFormProps> = ({
       : `organization_tax_id.eq.${tax.id}`;
 
     const leerMapeo = async () => {
-      // Compatible con la base actual (sin purchase_account_code) y con la migración nueva
-      const primero = await supabase
+      const completo = await supabase
         .from('tax_account_mapping')
-        .select('account_code, purchase_account_code, organization_tax_id')
+        .select('account_code, purchase_account_code, sales_return_account_code, expense_account_code, purchase_return_account_code, organization_tax_id')
         .eq('organization_id', organizationId)
         .eq('is_active', true)
         .or(filtro);
 
-      if (!primero.error) {
-        const filas = (primero.data ?? []) as Array<{
+      if (!completo.error) {
+        const filas = (completo.data ?? []) as Array<{
           account_code: string;
           purchase_account_code?: string | null;
+          sales_return_account_code?: string | null;
+          expense_account_code?: string | null;
+          purchase_return_account_code?: string | null;
           organization_tax_id: string | null;
         }>;
         const propia = filas.find((f) => f.organization_tax_id === tax.id) ?? filas[0];
-        aplicar(propia?.account_code ?? null, propia?.purchase_account_code ?? null);
+        aplicar(
+          propia?.account_code ?? null,
+          propia?.purchase_account_code ?? null,
+          propia?.sales_return_account_code ?? null,
+          propia?.expense_account_code ?? null,
+          propia?.purchase_return_account_code ?? null,
+        );
         return;
       }
 
-      // Fallback si la migración aún no se ha aplicado en producción (42703 undefined column)
       const fallback = await supabase
         .from('tax_account_mapping')
         .select('account_code, organization_tax_id')
@@ -480,7 +536,11 @@ const TaxForm: React.FC<TaxFormProps> = ({
   const isFormValid = () => {
     const ivaListo =
       !esIva ||
-      (cuentaEnDetalle && (cuentaCompras.trim() === '' || cuentaComprasEnDetalle));
+      (cuentaEnDetalle &&
+        (cuentaCompras.trim() === '' || cuentaComprasEnDetalle) &&
+        (cuentaDevolucionVentas.trim() === '' || cuentaDevVentasEnDetalle) &&
+        (cuentaGastosServicios.trim() === '' || cuentaGastosEnDetalle) &&
+        (cuentaDevolucionCompras.trim() === '' || cuentaDevComprasEnDetalle));
     const otroImpuestoListo =
       esClaseRetencion || esIva || cuenta.trim() === '' || cuentaEnDetalle;
     const retencionLista =
@@ -583,7 +643,14 @@ const TaxForm: React.FC<TaxFormProps> = ({
             organizationId,
             idGuardado,
             cuenta,
-            esIva ? (cuentaComprasEnDetalle ? cuentaCompras : null) : undefined,
+            esIva
+              ? {
+                  cuentaCompras: cuentaComprasEnDetalle ? cuentaCompras : null,
+                  cuentaDevolucionVentas: cuentaDevVentasEnDetalle ? cuentaDevolucionVentas : null,
+                  cuentaGastosServicios: cuentaGastosEnDetalle ? cuentaGastosServicios : null,
+                  cuentaDevolucionCompras: cuentaDevComprasEnDetalle ? cuentaDevolucionCompras : null,
+                }
+              : undefined,
           );
         } catch (errConfig) {
           console.error('Error al vincular la cuenta del impuesto:', errConfig);
@@ -806,6 +873,115 @@ const TaxForm: React.FC<TaxFormProps> = ({
                 />
               )}
             </FormField>
+
+            <div className="rounded-lg border border-line bg-subtle/40 p-3">
+              <button
+                type="button"
+                onClick={() => setMostrarTransaccionesIva((v) => !v)}
+                aria-expanded={mostrarTransaccionesIva}
+                className="flex w-full items-center justify-between gap-2 text-left text-sm font-medium text-fg"
+              >
+                <span>{tf('cuentasIvaTransaccionesTitulo')}</span>
+                <span className="text-xs text-fg-secondary">
+                  {mostrarTransaccionesIva ? tf('ocultar') : tf('mostrar')}
+                </span>
+              </button>
+              <p className="mt-1 text-xs text-fg-secondary">{tf('cuentasIvaTransaccionesAyuda')}</p>
+
+              {mostrarTransaccionesIva && (
+                <div className="mt-3 flex flex-col gap-3">
+                  <FormField
+                    etiqueta={tf('cuentaIvaDevVentas')}
+                    ayuda={tf('cuentaIvaDevVentasAyuda')}
+                    error={
+                      mapeoDevVentasInexistente
+                        ? tf('cuentaIvaInexistente', { cuenta: mapeoDevVentasInexistente })
+                        : null
+                    }
+                  >
+                    {(c) => (
+                      <ComboboxCuentaContable
+                        id={c.id}
+                        ariaLabelledBy={c.idEtiqueta}
+                        ariaDescribedBy={c['aria-describedby']}
+                        ariaInvalid={!!c['aria-invalid']}
+                        valor={cuentaDevVentasEnDetalle ? cuentaDevolucionVentas : ''}
+                        cuentaInvalida={mapeoDevVentasInexistente}
+                        cuentas={cuentasDetalle}
+                        prefijosPrioritarios={PREFIJOS_CUENTA.ivaDevolucionVentas}
+                        placeholder={tf('elegirCuenta')}
+                        permitirLimpiar
+                        onCambiar={(v) => {
+                          cuentaComprasTocada.current = true;
+                          setMapeoDevVentasInexistente(null);
+                          setCuentaDevolucionVentas(v);
+                        }}
+                      />
+                    )}
+                  </FormField>
+
+                  <FormField
+                    etiqueta={tf('cuentaIvaGastosServicios')}
+                    ayuda={tf('cuentaIvaGastosServiciosAyuda')}
+                    error={
+                      mapeoGastosInexistente
+                        ? tf('cuentaIvaInexistente', { cuenta: mapeoGastosInexistente })
+                        : null
+                    }
+                  >
+                    {(c) => (
+                      <ComboboxCuentaContable
+                        id={c.id}
+                        ariaLabelledBy={c.idEtiqueta}
+                        ariaDescribedBy={c['aria-describedby']}
+                        ariaInvalid={!!c['aria-invalid']}
+                        valor={cuentaGastosEnDetalle ? cuentaGastosServicios : ''}
+                        cuentaInvalida={mapeoGastosInexistente}
+                        cuentas={cuentasDetalle}
+                        prefijosPrioritarios={PREFIJOS_CUENTA.ivaGastosServicios}
+                        placeholder={tf('elegirCuenta')}
+                        permitirLimpiar
+                        onCambiar={(v) => {
+                          cuentaComprasTocada.current = true;
+                          setMapeoGastosInexistente(null);
+                          setCuentaGastosServicios(v);
+                        }}
+                      />
+                    )}
+                  </FormField>
+
+                  <FormField
+                    etiqueta={tf('cuentaIvaDevCompras')}
+                    ayuda={tf('cuentaIvaDevComprasAyuda')}
+                    error={
+                      mapeoDevComprasInexistente
+                        ? tf('cuentaIvaInexistente', { cuenta: mapeoDevComprasInexistente })
+                        : null
+                    }
+                  >
+                    {(c) => (
+                      <ComboboxCuentaContable
+                        id={c.id}
+                        ariaLabelledBy={c.idEtiqueta}
+                        ariaDescribedBy={c['aria-describedby']}
+                        ariaInvalid={!!c['aria-invalid']}
+                        valor={cuentaDevComprasEnDetalle ? cuentaDevolucionCompras : ''}
+                        cuentaInvalida={mapeoDevComprasInexistente}
+                        cuentas={cuentasDetalle}
+                        prefijosPrioritarios={PREFIJOS_CUENTA.ivaDevolucionCompras}
+                        placeholder={tf('elegirCuenta')}
+                        permitirLimpiar
+                        onCambiar={(v) => {
+                          cuentaComprasTocada.current = true;
+                          setMapeoDevComprasInexistente(null);
+                          setCuentaDevolucionCompras(v);
+                        }}
+                      />
+                    )}
+                  </FormField>
+                </div>
+              )}
+            </div>
           </div>
         )}
 

@@ -23,6 +23,7 @@ import {
   validarHijo,
   type NaturalezaPuc,
 } from '@/lib/finanzas/pucJerarquia';
+import { prefijoRequiereBasePorDefecto } from '@/lib/finanzas/contabilidad/asientosLogica';
 import { ContabilidadService, type ChartAccount } from '../ContabilidadService';
 
 const SELECT = 'h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-fg disabled:opacity-60';
@@ -84,6 +85,13 @@ export function PanelCuenta({
     modoCentroDe(cuenta?.account_code ?? '', cuenta?.centro_costo_modo, cuenta?.requiere_centro_costo),
   );
   const [tercero, setTercero] = useState(cuenta?.requiere_tercero ?? false);
+  const [requiereBase, setRequiereBase] = useState(cuenta?.requiere_base ?? false);
+  const [tarifaImpuesto, setTarifaImpuesto] = useState(
+    cuenta?.tarifa_impuesto != null ? String(cuenta.tarifa_impuesto) : '',
+  );
+  const [baseMinimaUvt, setBaseMinimaUvt] = useState(
+    cuenta?.base_minima_uvt != null ? String(cuenta.base_minima_uvt) : '',
+  );
   const [exogena, setExogena] = useState(cuenta?.concepto_exogena ?? '');
   const [descripcion, setDescripcion] = useState(textoDeHtml(cuenta?.description));
   const [error, setError] = useState<string | null>(null);
@@ -124,6 +132,7 @@ export function PanelCuenta({
     if (clase != null) setNaturaleza(naturalezaDe(limpio, null) ?? 'debito');
     if (esCodigoPuc(limpio)) setPresentacion(presentacionDeCodigo(limpio) ?? '');
     setCentro(modoCentroDe(limpio));
+    if (nueva) setRequiereBase(prefijoRequiereBasePorDefecto(limpio));
   };
 
   const guardar = async () => {
@@ -155,6 +164,15 @@ export function PanelCuenta({
       naturaleza,
       presentacion_niif: presentacion || null,
       requiere_tercero: tercero,
+      requiere_base: requiereBase,
+      tarifa_impuesto:
+        requiereBase && tarifaImpuesto.trim() !== '' && Number.isFinite(Number(tarifaImpuesto))
+          ? Number(tarifaImpuesto)
+          : null,
+      base_minima_uvt:
+        requiereBase && baseMinimaUvt.trim() !== '' && Number.isFinite(Number(baseMinimaUvt))
+          ? Number(baseMinimaUvt)
+          : null,
       centro_costo_modo: centro,
       requiere_centro_costo: centro === 'obligatorio',
       concepto_exogena: exogena.trim() || null,
@@ -240,6 +258,44 @@ export function PanelCuenta({
             <label htmlFor="cuenta-requiere-tercero" className="text-sm font-medium text-fg">{t('panel.tercero')}</label>
             <Switch id="cuenta-requiere-tercero" checked={tercero} disabled={!puedeEditar} onCheckedChange={setTercero} />
           </div>
+          <div className="flex items-center justify-between gap-3">
+            <label htmlFor="cuenta-requiere-base" className="text-sm font-medium text-fg">
+              Requiere base gravable
+            </label>
+            <Switch
+              id="cuenta-requiere-base"
+              checked={requiereBase}
+              disabled={!puedeEditar}
+              onCheckedChange={setRequiereBase}
+            />
+          </div>
+          {requiereBase && (
+            <div className="grid grid-cols-2 gap-3 rounded-lg border border-line bg-subtle/40 p-3">
+              <FormField etiqueta="Tarifa sugerida (%)" ayuda="Opcional (ej. 19, 5, 4, 0.55)">
+                <Input
+                  type="number"
+                  step="0.001"
+                  min="0"
+                  max="100"
+                  value={tarifaImpuesto}
+                  disabled={!puedeEditar}
+                  onChange={(e) => setTarifaImpuesto(e.target.value)}
+                  placeholder="Ej: 19"
+                />
+              </FormField>
+              <FormField etiqueta="Base mínima (UVT)" ayuda="Opcional por defecto">
+                <Input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={baseMinimaUvt}
+                  disabled={!puedeEditar}
+                  onChange={(e) => setBaseMinimaUvt(e.target.value)}
+                  placeholder="Ej: 10"
+                />
+              </FormField>
+            </div>
+          )}
           <FormField etiqueta={t('panel.descripcion')}>
             <Textarea value={descripcion} rows={2} maxLength={500} disabled={!puedeEditar} onChange={(e) => setDescripcion(e.target.value)} />
           </FormField>

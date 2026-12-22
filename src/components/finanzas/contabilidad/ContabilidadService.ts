@@ -134,6 +134,7 @@ const MENSAJES_ASIENTO: Record<string, string> = {
   CUENTA_NO_ES_DE_DETALLE: 'Una de las cuentas tiene subcuentas: usa una de ellas.',
   TERCERO_REQUERIDO: 'Esa cuenta exige el tercero para contabilizar. El borrador sí se puede guardar sin él.',
   TERCERO_RETENCION_REQUERIDO: 'Las retenciones (2365, 2367, 2368) exigen el NIT o la cédula del tercero para contabilizar. El borrador sí se puede guardar sin él.',
+  BASE_GRAVABLE_REQUERIDA: 'Esa cuenta requiere indicar la base gravable para contabilizar. El borrador sí se puede guardar sin ella.',
   CENTRO_REQUERIDO: 'Esa cuenta exige un centro de costo.',
   CENTRO_INVALIDO: 'El centro de costo no pertenece a la organización.',
   NOMBRE_REQUERIDO: 'Escribe el nombre de la plantilla.',
@@ -199,6 +200,7 @@ export interface JournalLine {
   cost_center_id?: string | null;
   tercero_nit?: string | null;
   tercero_nombre?: string | null;
+  base_gravable?: number | null;
   currency_code?: string | null;
   exchange_rate?: number | null;
   /** Solo la línea explícita de redondeo a pesos: clave, diferencia y totales. */
@@ -228,6 +230,9 @@ export interface ChartAccount {
   is_active: boolean;
   es_movimiento?: boolean | null;
   requiere_tercero?: boolean | null;
+  requiere_base?: boolean | null;
+  tarifa_impuesto?: number | null;
+  base_minima_uvt?: number | null;
   requiere_centro_costo?: boolean | null;
   /** obligatorio, opcional o no_aplica. El booleano sigue en true solo si es obligatorio. */
   centro_costo_modo?: 'obligatorio' | 'opcional' | 'no_aplica' | null;
@@ -258,6 +263,9 @@ const CAMPOS_CUENTA = [
   'presentacion_niif',
   'es_movimiento',
   'requiere_tercero',
+  'requiere_base',
+  'tarifa_impuesto',
+  'base_minima_uvt',
   'requiere_centro_costo',
   'centro_costo_modo',
   'concepto_exogena',
@@ -411,11 +419,38 @@ export class ContabilidadService {
         naturaleza: cuenta.naturaleza ?? null,
         es_movimiento: cuenta.es_movimiento ?? null,
         requiere_tercero: cuenta.requiere_tercero ?? false,
+        requiere_base: cuenta.requiere_base ?? false,
+        tarifa_impuesto: cuenta.tarifa_impuesto ?? null,
+        base_minima_uvt: cuenta.base_minima_uvt ?? null,
         requiere_centro_costo: cuenta.requiere_centro_costo ?? false,
         centro_costo_modo: cuenta.centro_costo_modo ?? null,
       })
       .select()
       .single();
+
+    if (error && error.code === '42703') {
+      // Compatibilidad mientras no se aplique la migración de requiere_base en producción
+      const fallback = await supabase
+        .from('chart_of_accounts')
+        .insert({
+          organization_id: organizationId,
+          account_code: cuenta.account_code,
+          name: cuenta.name,
+          type: cuenta.type,
+          parent_code: cuenta.parent_code ?? null,
+          description: cuenta.description ?? null,
+          is_active: cuenta.is_active ?? true,
+          naturaleza: cuenta.naturaleza ?? null,
+          es_movimiento: cuenta.es_movimiento ?? null,
+          requiere_tercero: cuenta.requiere_tercero ?? false,
+          requiere_centro_costo: cuenta.requiere_centro_costo ?? false,
+          centro_costo_modo: cuenta.centro_costo_modo ?? null,
+        })
+        .select()
+        .single();
+      if (fallback.error) throw fallback.error;
+      return fallback.data;
+    }
 
     if (error) {
       console.error('Error creando cuenta:', error);
@@ -532,16 +567,36 @@ export class ContabilidadService {
   static async actualizarCuenta(accountCode: string, cuenta: Partial<ChartAccount>): Promise<ChartAccount> {
     const organizationId = this.getOrganizationId();
 
+    const campos = camposDeCuenta(cuenta);
     const { data, error } = await supabase
       .from('chart_of_accounts')
       .update({
-        ...camposDeCuenta(cuenta),
+        ...campos,
         updated_at: new Date().toISOString()
       })
       .eq('account_code', accountCode)
       .eq('organization_id', organizationId)
       .select()
       .single();
+
+    if (error && error.code === '42703') {
+      const sinBase = { ...campos };
+      delete sinBase.requiere_base;
+      delete sinBase.tarifa_impuesto;
+      delete sinBase.base_minima_uvt;
+      const fallback = await supabase
+        .from('chart_of_accounts')
+        .update({
+          ...sinBase,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('account_code', accountCode)
+        .eq('organization_id', organizationId)
+        .select()
+        .single();
+      if (fallback.error) throw fallback.error;
+      return fallback.data;
+    }
 
     if (error) {
       console.error('Error actualizando cuenta:', error);
@@ -779,6 +834,7 @@ export class ContabilidadService {
       description?: string;
       debit: number;
       credit: number;
+      base_gravable?: number | null;
       cost_center_id?: string | null;
       distribucion_id?: string | null;
       tercero_nit?: string | null;
@@ -824,6 +880,7 @@ export class ContabilidadService {
         description: line.description ?? null,
         debit: line.debit || 0,
         credit: line.credit || 0,
+        base_gravable: line.base_gravable ?? null,
         cost_center_id: line.cost_center_id || null,
         distribucion_id: line.distribucion_id || null,
         tercero_nit: line.tercero_nit?.trim() || null,

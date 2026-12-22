@@ -209,7 +209,12 @@ describe('TaxForm — cuentas contables, doble cuenta IVA, INC y Autorretención
     fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
 
     await waitFor(() => {
-      expect(mockVincularCuentaImpuesto).toHaveBeenCalledWith(10, 'tax-saved-1', '24080501', '24081001');
+      expect(mockVincularCuentaImpuesto).toHaveBeenCalledWith(10, 'tax-saved-1', '24080501', {
+        cuentaCompras: '24081001',
+        cuentaDevolucionVentas: null,
+        cuentaGastosServicios: null,
+        cuentaDevolucionCompras: null,
+      });
     });
   });
 

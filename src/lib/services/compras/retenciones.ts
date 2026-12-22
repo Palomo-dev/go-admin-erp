@@ -260,18 +260,49 @@ export async function configurarRetencion(
  * opcionalmente a su cuenta de IVA descontable en compras (240810xx).
  * Compatible con la firma de 3 parámetros mientras la migración nueva no se aplique.
  */
+export interface CuentasIvaTransaccion {
+  cuentaCompras?: string | null;
+  cuentaDevolucionVentas?: string | null;
+  cuentaGastosServicios?: string | null;
+  cuentaDevolucionCompras?: string | null;
+}
+
 export async function vincularCuentaImpuesto(
   org: number,
   impuestoId: string,
   cuenta: string,
-  cuentaCompras?: string | null,
+  cuentaComprasOTransacciones?: string | null | CuentasIvaTransaccion,
 ): Promise<void> {
-  if (cuentaCompras !== undefined) {
+  const esObjeto =
+    cuentaComprasOTransacciones !== null &&
+    typeof cuentaComprasOTransacciones === 'object';
+  const compras = (
+    esObjeto ? cuentaComprasOTransacciones.cuentaCompras : cuentaComprasOTransacciones
+  )?.trim() || null;
+  const devVentas = esObjeto ? cuentaComprasOTransacciones.cuentaDevolucionVentas?.trim() || null : null;
+  const gastos = esObjeto ? cuentaComprasOTransacciones.cuentaGastosServicios?.trim() || null : null;
+  const devCompras = esObjeto ? cuentaComprasOTransacciones.cuentaDevolucionCompras?.trim() || null : null;
+
+  if (esObjeto) {
     const { error } = await supabase.rpc('fn_impuesto_vincular_cuenta', {
       p_organization_id: org,
       p_id: impuestoId,
       p_cuenta: cuenta,
-      p_cuenta_compras: cuentaCompras || null,
+      p_cuenta_compras: compras,
+      p_cuenta_dev_ventas: devVentas,
+      p_cuenta_gastos: gastos,
+      p_cuenta_dev_compras: devCompras,
+    });
+    if (!error) return;
+    if (!esErrorFirmaRpcAntigua(error)) throw error;
+  }
+
+  if (cuentaComprasOTransacciones !== undefined) {
+    const { error } = await supabase.rpc('fn_impuesto_vincular_cuenta', {
+      p_organization_id: org,
+      p_id: impuestoId,
+      p_cuenta: cuenta,
+      p_cuenta_compras: compras,
     });
     if (!error) return;
     if (!esErrorFirmaRpcAntigua(error)) throw error;

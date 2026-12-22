@@ -13,12 +13,15 @@ export interface CuentaOpcion {
 }
 
 export const PREFIJOS_CUENTA = {
-  retencionCompras: ['2365', '2366', '2367', '2368'],
+  retencionCompras: ['2365', '2366', '2367', '2368', '240870'],
   autorretencionCredito: ['2366', '2365', '2367', '2368'],
   retencionVentas: ['1355'],
   autorretencionDebito: ['1355'],
   ivaVentas: ['240805', '2408'],
-  ivaCompras: ['240810', '2408'],
+  ivaDevolucionVentas: ['240855', '240805', '2408'],
+  ivaCompras: ['240850', '240810', '2408'],
+  ivaGastosServicios: ['240860', '240850', '240810', '2408'],
+  ivaDevolucionCompras: ['240810', '240850', '2408'],
   inc: ['2495', '2408'],
   otroImpuesto: ['2495', '2408'],
 } as const;

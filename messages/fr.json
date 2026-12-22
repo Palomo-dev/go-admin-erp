@@ -67953,7 +67953,17 @@
       "cuentaInc": "Cuenta contable de INC (PUC)",
       "cuentaIncAyuda": "Auxiliar de detalle de pasivo para Impuesto Nacional al Consumo (ej. 2495xxxx).",
       "cuentaOtroImpuesto": "Cuenta contable del impuesto (PUC)",
-      "cuentaOtroImpuestoAyuda": "Auxiliar de detalle de pasivo para contabilizar este impuesto."
+      "cuentaOtroImpuestoAyuda": "Auxiliar de detalle de pasivo para contabilizar este impuesto.",
+      "cuentasIvaTransaccionesTitulo": "Comptes par type de transaction (optionnels)",
+      "cuentasIvaTransaccionesAyuda": "Si laissés vides, les retours ventes utilisent le compte ventes, et les dépenses/retours achats utilisent le compte achats.",
+      "mostrar": "Afficher",
+      "ocultar": "Masquer",
+      "cuentaIvaDevVentas": "Compte comptable — TVA retours ventes (avoir client)",
+      "cuentaIvaDevVentasAyuda": "Débit sur avoirs clients (ex. 240855xx). Optionnel.",
+      "cuentaIvaGastosServicios": "Compte comptable — TVA déductible sur dépenses et services",
+      "cuentaIvaGastosServiciosAyuda": "Débit sur factures de services ou dépenses (ex. 240860xx). Optionnel.",
+      "cuentaIvaDevCompras": "Compte comptable — TVA retours achats (avoir fournisseur)",
+      "cuentaIvaDevComprasAyuda": "Crédit sur avoirs fournisseurs (ex. 240810xx). Optionnel."
     }
   },
   "finanzasComisiones": {

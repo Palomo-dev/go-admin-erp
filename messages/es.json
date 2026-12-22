@@ -67951,7 +67951,17 @@
       "cuentaInc": "Cuenta contable de INC (PUC)",
       "cuentaIncAyuda": "Auxiliar de detalle de pasivo para Impuesto Nacional al Consumo (ej. 2495xxxx).",
       "cuentaOtroImpuesto": "Cuenta contable del impuesto (PUC)",
-      "cuentaOtroImpuestoAyuda": "Auxiliar de detalle de pasivo para contabilizar este impuesto."
+      "cuentaOtroImpuestoAyuda": "Auxiliar de detalle de pasivo para contabilizar este impuesto.",
+      "cuentasIvaTransaccionesTitulo": "Cuentas por tipo de transacción (opcionales)",
+      "cuentasIvaTransaccionesAyuda": "Si las dejas en blanco, devoluciones en ventas usa la cuenta de ventas, y gastos/devoluciones en compras usan la cuenta de compras.",
+      "mostrar": "Mostrar",
+      "ocultar": "Ocultar",
+      "cuentaIvaDevVentas": "Cuenta contable — IVA devoluciones en ventas (NC cliente)",
+      "cuentaIvaDevVentasAyuda": "Débito en notas crédito de venta (ej. 240855xx). Opcional.",
+      "cuentaIvaGastosServicios": "Cuenta contable — IVA descontable en gastos y servicios",
+      "cuentaIvaGastosServiciosAyuda": "Débito en facturas de servicios o gastos (ej. 240860xx). Opcional.",
+      "cuentaIvaDevCompras": "Cuenta contable — IVA devoluciones en compras (NC proveedor)",
+      "cuentaIvaDevComprasAyuda": "Crédito en notas crédito de proveedor (ej. 240810xx). Opcional."
     }
   },
   "finanzasComisiones": {

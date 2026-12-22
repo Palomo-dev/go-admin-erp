@@ -19,6 +19,7 @@ export interface LineaFormulario {
   description: string;
   debit: number | null;
   credit: number | null;
+  base_gravable?: number | null;
   tercero_nit: string;
   tercero_nombre: string;
   cost_center_id: string;
@@ -34,6 +35,7 @@ export function lineaVacia(): LineaFormulario {
     description: '',
     debit: null,
     credit: null,
+    base_gravable: null,
     tercero_nit: '',
     tercero_nombre: '',
     cost_center_id: '',
@@ -53,9 +55,40 @@ export type ModoCentro = 'obligatorio' | 'opcional' | 'no_aplica';
 export interface CuentaAlta {
   account_code: string;
   name?: string;
+  naturaleza?: string | null;
   centro_costo_modo?: string | null;
   requiere_centro_costo?: boolean | null;
   requiere_tercero?: boolean | null;
+  requiere_base?: boolean | null;
+  tarifa_impuesto?: number | null;
+  base_minima_uvt?: number | null;
+}
+
+/** Auxiliares de movimiento bajo estos prefijos exigen base gravable por defecto. */
+export function prefijoRequiereBasePorDefecto(codigo: string): boolean {
+  const c = (codigo ?? '').trim();
+  return c.length > 4 && /^(2408|2365|2366|2367|2368|1355|2495)/.test(c);
+}
+
+/** Calcula el valor sugerido del impuesto/retención desde la base gravable y tarifa %. */
+export function calcularImporteDesdeBase(base: number | null | undefined, tarifa: number | null | undefined): number | null {
+  const b = Number(base);
+  const t = Number(tarifa);
+  if (!Number.isFinite(b) || !Number.isFinite(t) || b <= 0 || t <= 0) return null;
+  return Math.round(b * (t / 100) * 100) / 100;
+}
+
+export function lineasSinBaseParaContabilizar(
+  lineas: ReadonlyArray<{ account_code: string; base_gravable?: number | null }>,
+  exigeBase: (cuenta: string) => boolean,
+): string[] {
+  const faltan: string[] = [];
+  for (const l of lineas) {
+    if (exigeBase(l.account_code) && !(Number(l.base_gravable) > 0)) {
+      faltan.push(l.account_code);
+    }
+  }
+  return faltan;
 }
 
 export function modoCentro(cuenta: CuentaAlta | undefined): ModoCentro {
@@ -118,6 +151,8 @@ export interface ResultadoValidacion {
   lineasValidas: LineaFormulario[];
   /** Cuentas a las que les falta tercero: no impide el borrador, sí publicar. */
   faltaTercero: string[];
+  /** Cuentas marcadas con requiere_base sin base gravable > 0: no impide el borrador, sí publicar. */
+  faltaBase: string[];
   cuadre: Cuadre;
 }
 
@@ -125,7 +160,12 @@ export function validarAlta(e: EntradaValidacion): ResultadoValidacion {
   const lineasValidas = e.lineas.filter(lineaConImporte);
   const cuadre = cuadreFormulario(lineasValidas);
   const faltaTercero = [...new Set(e.sinTercero(lineasValidas))];
-  const fin = (error: ErrorAlta | null): ResultadoValidacion => ({ error, lineasValidas, faltaTercero, cuadre });
+  const faltaBase = [
+    ...new Set(
+      lineasSinBaseParaContabilizar(lineasValidas, (codigo) => !!e.cuentas.find((c) => c.account_code === codigo)?.requiere_base),
+    ),
+  ];
+  const fin = (error: ErrorAlta | null): ResultadoValidacion => ({ error, lineasValidas, faltaTercero, faltaBase, cuadre });
 
   if (!e.fecha) return fin({ codigo: 'fechaRequerida' });
   if (!e.sucursalId) return fin({ codigo: 'sucursalRequerida' });
@@ -153,6 +193,7 @@ export function lineasParaGuardar(lineas: readonly LineaFormulario[]) {
     description: l.description,
     debit: l.debit ?? 0,
     credit: l.credit ?? 0,
+    base_gravable: l.base_gravable ?? null,
     tercero_nit: l.tercero_nit,
     tercero_nombre: l.tercero_nombre,
     cost_center_id: l.distribucion_id ? null : l.cost_center_id || null,

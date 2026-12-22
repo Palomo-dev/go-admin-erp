@@ -67953,7 +67953,17 @@
       "cuentaInc": "Cuenta contable de INC (PUC)",
       "cuentaIncAyuda": "Auxiliar de detalle de pasivo para Impuesto Nacional al Consumo (ej. 2495xxxx).",
       "cuentaOtroImpuesto": "Cuenta contable del impuesto (PUC)",
-      "cuentaOtroImpuestoAyuda": "Auxiliar de detalle de pasivo para contabilizar este impuesto."
+      "cuentaOtroImpuestoAyuda": "Auxiliar de detalle de pasivo para contabilizar este impuesto.",
+      "cuentasIvaTransaccionesTitulo": "Accounts by transaction type (optional)",
+      "cuentasIvaTransaccionesAyuda": "If left blank, sales returns use the sales account, and expenses/purchase returns use the purchases account.",
+      "mostrar": "Show",
+      "ocultar": "Hide",
+      "cuentaIvaDevVentas": "Accounting account — VAT sales returns (customer CN)",
+      "cuentaIvaDevVentasAyuda": "Debit on sales credit notes (e.g. 240855xx). Optional.",
+      "cuentaIvaGastosServicios": "Accounting account — Deductible VAT on expenses & services",
+      "cuentaIvaGastosServiciosAyuda": "Debit on service or expense bills (e.g. 240860xx). Optional.",
+      "cuentaIvaDevCompras": "Accounting account — VAT purchase returns (supplier CN)",
+      "cuentaIvaDevComprasAyuda": "Credit on supplier credit notes (e.g. 240810xx). Optional."
     }
   },
   "finanzasComisiones": {

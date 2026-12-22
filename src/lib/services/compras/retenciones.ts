@@ -361,3 +361,20 @@ export async function asientoPrevioCompra(facturaId: string): Promise<AsientoPre
   if (error) throw error;
   return aAsientoPrevio(data);
 }
+
+/** Días calendario de la zona de la organización, ambos incluidos. */
+export async function resumenCertificadoRetenciones(
+  org: number,
+  proveedorId: number,
+  desde: string,
+  hasta: string,
+): Promise<ResumenCertificadoRetenciones> {
+  const { data, error } = await supabase.rpc('fn_certificado_retenciones_proveedor', {
+    p_organization_id: org,
+    p_supplier_id: proveedorId,
+    p_desde: desde,
+    p_hasta: hasta,
+  });
+  if (error) throw error;
+  return aResumenCertificado(data);
+}

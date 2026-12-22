@@ -123,6 +123,22 @@ describe('Contrato SQL migración 20261221221500 (5 IVA + base gravable + UVT 20
     expect(sql).toContain('CREATE OR REPLACE FUNCTION public.fn_asiento_manual_publicar');
   });
 
+  test('fn_asiento_manual_crear queda completa (cierre del cuerpo antes de fn_asiento_manual_publicar)', () => {
+    const ini = sql.indexOf('CREATE OR REPLACE FUNCTION public.fn_asiento_manual_crear');
+    const fin = sql.indexOf('CREATE OR REPLACE FUNCTION public.fn_asiento_manual_publicar');
+    expect(ini).toBeGreaterThan(-1);
+    expect(fin).toBeGreaterThan(ini);
+    const crear = sql.slice(ini, fin);
+    expect(crear).toContain('insert into public.journal_entries');
+    expect(crear).toContain('insert into public.journal_lines');
+    expect(crear).toContain('tercero_nit, tercero_nombre, base_gravable');
+    expect(crear).toContain('return v_entry_id;');
+    expect(crear.trimEnd().endsWith('$function$;')).toBe(true);
+    // Cada cuerpo $function$ abierto se cierra (par balanceado en todo el archivo).
+    expect((sql.match(/\$function\$/g) ?? []).length % 2).toBe(0);
+    expect((sql.match(/\$\$/g) ?? []).length % 2).toBe(0);
+  });
+
   test('incluye UVT 2026 = 52374 y backfill de min_base_uvt 2026 solo cuando IS NULL', () => {
     expect(sql).toContain("values ('COL', 2026, 52374");
     expect(sql).toContain('and ot.min_base_uvt is null');

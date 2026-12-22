@@ -143,6 +143,14 @@ const TaxForm: React.FC<TaxFormProps> = ({
   const [mapeoDevComprasInexistente, setMapeoDevComprasInexistente] = useState<string | null>(null);
   const [mapeoVentasInexistente, setMapeoVentasInexistente] = useState<string | null>(null);
 
+  // Carga inicial: mientras el PUC o el mapeo guardado no llegan, no se valida ni se
+  // marca el formulario como modificado (evita errores rojos falsos y el parpadeo).
+  const [cargandoCuentas, setCargandoCuentas] = useState(true);
+  const [mapeoCargado, setMapeoCargado] = useState(false);
+  const [plantillasCargadas, setPlantillasCargadas] = useState(false);
+  /** Foto de los valores ya hidratados en edición; null hasta terminar la carga inicial. */
+  const [baseEdicion, setBaseEdicion] = useState<string | null>(null);
+
   const cuentaTocada = useRef(false);
   const cuentaComprasTocada = useRef(false);
   const cuentaVentasTocada = useRef(false);
@@ -166,6 +174,7 @@ const TaxForm: React.FC<TaxFormProps> = ({
   useEffect(() => {
     if (!organizationId) return;
     let cancelado = false;
+    setCargandoCuentas(true);
     Promise.all([
       cuentasDePasivo(organizationId).catch((err) => {
         console.error('Error al cargar las cuentas de pasivo:', err);
@@ -179,6 +188,7 @@ const TaxForm: React.FC<TaxFormProps> = ({
       if (!cancelado) {
         setCuentas(pasivo);
         setCuentasActivo(activo);
+        setCargandoCuentas(false);
       }
     });
     return () => {
@@ -197,6 +207,8 @@ const TaxForm: React.FC<TaxFormProps> = ({
     setMapeoGastosInexistente(null);
     setMapeoDevComprasInexistente(null);
     setMapeoVentasInexistente(null);
+    setMapeoCargado(false);
+    setBaseEdicion(null);
   }, [open, tax?.id, retencion?.id]);
 
   // Inicializar estado de retención desde fn_retenciones_configuracion
@@ -284,6 +296,7 @@ const TaxForm: React.FC<TaxFormProps> = ({
         if (!editMode && deLaClase.length > 0) {
           setUseTemplate(true);
         }
+        setPlantillasCargadas(true);
       } catch (error) {
         console.error('Error al cargar plantillas:', error);
         try {
@@ -298,6 +311,7 @@ const TaxForm: React.FC<TaxFormProps> = ({
         } catch (fallbackErrorFinal) {
           console.error('Error en fallback de plantillas:', fallbackErrorFinal);
         }
+        setPlantillasCargadas(true);
       }
     };
 
@@ -370,7 +384,7 @@ const TaxForm: React.FC<TaxFormProps> = ({
 
   // Leer mapeo contable actual para impuestos (IVA, INC y otros impuestos)
   useEffect(() => {
-    if (!open || esClaseRetencion || cuentas.length === 0) return;
+    if (!open || esClaseRetencion) return;
     if (cuentaTocada.current && cuentaComprasTocada.current) return;
     let cancelado = false;
 
@@ -456,6 +470,7 @@ const TaxForm: React.FC<TaxFormProps> = ({
 
     if (!editMode || !tax) {
       aplicar(null, null);
+      setMapeoCargado(true);
       return;
     }
 
@@ -488,6 +503,7 @@ const TaxForm: React.FC<TaxFormProps> = ({
           propia?.expense_account_code ?? null,
           propia?.purchase_return_account_code ?? null,
         );
+        if (!cancelado) setMapeoCargado(true);
         return;
       }
 
@@ -501,11 +517,13 @@ const TaxForm: React.FC<TaxFormProps> = ({
       if (fallback.error) {
         console.error('No se pudo leer el mapeo del impuesto:', fallback.error);
         aplicar(null, null);
+        if (!cancelado) setMapeoCargado(true);
         return;
       }
       const filas = (fallback.data ?? []) as Array<{ account_code: string; organization_tax_id: string | null }>;
       const propia = filas.find((f) => f.organization_tax_id === tax.id) ?? filas[0];
       aplicar(propia?.account_code ?? null, null);
+      if (!cancelado) setMapeoCargado(true);
     };
 
     void leerMapeo();
@@ -551,6 +569,46 @@ const TaxForm: React.FC<TaxFormProps> = ({
 
     return name.trim() !== '' && !isNaN(parseFloat(rate)) && ivaListo && otroImpuestoListo && retencionLista;
   };
+
+  /**
+   * Carga inicial en curso: el PUC todavía no llegó o, en edición de impuestos, el
+   * mapeo guardado. Mientras tanto no se evalúan errores de cuenta.
+   */
+  const hidratandoCuentas =
+    cargandoCuentas || (!esClaseRetencion && editMode && !!tax && !mapeoCargado);
+
+  /** Valores editables del formulario, para saber si el usuario cambió algo. */
+  const fotoFormulario = JSON.stringify([
+    name,
+    rate,
+    description,
+    isDefault,
+    isActive,
+    taxIncluded,
+    selectedTemplate,
+    useTemplate,
+    cuenta,
+    cuentaCompras,
+    cuentaDevolucionVentas,
+    cuentaGastosServicios,
+    cuentaDevolucionCompras,
+    cuentaVentas,
+    baseMinima,
+    baseCalculo,
+    esAutorretencion,
+  ]);
+  const hidratacionLista =
+    !cargandoCuentas && plantillasCargadas && (esClaseRetencion || !editMode || !tax || mapeoCargado);
+
+  // En edición, la foto base se toma cuando termina la hidratación. Abrir o cerrar el
+  // selector sin cambiar el valor no altera la foto, así que no habilita «Guardar cambios».
+  useEffect(() => {
+    if (!open || !editMode) return;
+    if (!hidratacionLista) return;
+    setBaseEdicion((previa) => (previa === null ? fotoFormulario : previa));
+  }, [open, editMode, hidratacionLista, fotoFormulario]);
+
+  const sinCambiosEnEdicion = editMode && (baseEdicion === null || baseEdicion === fotoFormulario);
 
   const handleSave = async () => {
     if (!name.trim()) {
@@ -704,7 +762,7 @@ const TaxForm: React.FC<TaxFormProps> = ({
         etiqueta: tf(editMode ? 'guardarCambios' : 'guardar'),
         onClick: () => void handleSave(),
         cargando: loading,
-        deshabilitada: !isFormValid(),
+        deshabilitada: !isFormValid() || hidratandoCuentas || sinCambiosEnEdicion,
       }}
     >
       <div className="flex flex-col gap-4">
@@ -817,11 +875,13 @@ const TaxForm: React.FC<TaxFormProps> = ({
               obligatorio
               ayuda={tf('cuentaIvaVentasAyuda')}
               error={
-                mapeoInexistente
-                  ? tf('cuentaIvaInexistente', { cuenta: mapeoInexistente })
-                  : !cuentaIvaSugerida(cuentasDetalle) && !cuentaEnDetalle
-                    ? tf('cuentaIvaSinDetalle')
-                    : null
+                hidratandoCuentas
+                  ? null
+                  : mapeoInexistente
+                    ? tf('cuentaIvaInexistente', { cuenta: mapeoInexistente })
+                    : !cuentaIvaSugerida(cuentasDetalle) && !cuentaEnDetalle
+                      ? tf('cuentaIvaSinDetalle')
+                      : null
               }
             >
               {(c) => (
@@ -830,8 +890,8 @@ const TaxForm: React.FC<TaxFormProps> = ({
                   ariaLabelledBy={c.idEtiqueta}
                   ariaDescribedBy={c['aria-describedby']}
                   ariaInvalid={!!c['aria-invalid']}
-                  valor={cuentaEnDetalle ? cuenta : ''}
-                  cuentaInvalida={mapeoInexistente}
+                  valor={hidratandoCuentas || cuentaEnDetalle ? cuenta : ''}
+                  cuentaInvalida={hidratandoCuentas ? null : mapeoInexistente}
                   cuentas={cuentasDetalle}
                   prefijosPrioritarios={PREFIJOS_CUENTA.ivaVentas}
                   placeholder={tf('elegirCuenta')}
@@ -848,7 +908,7 @@ const TaxForm: React.FC<TaxFormProps> = ({
               etiqueta={tf('cuentaIvaCompras')}
               ayuda={tf('cuentaIvaComprasAyuda')}
               error={
-                mapeoComprasInexistente
+                !hidratandoCuentas && mapeoComprasInexistente
                   ? tf('cuentaIvaInexistente', { cuenta: mapeoComprasInexistente })
                   : null
               }
@@ -859,8 +919,8 @@ const TaxForm: React.FC<TaxFormProps> = ({
                   ariaLabelledBy={c.idEtiqueta}
                   ariaDescribedBy={c['aria-describedby']}
                   ariaInvalid={!!c['aria-invalid']}
-                  valor={cuentaComprasEnDetalle ? cuentaCompras : ''}
-                  cuentaInvalida={mapeoComprasInexistente}
+                  valor={hidratandoCuentas || cuentaComprasEnDetalle ? cuentaCompras : ''}
+                  cuentaInvalida={hidratandoCuentas ? null : mapeoComprasInexistente}
                   cuentas={cuentasDetalle}
                   prefijosPrioritarios={PREFIJOS_CUENTA.ivaCompras}
                   placeholder={tf('elegirCuenta')}
@@ -894,7 +954,7 @@ const TaxForm: React.FC<TaxFormProps> = ({
                     etiqueta={tf('cuentaIvaDevVentas')}
                     ayuda={tf('cuentaIvaDevVentasAyuda')}
                     error={
-                      mapeoDevVentasInexistente
+                      !hidratandoCuentas && mapeoDevVentasInexistente
                         ? tf('cuentaIvaInexistente', { cuenta: mapeoDevVentasInexistente })
                         : null
                     }
@@ -905,8 +965,8 @@ const TaxForm: React.FC<TaxFormProps> = ({
                         ariaLabelledBy={c.idEtiqueta}
                         ariaDescribedBy={c['aria-describedby']}
                         ariaInvalid={!!c['aria-invalid']}
-                        valor={cuentaDevVentasEnDetalle ? cuentaDevolucionVentas : ''}
-                        cuentaInvalida={mapeoDevVentasInexistente}
+                        valor={hidratandoCuentas || cuentaDevVentasEnDetalle ? cuentaDevolucionVentas : ''}
+                        cuentaInvalida={hidratandoCuentas ? null : mapeoDevVentasInexistente}
                         cuentas={cuentasDetalle}
                         prefijosPrioritarios={PREFIJOS_CUENTA.ivaDevolucionVentas}
                         placeholder={tf('elegirCuenta')}
@@ -924,7 +984,7 @@ const TaxForm: React.FC<TaxFormProps> = ({
                     etiqueta={tf('cuentaIvaGastosServicios')}
                     ayuda={tf('cuentaIvaGastosServiciosAyuda')}
                     error={
-                      mapeoGastosInexistente
+                      !hidratandoCuentas && mapeoGastosInexistente
                         ? tf('cuentaIvaInexistente', { cuenta: mapeoGastosInexistente })
                         : null
                     }
@@ -935,8 +995,8 @@ const TaxForm: React.FC<TaxFormProps> = ({
                         ariaLabelledBy={c.idEtiqueta}
                         ariaDescribedBy={c['aria-describedby']}
                         ariaInvalid={!!c['aria-invalid']}
-                        valor={cuentaGastosEnDetalle ? cuentaGastosServicios : ''}
-                        cuentaInvalida={mapeoGastosInexistente}
+                        valor={hidratandoCuentas || cuentaGastosEnDetalle ? cuentaGastosServicios : ''}
+                        cuentaInvalida={hidratandoCuentas ? null : mapeoGastosInexistente}
                         cuentas={cuentasDetalle}
                         prefijosPrioritarios={PREFIJOS_CUENTA.ivaGastosServicios}
                         placeholder={tf('elegirCuenta')}
@@ -954,7 +1014,7 @@ const TaxForm: React.FC<TaxFormProps> = ({
                     etiqueta={tf('cuentaIvaDevCompras')}
                     ayuda={tf('cuentaIvaDevComprasAyuda')}
                     error={
-                      mapeoDevComprasInexistente
+                      !hidratandoCuentas && mapeoDevComprasInexistente
                         ? tf('cuentaIvaInexistente', { cuenta: mapeoDevComprasInexistente })
                         : null
                     }
@@ -965,8 +1025,8 @@ const TaxForm: React.FC<TaxFormProps> = ({
                         ariaLabelledBy={c.idEtiqueta}
                         ariaDescribedBy={c['aria-describedby']}
                         ariaInvalid={!!c['aria-invalid']}
-                        valor={cuentaDevComprasEnDetalle ? cuentaDevolucionCompras : ''}
-                        cuentaInvalida={mapeoDevComprasInexistente}
+                        valor={hidratandoCuentas || cuentaDevComprasEnDetalle ? cuentaDevolucionCompras : ''}
+                        cuentaInvalida={hidratandoCuentas ? null : mapeoDevComprasInexistente}
                         cuentas={cuentasDetalle}
                         prefijosPrioritarios={PREFIJOS_CUENTA.ivaDevolucionCompras}
                         placeholder={tf('elegirCuenta')}
@@ -991,7 +1051,7 @@ const TaxForm: React.FC<TaxFormProps> = ({
             etiqueta={esInc ? tf('cuentaInc') : tf('cuentaOtroImpuesto')}
             ayuda={esInc ? tf('cuentaIncAyuda') : tf('cuentaOtroImpuestoAyuda')}
             error={
-              mapeoInexistente
+              !hidratandoCuentas && mapeoInexistente
                 ? tf('cuentaRetencionInexistente', { cuenta: mapeoInexistente })
                 : null
             }
@@ -1002,8 +1062,8 @@ const TaxForm: React.FC<TaxFormProps> = ({
                 ariaLabelledBy={c.idEtiqueta}
                 ariaDescribedBy={c['aria-describedby']}
                 ariaInvalid={!!c['aria-invalid']}
-                valor={cuentaEnDetalle ? cuenta : ''}
-                cuentaInvalida={mapeoInexistente}
+                valor={hidratandoCuentas || cuentaEnDetalle ? cuenta : ''}
+                cuentaInvalida={hidratandoCuentas ? null : mapeoInexistente}
                 cuentas={cuentasDetalle}
                 prefijosPrioritarios={esInc ? PREFIJOS_CUENTA.inc : PREFIJOS_CUENTA.otroImpuesto}
                 placeholder={tf('elegirCuenta')}
@@ -1054,7 +1114,7 @@ const TaxForm: React.FC<TaxFormProps> = ({
               obligatorio
               ayuda={esAutorretencion ? t('formulario.cuentaAutorretencionCreditoAyuda') : t('formulario.cuentaAyuda')}
               error={
-                mapeoInexistente
+                !hidratandoCuentas && mapeoInexistente
                   ? tf('cuentaRetencionInexistente', { cuenta: mapeoInexistente })
                   : null
               }
@@ -1065,8 +1125,8 @@ const TaxForm: React.FC<TaxFormProps> = ({
                   ariaLabelledBy={c.idEtiqueta}
                   ariaDescribedBy={c['aria-describedby']}
                   ariaInvalid={!!c['aria-invalid']}
-                  valor={cuentaEnDetalle ? cuenta : ''}
-                  cuentaInvalida={mapeoInexistente}
+                  valor={hidratandoCuentas || cuentaEnDetalle ? cuenta : ''}
+                  cuentaInvalida={hidratandoCuentas ? null : mapeoInexistente}
                   cuentas={cuentasDetalle}
                   prefijosPrioritarios={
                     esAutorretencion
@@ -1088,7 +1148,7 @@ const TaxForm: React.FC<TaxFormProps> = ({
               obligatorio={esAutorretencion}
               ayuda={esAutorretencion ? t('formulario.cuentaAutorretencionDebitoAyuda') : t('formulario.cuentaVentasAyuda')}
               error={
-                mapeoVentasInexistente
+                !hidratandoCuentas && mapeoVentasInexistente
                   ? tf('cuentaRetencionInexistente', { cuenta: mapeoVentasInexistente })
                   : null
               }
@@ -1099,8 +1159,8 @@ const TaxForm: React.FC<TaxFormProps> = ({
                   ariaLabelledBy={c.idEtiqueta}
                   ariaDescribedBy={c['aria-describedby']}
                   ariaInvalid={!!c['aria-invalid']}
-                  valor={cuentaVentasEnDetalle ? cuentaVentas : ''}
-                  cuentaInvalida={mapeoVentasInexistente}
+                  valor={hidratandoCuentas || cuentaVentasEnDetalle ? cuentaVentas : ''}
+                  cuentaInvalida={hidratandoCuentas ? null : mapeoVentasInexistente}
                   cuentas={cuentasActivoDetalle}
                   prefijosPrioritarios={
                     esAutorretencion

@@ -161,6 +161,72 @@ export function retencionBajoBaseMinima(base: number | null | undefined, minimoU
   return aCentavos(base) < aCentavos(minimo);
 }
 
+export type BaseCalculoRetencion = 'subtotal' | 'iva';
+
+export interface EntradaCalculoRetencion {
+  /** Subtotal gravado antes de IVA (neto de descuentos comerciales). */
+  subtotal: number;
+  /** Valor del IVA de la operación. */
+  iva: number;
+  /** Tarifa porcentual (p. ej. 15 para ReteIVA, 4 para servicios, 0.55 para autorretención). */
+  tarifa: number;
+  /** 'subtotal' para ReteFuente/ReteICA/Autorretención; 'iva' para ReteIVA. */
+  baseCalculo?: BaseCalculoRetencion;
+  /** Base mínima en UVT: SIEMPRE se evalúa contra el subtotal antes de IVA. */
+  baseMinimaUvt?: number | null;
+  /** Valor de la UVT vigente para el año de la operación. */
+  valorUvt?: number | null;
+  /**
+   * Autorretención Especial en Renta (Art. 114-1 E.T. / Dec. 2201):
+   * siempre liquida sobre el subtotal gravado antes de IVA y NO descuenta del
+   * total a cobrar al cliente (es un asiento interno Débito 1355 / Crédito 2366 o 2365).
+   */
+  esAutorretencion?: boolean;
+}
+
+export interface ResultadoCalculoRetencion {
+  /** Base sobre la cual se aplica la tarifa (IVA en ReteIVA; subtotal en el resto). */
+  baseAplicada: number;
+  /** Base gravable de referencia (subtotal antes de IVA) usada para evaluar la UVT mínima. */
+  baseReferenciaUvt: number;
+  /** true si no hay base mínima o si el subtotal alcanza la base mínima en UVT. */
+  aplica: boolean;
+  /** Valor liquidado de la retención o autorretención (0 si no aplica). */
+  valor: number;
+  /** false para autorretención en renta (no resta del total a cobrar al cliente). */
+  descuentaDelTotal: boolean;
+}
+
+/**
+ * Liquida una retención o autorretención respetando:
+ * - ReteIVA (`baseCalculo = 'iva'`): evalúa la base mínima en UVT sobre el
+ *   `subtotal`, pero aplica la tarifa sobre el `iva`.
+ * - ReteFuente / ReteICA (`baseCalculo = 'subtotal'`): evalúa UVT y liquida
+ *   sobre el `subtotal`, descontando del valor a pagar/cobrar.
+ * - Autorretención en Renta (`esAutorretencion = true`): liquida sobre el
+ *   `subtotal` gravado antes de IVA y `descuentaDelTotal = false`.
+ */
+export function calcularRetencionConBase(entrada: EntradaCalculoRetencion): ResultadoCalculoRetencion {
+  const subtotal = Math.max(0, Number(entrada.subtotal) || 0);
+  const iva = Math.max(0, Number(entrada.iva) || 0);
+  const tarifa = Math.max(0, Number(entrada.tarifa) || 0);
+  const esAutorretencion = entrada.esAutorretencion === true;
+  const baseCalculo: BaseCalculoRetencion = esAutorretencion ? 'subtotal' : entrada.baseCalculo ?? 'subtotal';
+
+  const bajoMinimo = !esAutorretencion && retencionBajoBaseMinima(subtotal, entrada.baseMinimaUvt, entrada.valorUvt);
+  const baseAplicada = baseCalculo === 'iva' ? iva : subtotal;
+  const aplica = !bajoMinimo && aCentavos(baseAplicada) > 0 && tarifa > 0;
+  const valor = aplica ? aCentavos(baseAplicada * (tarifa / 100)) / 100 : 0;
+
+  return {
+    baseAplicada,
+    baseReferenciaUvt: subtotal,
+    aplica,
+    valor,
+    descuentaDelTotal: !esAutorretencion,
+  };
+}
+
 /**
  * Costo unitario que entra al kardex y a `product_costs` (D6): neto de descuento
  * y, para responsables de IVA, sin el IVA descontable. Es la regla de

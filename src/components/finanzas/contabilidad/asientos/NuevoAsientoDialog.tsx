@@ -23,6 +23,7 @@ import { useMonedaOrganizacion } from '@/lib/hooks/useOrgCurrency';
 import { esCuentaDeTitulo } from '@/lib/finanzas/cuentasTitulo';
 import { esCuentaDeMovimiento } from '@/lib/finanzas/contabilidad/cuentaLinea';
 import {
+  calcularImporteDesdeBase,
   cambiarCentro,
   cambiarCuenta,
   cambiarImporte,
@@ -178,8 +179,15 @@ export function NuevoAsientoDialog({ abierto, onAbiertoChange, cuentas, centros,
       toast.error(t('errores.faltaTercero', { cuentas: validacion.faltaTercero.join(', ') }));
       return;
     }
+    if (publicar && validacion.faltaBase.length > 0) {
+      toast.error(`Falta registrar la base gravable en las cuentas: ${validacion.faltaBase.join(', ')}.`);
+      return;
+    }
     if (!publicar && validacion.faltaTercero.length > 0) {
       toast.warning(t('avisoTercero', { cuentas: validacion.faltaTercero.join(', ') }));
+    }
+    if (!publicar && validacion.faltaBase.length > 0) {
+      toast.warning(`Borrador guardado sin base gravable en: ${validacion.faltaBase.join(', ')}. Al publicar será obligatoria.`);
     }
     setGuardando(publicar ? 'publicar' : 'borrador');
     try {
@@ -360,6 +368,58 @@ export function NuevoAsientoDialog({ abierto, onAbiertoChange, cuentas, centros,
                       obligatorio={cuentaRetencionExigeNit(linea.account_code) || !!cuenta?.requiere_tercero}
                       onCambiar={(nit, nombre) => cambiarLinea(indice, (l) => ({ ...l, tercero_nit: nit, tercero_nombre: nombre }))}
                     />
+                    {cuenta?.requiere_base && (
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <label className="text-xs font-medium text-fg">
+                            Base gravable <span className="text-danger-text">*</span>
+                            {cuenta.tarifa_impuesto ? ` (${cuenta.tarifa_impuesto} %)` : ''}
+                          </label>
+                          {cuenta.tarifa_impuesto && (linea.base_gravable ?? 0) > 0 && (
+                            <button
+                              type="button"
+                              className="text-xs font-medium text-brand hover:underline"
+                              onClick={() => {
+                                const sugerido = calcularImporteDesdeBase(linea.base_gravable, cuenta.tarifa_impuesto);
+                                if (sugerido != null) {
+                                  const lado = cuenta.naturaleza === 'debito' ? 'debit' : 'credit';
+                                  cambiarLinea(indice, (l) => cambiarImporte(l, lado, sugerido));
+                                }
+                              }}
+                            >
+                              Calcular {cuenta.tarifa_impuesto}%
+                            </button>
+                          )}
+                        </div>
+                        <CampoNumero
+                          aria-label={`Base gravable línea ${n}`}
+                          placeholder="Base gravable"
+                          valor={linea.base_gravable ?? null}
+                          decimales={decimals}
+                          minimo={0}
+                          alinear="derecha"
+                          onValorChange={(v) => {
+                            cambiarLinea(indice, (l) => {
+                              const actualizada = { ...l, base_gravable: v };
+                              if (
+                                cuenta.tarifa_impuesto &&
+                                v &&
+                                v > 0 &&
+                                !(l.debit && l.debit > 0) &&
+                                !(l.credit && l.credit > 0)
+                              ) {
+                                const sugerido = calcularImporteDesdeBase(v, cuenta.tarifa_impuesto);
+                                if (sugerido != null) {
+                                  const lado = cuenta.naturaleza === 'debito' ? 'debit' : 'credit';
+                                  return cambiarImporte(actualizada, lado, sugerido);
+                                }
+                              }
+                              return actualizada;
+                            });
+                          }}
+                        />
+                      </div>
+                    )}
                     {modo !== 'no_aplica' && distribuciones.length > 0 && (
                       <select
                         aria-label={t('linea.distribucion', { n })}

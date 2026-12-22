@@ -60,12 +60,12 @@ describe('devengo de compra con retenciones', () => {
     expect(cuerpo).not.toMatch(/if v_linea is null then\s+return;/);
     // La bandera se enciende solo para ese UPDATE y vuelve al valor que tenía.
     const encender = cuerpo.search(/set_config\('app\.contabilidad_mantenimiento',\s*'on',\s*true\)/);
-    const update = cuerpo.search(/update\s+journal_lines/i);
+    const update = cuerpo.search(/update\s+(?:public\.)?journal_lines/i);
     const restaurar = cuerpo.search(/set_config\('app\.contabilidad_mantenimiento',\s*coalesce\(v_prev,\s*''\),\s*true\)/);
     expect(encender).toBeGreaterThan(-1);
     expect(update).toBeGreaterThan(encender);
     expect(restaurar).toBeGreaterThan(update);
-    expect(cuerpo.match(/update\s+journal_lines/gi)).toHaveLength(1);
+    expect(cuerpo.match(/update\s+(?:public\.)?journal_lines/gi)).toHaveLength(1);
     expect(cuerpo).toMatch(/credit\s*=\s*v_inv\.total\s*-\s*v_ret/);
     expect(cuerpo).toMatch(/ASIENTO_DESCUADRADO/);
     // Retenciones que igualan el total: se registra el fallo, no se deja un proveedor en cero.
@@ -133,13 +133,9 @@ describe('cuenta de cada retención (fn_clase_retencion + fn_cuenta_retencion_co
     re: new RegExp(patron),
     clase,
   }));
-  /** AJUSTE M7: ReteIVA/ReteICA van a su auxiliar (23670501/23680501); la madre solo si la org no lo tiene. */
-  const clasesConAuxiliar = [...cuerpo.matchAll(/when '(\w+)' then coalesce\(\(select[\s\S]*?account_code = '(\d{8})'[\s\S]*?'(\d{4})'\)/g)].map(
-    ([, clase, auxiliar, madre]) => ({ clase, auxiliar, madre }),
+  const clasesSugeridas: Record<string, string> = Object.fromEntries(
+    [...cuerpo.matchAll(/when '(\w+)' then '(\d{8})'/g)].map(([, clase, auxiliar]) => [clase, auxiliar]),
   );
-  const cuentaPorClase: Record<string, string> = Object.fromEntries(clasesConAuxiliar.map((c) => [c.clase, c.auxiliar]));
-  const madrePorClase: Record<string, string> = Object.fromEntries(clasesConAuxiliar.map((c) => [c.clase, c.madre]));
-  /** Contador 25-oct-2026: retefuente por concepto (o código) en un auxiliar de 2365, en el orden del CASE. */
   const auxiliaresPorConcepto = [...cuerpo.matchAll(/^\s*when (v_c[^\n]*?) then '(\d{8})'/gm)].map(([, cond, cta]) => {
     const concepto = /v_concepto ~ '([^']+)'/.exec(cond)?.[1];
     const codigoRe = /v_codigo ~ '([^']+)'/.exec(cond)?.[1];
@@ -152,10 +148,8 @@ describe('cuenta de cada retención (fn_clase_retencion + fn_cuenta_retencion_co
         (codigoEq != null && cod === codigoEq),
     };
   });
-  const auxiliarPorDefecto = /else '(\d{8})' end\)/.exec(cuerpo)?.[1];
-  const cuentaPorDefecto = /'(\d{4})'\)\s*end;/.exec(cuerpo)?.[1];
+  const auxiliarPorDefecto = /else '(\d{8})'/.exec(cuerpo)?.[1];
 
-  /** Misma lógica que las funciones: primero el código, luego el concepto; si nada coincide, retefuente. */
   function clase(codigo: string | null, concepto: string | null): string {
     for (const texto of [(codigo ?? '').trim().toUpperCase(), (concepto ?? '').trim().toUpperCase()]) {
       if (!texto) continue;
@@ -165,24 +159,22 @@ describe('cuenta de cada retención (fn_clase_retencion + fn_cuenta_retencion_co
     return 'retefuente';
   }
 
-  function cuenta(codigo: string | null, concepto: string | null, conAuxiliares = true): string {
+  function cuenta(codigo: string | null, concepto: string | null): string {
     const k = clase(codigo, concepto);
-    if (cuentaPorClase[k]) return conAuxiliares ? cuentaPorClase[k] : madrePorClase[k];
-    if (!conAuxiliares) return cuentaPorDefecto ?? '';
+    if (clasesSugeridas[k]) return clasesSugeridas[k];
     const texto = (concepto ?? '').trim().toUpperCase();
     const cod = (codigo ?? '').trim().toUpperCase();
     return auxiliaresPorConcepto.find((a) => a.prueba(texto, cod))?.cta ?? auxiliarPorDefecto ?? '';
   }
 
-  test('las reglas salen del SQL, en orden: marcadores inequívocos antes que palabras sueltas', () => {
+  test('las reglas salen del SQL, en orden, y NUNCA cae a cuentas de título (2365/2367/2368)', () => {
     expect(reglas.map((r) => r.clase)).toEqual(['reteica', 'reteiva', 'retefuente', 'reteica', 'reteiva']);
     expect(cuerpoClase).toMatch(/return 'retefuente';\s*end;?\s*$/);
-    expect(cuentaPorClase).toEqual({ reteica: '23680501', reteiva: '23670501' });
-    expect(madrePorClase).toEqual({ reteica: '2368', reteiva: '2367' });
-    expect(cuentaPorDefecto).toBe('2365');
+    expect(clasesSugeridas).toEqual({ reteica: '23680501', reteiva: '23670501' });
     expect(auxiliarPorDefecto).toBe('23654001');
     expect(auxiliaresPorConcepto.map((a) => a.cta)).toEqual(['23652001', '23651501', '23652501', '23653001', '23652501', '23650501']);
-    expect(cuenta('RETE_4', null, false)).toBe('2365');
+    expect(cuerpo).toMatch(/cuenta_retencion_sin_detalle/);
+    expect(cuerpo).toMatch(/not public\.fn_es_cuenta_de_titulo/);
   });
 
   test.each([
@@ -204,12 +196,38 @@ describe('cuenta de cada retención (fn_clase_retencion + fn_cuenta_retencion_co
   });
 
   test('el mapeo contable de la organización manda sobre la clase', () => {
-    const mapeo = cuerpo.search(/from tax_account_mapping/);
+    const mapeo = cuerpo.search(/from (?:public\.)?tax_account_mapping/);
     const clases = cuerpo.search(/fn_clase_retencion\(p_tax_code, p_concept\)/);
     expect(mapeo).toBeGreaterThan(-1);
     expect(clases).toBeGreaterThan(mapeo);
     expect(cuerpo).toMatch(/c\.account_code = m\.account_code/);
-    // Una retención propia sin plantilla se reconoce por su nombre (el concepto de la factura).
     expect(cuerpo).toMatch(/upper\(btrim\(ot\.name\)\) = v_concepto/);
+  });
+
+  test('autorretención, respeto de cuenta propia, tercero/base gravable y protección en PUC', () => {
+    const cfg = ultimaDefinicion('fn_retencion_configurar').cuerpo;
+    expect(cfg).toMatch(/cuenta_de_titulo/);
+    expect(cfg).toMatch(/cuenta_ventas_no_es_activo/);
+    expect(cfg).toMatch(/es_autorretencion/);
+
+    const resolver = ultimaDefinicion('fn_resolver_cuenta_configurada').cuerpo;
+    expect(resolver).toMatch(/p_tiene_cuenta_propia/);
+
+    const asiento = ultimaDefinicion('fn_asiento_compra_aplicar_retenciones').cuerpo;
+    expect(asiento).toMatch(/tercero_nit/);
+    expect(asiento).toMatch(/tercero_nombre/);
+    expect(asiento).toMatch(/base_gravable/);
+
+    const autoVenta = ultimaDefinicion('fn_asiento_venta_aplicar_autorretencion').cuerpo;
+    expect(autoVenta).toMatch(/es_autorretencion is true/);
+    expect(autoVenta).toMatch(/base_gravable/);
+
+    const autoNc = ultimaDefinicion('fn_asiento_nota_credito_aplicar_autorretencion').cuerpo;
+    expect(autoNc).toMatch(/Reversión/);
+    expect(autoNc).toMatch(/base_gravable/);
+
+    const pucGuard = ultimaDefinicion('fn_puc_proteger_cuentas_en_uso').cuerpo;
+    expect(pucGuard).toMatch(/cuenta_en_uso_impuestos/);
+    expect(pucGuard).toMatch(/cuenta_en_uso_reglas/);
   });
 });

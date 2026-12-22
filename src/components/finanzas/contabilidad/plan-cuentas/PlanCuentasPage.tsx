@@ -378,7 +378,12 @@ export function PlanCuentasPage() {
       toastSuccess(t(nueva ? 'fila.activada' : 'fila.desactivada'));
     } catch (error) {
       console.error('Error cambiando el estado de la cuenta:', error);
-      toastError(t('errores.guardar'));
+      const msg = error instanceof Error ? error.message : String((error as { message?: string })?.message ?? '');
+      if (msg.includes('cuenta_en_uso_impuestos') || msg.includes('cuenta_en_uso_reglas')) {
+        toastError('Esta cuenta está vinculada a impuestos, retenciones o reglas contables activas. Reasigna primero esos mapeos antes de desactivarla.');
+      } else {
+        toastError(t('errores.guardar'));
+      }
     }
   };
 
@@ -390,7 +395,12 @@ export function PlanCuentasPage() {
       toastSuccess(t('fila.eliminada'));
     } catch (error) {
       console.error('Error eliminando la cuenta:', error);
-      toastError(t('errores.eliminar'));
+      const msg = error instanceof Error ? error.message : String((error as { message?: string })?.message ?? '');
+      if (msg.includes('cuenta_en_uso_impuestos') || msg.includes('cuenta_en_uso_reglas')) {
+        toastError('No se puede eliminar: esta cuenta está vinculada a impuestos, retenciones o reglas contables activas.');
+      } else {
+        toastError(t('errores.eliminar'));
+      }
     } finally {
       setABorrar(null);
     }

@@ -9,6 +9,7 @@ const PEDIDO = { id: 'o-1', total: 50000, abonado: 0, creadoEn: '2026-12-23T14:0
 
 function base(conector: 'mp_link' | 'mp_checkout' | null, usadas: Record<string, { organization_id: number; order_number: string }> = {}): SupabaseClient {
   const b = crearBaseFalsa({
+    organization_currencies: [{ organization_id: ORG, currency_code: 'COP', is_base: true }],
     integration_connectors: [{ id: 'c-link', code: 'mp_link' }, { id: 'c-cred', code: 'mp_checkout' }],
     integration_connections: conector ? [{ id: 'x-1', organization_id: ORG, connector_id: conector === 'mp_link' ? 'c-link' : 'c-cred', environment: 'production', status: 'connected' }] : [],
     integration_credentials: conector

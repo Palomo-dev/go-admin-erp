@@ -7,6 +7,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { resolverSecretos } from '@/lib/services/integrations/conexiones/secretosConexion';
+import { resolveOrgCurrency } from '@/lib/services/monedaOrganizacion';
 import {
   METODO_PAGO_LINK,
   cuentaDeToken,
@@ -114,11 +115,12 @@ export async function buscarPagosDelLink(
   }
 
   const cuenta = cuentaDeToken(token);
+  const moneda = (await resolveOrgCurrency(db, organizationId)).code;
   const vistos = new Set<string>();
   const candidatos = encontrados
     .filter((p) => {
       const id = numeroOperacion(p.id);
-      if (!id || vistos.has(id) || !puedeSerDelLink(p, cuenta)) return false;
+      if (!id || vistos.has(id) || !puedeSerDelLink(p, cuenta, moneda)) return false;
       vistos.add(id);
       return true;
     })

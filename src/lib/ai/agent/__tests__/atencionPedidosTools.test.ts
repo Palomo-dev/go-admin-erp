@@ -237,7 +237,7 @@ describe('ampliación 29-nov: avisos al cliente y ubicación (siempre la organiz
     const d = r.data as Record<string, any>;
     expect(d.configuracionGuardada).toBe(false);
     expect(d.whatsappConectado).toBe(false);
-    expect(d.momentos.find((m: any) => m.momento === 'en_camino')).toEqual({ momento: 'en_camino', correo: 'no', whatsapp: 'configurado pero sin canal conectado' });
+    expect(d.momentos.find((m: any) => m.momento === 'en_camino')).toEqual({ momento: 'en_camino', correo: 'configurado, sin envíos recientes', whatsapp: 'configurado pero sin canal conectado' });
     expect(d.ultimos30Dias.whatsapp).toMatchObject({ enviados: 0, fallidos: 2 });
     expect(d.ultimos30Dias.whatsapp.motivos).toContainEqual({ codigo: 'NO_CHANNEL', n: 2, motivo: 'la tienda no tiene un canal de WhatsApp conectado' });
     expect(d.ultimos30Dias.correo.enviados).toBe(1);

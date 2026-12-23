@@ -41,10 +41,11 @@ describe('link y número de operación', () => {
 
 describe('pagos para verificar', () => {
   it('descarta los de otra cuenta, otra moneda o con referencia (cobro con credenciales)', () => {
-    expect(puedeSerDelLink(pago(), '9')).toBe(true);
-    expect(puedeSerDelLink(pago({ collector_id: 8 }), '9')).toBe(false);
-    expect(puedeSerDelLink(pago({ currency_id: 'USD' }), '9')).toBe(false);
-    expect(puedeSerDelLink(pago({ external_reference: 'pedido-1' }), '9')).toBe(false);
+    expect(puedeSerDelLink(pago(), '9', 'COP')).toBe(true);
+    expect(puedeSerDelLink(pago({ collector_id: 8 }), '9', 'COP')).toBe(false);
+    expect(puedeSerDelLink(pago({ currency_id: 'USD' }), '9', 'COP')).toBe(false);
+    expect(puedeSerDelLink(pago({ currency_id: 'PEN' }), '9', 'PEN')).toBe(true);
+    expect(puedeSerDelLink(pago({ external_reference: 'pedido-1' }), '9', 'COP')).toBe(false);
   });
 
   it('calce contra lo que falta por cobrar', () => {

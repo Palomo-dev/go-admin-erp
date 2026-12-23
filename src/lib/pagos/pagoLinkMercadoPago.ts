@@ -73,10 +73,10 @@ export interface PagoParaVerificar {
 
 const TOLERANCIA = 0.5;
 
-/** ¿Es de esta cuenta, en pesos y sin referencia? Una referencia lo ata a otro cobro con credenciales. */
-export function puedeSerDelLink(pago: PagoMercadoPago, cuenta: string | null): boolean {
+/** ¿Es de esta cuenta, en la moneda de la organización y sin referencia? Una referencia lo ata a otro cobro con credenciales. */
+export function puedeSerDelLink(pago: PagoMercadoPago, cuenta: string | null, moneda: string | null): boolean {
   if (numeroOperacion(pago.id) === null) return false;
-  if ((pago.currency_id ?? 'COP') !== 'COP') return false;
+  if (pago.currency_id && moneda && pago.currency_id !== moneda) return false;
   const cuentaPago = pago.collector_id ?? pago.collector?.id ?? null;
   if (cuenta && cuentaPago != null && String(cuentaPago) !== cuenta) return false;
   return !(pago.external_reference ?? '').trim();

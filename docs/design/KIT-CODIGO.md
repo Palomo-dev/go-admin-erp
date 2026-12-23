@@ -868,3 +868,58 @@ Aditivo: sin `uso`, `Badge` se comporta igual que antes.
 | Archivo | Cambio | Efecto |
 |---|---|---|
 | `src/components/ui/badge.tsx` | + `uso` y `USOS_BADGE` | Un uso fija tono, apariencia e icono de un estado documentado en SISTEMA-BADGES.md. El primero es `lista_nomina` (marca · suave · `Lock`, decisión 5 de la fase 2 de RR. HH.). `uso` manda sobre `tono`, `apariencia` e `icono` |
+
+## Adenda 2026-12-23 — ids que faltaban y equivalencias de nombre
+
+Lectura de `02 Componentes` del 2026-12-23. Los colores y medidas de las variables de Figma
+coinciden con `src/styles/figma-tokens.json`: no hay que regenerar `tokens.css`.
+
+### Component sets que figuraban como *instancia* o sin id
+
+| Figma | Id del set |
+|---|---|
+| `SearchInput` · `SearchBar` | `42:1191` · `104:3468` |
+| `FilterButton` · `FilterPanel` · `FilterChips` · `Chip` | `104:3514` · `105:3450` · `104:3563` · `103:3013` |
+| `DataTable` | `106:4777` |
+| `Pagination` · `BulkActionBar` | `108:4182` · `108:4312` |
+| `EmptyState` · `EmptyStateSinSucursal` | `106:3543` · `424:175937` |
+| `BranchBadge` · `Avatar` · `Skeleton` · `Tooltip` | `302:9990` · `7:44` · `106:3394` · `32:1050` |
+| `FormField` · `FormSection` · `SegmentedControl` | `50:2685` · `109:4781` · `103:3064` |
+| `Select` · `SearchSelect` · `MultiSelect` · `PhoneInput` | `103:3174` · `104:3125` · `104:3194` · `724:18240` |
+| `ConfirmDialog` · `BottomSheet` | `113:4903` · `113:4774` |
+| `ViewToggle` · `TabItem` · `TabBar` | `103:3095` · `581:277913` · `1826:180644` |
+
+### Mismo componente, otro nombre en el código
+
+| Figma | Id | Código |
+|---|---|---|
+| `NumberInput` | `103:3283` | `kit/CampoNumero.tsx` |
+| `CobrarButton` | `239:9612` | `kit/BotonImporte.tsx` |
+| `CheckoutAccordion` | `239:9560` | `kit/SeccionPlegable.tsx` |
+| `DocumentHeader` · `DocumentTotals` · `DocumentLinesTable` | `405:157349` · `413:12549` · `415:12083` | `kit/documento/DocumentoCabecera.tsx` · `DocumentoTotales.tsx` · `DocumentoLineas.tsx` |
+| `ImageCard` | `580:278659` | `inventario/imagenes/TarjetaImagen.tsx` |
+| `QuickCreateDialog` | `113:5016` | `inventario/productos/formulario/secciones/DialogoIngredienteRapido.tsx` (receta) |
+| `PosProductSearch` | `155:7745` | `pos/venta/GrillaProductos.tsx` |
+| `OrgPicker` · `BranchPicker` | `41:1175` · `41:1260` | `shell/header/OrgSwitcher.tsx` |
+| `SearchTrigger` · `SearchCommand` · `CommandRow` | `45:2042` · `46:2493` · `46:2156` | `shell/header/AppHeader.tsx` · `app-layout/Header/GlobalSearch.tsx` |
+| `NotificationsPopover` · `FeedbackDialog` | `46:2810` · `68:3208` | `shell/header/Notificaciones.tsx` · `ReportarProblema.tsx` |
+| `UserBlock` · `SessionPopover` · `SessionSheet` · `AccountSwitcher` · `LanguagePicker` | `12:246` · `27:2017` · `27:2195` · `26:484` · `78:3173` | `shell/sesion/BloqueSesion.tsx` · `PanelSesion.tsx` |
+| `MobileDrawer` | `30:954` | `shell/sidebar/Sidebar.tsx` |
+
+Variantes de `Button`: `primary` = `primario`, `secondary` = `tinte`, `outline` = `secundario`,
+`ghost` = `fantasma`, `destructive` = `destructivo` (izquierda Figma, derecha `clasesBoton`).
+
+### Piezas heredadas de `ui/` alineadas con Figma
+
+| Archivo | Cambio |
+|---|---|
+| `ui/button.tsx` | esquinas de 8 px; `outline` sobre `bg-surface`; hover con `brand-action-hover` y `danger-hover` en modo claro |
+| `ui/input.tsx`, `ui/textarea.tsx` | esquinas de 8 px |
+| `ui/select.tsx` | disparador con esquinas de 8 px y borde fuerte, igual que `Input`; menú de 12 px como `PopoverCard` `11:271` |
+
+### Pendiente
+
+- Altura de `ui/button` e `ui/input` (36 px; Figma 40) y `secondary` de `ui/button` (gris; Figma, tinte
+  de marca): por módulos, porque mueven pantallas en uso.
+- Texto de `clasesBoton`: `sm` 13 px y `lg` 16 px, frente a 12 y 14 en `Button` `9:343`. Antes de tocarlo
+  hay que leer `KbdButton` `237:76798`; el cupo del MCP de Figma se agotó en esta tanda.

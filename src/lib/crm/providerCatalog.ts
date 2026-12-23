@@ -153,8 +153,8 @@ export const SETTING_FIELDS: Partial<Record<`${ProviderCategory}:${string}`, Set
   ],
   // Precios en provider_pricing (bloque A3 de SG-38): el costo real y los créditos salen de ahí.
   'llm:anthropic': [
-    { key: 'conversation_model', label: 'Modelo de conversación', type: 'select', options: ['claude-sonnet-5.5', 'claude-haiku-5.5', 'claude-opus-5.5'] },
-    { key: 'cheap_model', label: 'Modelo para tareas', type: 'select', options: ['claude-haiku-5.5', 'claude-sonnet-5.5'] },
+    { key: 'conversation_model', label: 'Modelo de conversación', type: 'select', options: ['claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-opus-5-5'] },
+    { key: 'cheap_model', label: 'Modelo para tareas', type: 'select', options: ['claude-haiku-5-5', 'claude-sonnet-5-5'] },
   ],
   'llm:xai': [
     { key: 'conversation_model', label: 'Modelo de conversación', type: 'select', options: ['grok-4.7', 'grok-4.3'] },

@@ -16,7 +16,7 @@
  *   `.maybeSingle()` sin orden sobre `subscriptions` y fallaba con dos filas
  *   (P1-9), y el permiso se decidía por `role_id` (P1-2).
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -77,6 +77,9 @@ interface FacturaStripe {
   created: string;
   hostedInvoiceUrl: string | null;
 }
+
+/** Margen para que el webhook de Stripe acredite lo comprado antes de releer el cupo. */
+const ESPERA_WEBHOOK_MS = 6000;
 
 type Confirmacion = 'cancelar' | 'ciclo' | 'reactivar';
 
@@ -141,16 +144,35 @@ function ContenidoPlan({
   }, [organizationId, plan?.clienteStripe]);
   const pendiente = facturas?.find((f) => f.status === 'open') ?? null;
 
+  // Tras pagar se vuelve a leer ya y otra vez a los pocos segundos: el cupo lo suma el
+  // webhook de Stripe, que puede llegar después que el navegador.
+  const recargaPendiente = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const recargarTrasPago = () => {
+    void cupo.recargar();
+    void consumos.recargar();
+    if (recargaPendiente.current) clearTimeout(recargaPendiente.current);
+    recargaPendiente.current = setTimeout(() => {
+      void cupo.recargar();
+      void consumos.recargar();
+    }, ESPERA_WEBHOOK_MS);
+  };
+  useEffect(
+    () => () => {
+      if (recargaPendiente.current) clearTimeout(recargaPendiente.current);
+    },
+    [],
+  );
+
   // Regreso de la pasarela (?addon=success, ?ai_credits=…, ?checkout=…).
   useEffect(() => {
     if (!params) return;
     const r = resultadoCompraEnUrl(new URLSearchParams(params.toString()));
     if (!r) return;
-    if (r.ok && r.tipo !== 'plan') setCompra({ tipo: r.tipo === 'creditos' ? 'creditos' : 'usuarios', exito: true });
+    if (r.ok && r.extra === 'telefono') toast.success(t('toasts.numeroPagado'));
+    else if (r.ok && r.tipo !== 'plan') setCompra({ tipo: r.tipo === 'creditos' ? 'creditos' : r.extra === 'sucursales' ? 'sucursales' : 'usuarios', exito: true });
     else if (r.ok) toast.success(t('toasts.planPagado'));
     else toast.info(t('toasts.pagoCancelado'));
-    void cupo.recargar();
-    void consumos.recargar();
+    recargarTrasPago();
     router.replace('/app/organizacion/plan', { scroll: false });
     // Solo al llegar con los parámetros.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -453,6 +475,7 @@ function ContenidoPlan({
         puedeComprar={puedeComprar}
         pedido={extraPedido}
         onPedidoChange={setExtraPedido}
+        onPagado={recargarTrasPago}
         facturas={consumos.datos?.facturas ?? null}
       />
 
@@ -555,6 +578,7 @@ function MenuPlan({
   estado,
   conPortal,
   anual,
+  soloAnual,
   reactivar,
   cancelar,
   onPortal,
@@ -563,6 +587,8 @@ function MenuPlan({
   estado: EstadoPlan;
   conPortal: boolean;
   anual: boolean;
+  /** El plan solo se cobra por año: no hay ciclo que cambiar. */
+  soloAnual: boolean;
   reactivar: boolean;
   cancelar: boolean;
   onPortal: () => void;
@@ -578,7 +604,7 @@ function MenuPlan({
       etiqueta: anual ? t('menu.pasarMensual') : t('menu.pasarAnual'),
       icono: ArrowLeftRight,
       onSelect: () => onConfirmar('ciclo'),
-      oculta: estado !== 'activa' || !conPortal,
+      oculta: estado !== 'activa' || !conPortal || soloAnual,
     },
     { id: 'reactivar', etiqueta: t('menu.reactivar'), icono: RotateCcw, onSelect: () => onConfirmar('reactivar'), oculta: !reactivar },
     { id: 'cancelar', etiqueta: t('menu.cancelar'), icono: XCircle, destructiva: true, onSelect: () => onConfirmar('cancelar'), oculta: !cancelar },
@@ -667,6 +693,7 @@ export function PlanPantalla() {
       estado={estado}
       conPortal={!!plan?.clienteStripe}
       anual={plan?.periodo === 'anual'}
+      soloAnual={!!plan?.soloAnual}
       reactivar={acciones.reactivar}
       cancelar={acciones.cancelar}
       onPortal={() => void abrirPortal()}

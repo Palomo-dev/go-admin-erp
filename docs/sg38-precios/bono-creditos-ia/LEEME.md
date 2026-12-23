@@ -1,6 +1,6 @@
 # SG-38 · Bonificación de créditos de IA (+10 / +15 / +20 %)
 
-**Estado: PREPARADO, SIN APLICAR.** Solo con el OK explícito de Juan.
+**Estado: APLICADO.** Verificado con SELECT en producción el 23-dic-2026. No volver a correrlo.
 
 ## Qué hace
 - `ai_credit_pack_catalog.bonus_pct` (fuente única del %): ia_25 0 %, ia_50 +10 %, ia_100 +15 %, ia_250 +20 % (Figma `421:176765`).

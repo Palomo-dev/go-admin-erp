@@ -278,3 +278,33 @@ describe('SG-46 · el webhook busca primero por stripe_subscription_id y, si no,
     expect(base.escrituras.filter((e) => e.op === 'insert')).toEqual([]);
   });
 });
+
+describe('SG-38 · eventos de otras suscripciones de Stripe de la misma organización', () => {
+  test('cancelar la suscripción vieja tras un cambio de plan no toca la nueva ni apaga módulos', async () => {
+    base = baseFalsa({
+      subscriptions: [filaLocal({ stripe_subscription_id: 'sub_nueva', status: 'active', trial_end: null, metadata: {} })],
+      plans: [],
+      organization_modules: moduloActivo(),
+      modules: [],
+    });
+    const res = await POST(peticion(evento('customer.subscription.deleted', { id: 'sub_vieja', status: 'canceled', canceled_at: HOY })));
+    expect(res.status).toBe(200);
+    expect(base.tablas.subscriptions[0]).toMatchObject({ stripe_subscription_id: 'sub_nueva', status: 'active' });
+    expect(base.tablas.organization_modules[0].is_active).toBe(true);
+  });
+
+  test('cancelar un extra mensual apaga ese extra y no la suscripción del plan', async () => {
+    base = baseFalsa({
+      subscriptions: [filaLocal({ status: 'active', metadata: {} })],
+      subscription_addons: [{ id: 'a1', organization_id: 120, addon_type: 'extra_users', quantity: 2, status: 'active', stripe_subscription_id: 'sub_extra' }],
+      plans: [],
+      organization_modules: moduloActivo(),
+      modules: [],
+    });
+    const res = await POST(peticion(evento('customer.subscription.deleted', { id: 'sub_extra', status: 'canceled', canceled_at: HOY, metadata: { type: 'addon_subscription', org_id: '120' } })));
+    expect(res.status).toBe(200);
+    expect(base.tablas.subscription_addons[0].status).toBe('canceled');
+    expect(base.tablas.subscriptions[0].status).toBe('active');
+    expect(base.tablas.organization_modules[0].is_active).toBe(true);
+  });
+});

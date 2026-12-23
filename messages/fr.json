@@ -3128,7 +3128,8 @@
           },
           "errorPortal": "Le portail de facturation n'a pas pu s'ouvrir",
           "planPagado": "Paiement reçu. Votre forfait est actif.",
-          "pagoCancelado": "Vous avez annulé le paiement. Rien n'a été prélevé."
+          "pagoCancelado": "Vous avez annulé le paiement. Rien n'a été prélevé.",
+          "numeroPagado": "Paiement reçu. Vous pourrez activer votre numéro dans quelques secondes."
         },
         "error": {
           "titulo": "Impossible de charger votre forfait",
@@ -3235,7 +3236,8 @@
           "sucursales": "Minimum : {n, plural, one {{cifra} agence} other {{cifra} agences}}",
           "creditos": "Minimum : {cifra} crédits"
         },
-        "bonoDetalle": "+{pct} % de bonus = {total} au total"
+        "bonoDetalle": "+{pct} % de bonus = {total} au total",
+        "noDisponible": "Votre plan ne propose pas cet extra pour le moment. Écrivez-nous si vous en avez besoin."
       },
       "modulos": {
         "titulo": "Modules",

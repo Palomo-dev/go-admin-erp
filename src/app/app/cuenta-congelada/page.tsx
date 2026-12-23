@@ -4,6 +4,13 @@ import { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase/config';
 import { leerSuscripcionVigente } from '@/lib/subscriptions/suscripcionVigente';
+import {
+  esEnterpriseAMedida,
+  periodoDeCobro,
+  planPorDefecto,
+  precioMensualEquivalente,
+  type FilaPlan,
+} from '@/lib/planes/catalogoPlanes';
 import SubscriptionPlanSelector from '@/components/subscription/SubscriptionPlanSelector';
 import {
   LockClosedIcon,
@@ -39,7 +46,10 @@ export default function CuentaCongeladaPage() {
   const [orgId, setOrgId] = useState<number | null>(null);
   const [orgName, setOrgName] = useState('');
   const [loading, setLoading] = useState(true);
-  const [selectedPlan, setSelectedPlan] = useState('pro');
+  // Plan preseleccionado: el que ya tenía la organización (aunque hoy esté oculto) o, si no
+  // se puede pagar, el activo más barato. Sale de `plans`, nunca de un código fijo.
+  const [selectedPlan, setSelectedPlan] = useState('');
+  const [planActual, setPlanActual] = useState<string | null>(null);
   const [billingPeriod, setBillingPeriod] = useState<'monthly' | 'yearly'>('monthly');
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -76,14 +86,20 @@ export default function CuentaCongeladaPage() {
           setOrgName(org.name);
 
           // Verificar estado de suscripción: si está activa o trial vigente, redirigir a /app/inicio
-          if (org.status === 'active') {
-            // La que rige (como fn_plan_vigente), no una cancelada más nueva (SG-46).
-            const { data: sub } = await leerSuscripcionVigente<{
-              status: string;
-              trial_end: string | null;
-              current_period_end: string | null;
-            }>(supabase, org.id, 'status, trial_end, current_period_end');
+          // La que rige (como fn_plan_vigente), no una cancelada más nueva (SG-46).
+          const { data: sub } = await leerSuscripcionVigente<{
+            status: string;
+            trial_end: string | null;
+            current_period_end: string | null;
+            billing_period: string | null;
+            plans: FilaPlan | FilaPlan[] | null;
+          }>(
+            supabase,
+            org.id,
+            'status, trial_end, current_period_end, billing_period, plans(code, name, is_active, is_custom_enterprise, price_usd_month, price_usd_year, features)',
+          );
 
+          if (org.status === 'active') {
             if (sub) {
               const now = new Date();
               const isTrialActive = sub.status === 'trialing' &&
@@ -94,6 +110,23 @@ export default function CuentaCongeladaPage() {
                 return;
               }
             }
+          }
+
+          const propio = (Array.isArray(sub?.plans) ? sub?.plans[0] : sub?.plans) ?? null;
+          const propioPagable = !!propio && !esEnterpriseAMedida(propio) && (precioMensualEquivalente(propio) ?? 0) > 0;
+          let inicial: FilaPlan | null = propioPagable ? propio : null;
+          if (!inicial) {
+            const { data: activos } = await supabase
+              .from('plans')
+              .select('code, name, is_active, is_custom_enterprise, price_usd_month, price_usd_year, features')
+              .eq('is_active', true);
+            inicial = planPorDefecto((activos ?? []) as FilaPlan[]);
+          }
+          if (inicial) {
+            const periodo = periodoDeCobro(inicial, propioPagable && sub?.billing_period === 'yearly' ? 'yearly' : 'monthly');
+            setPlanActual(propioPagable ? inicial.code : null);
+            setBillingPeriod(periodo);
+            setSelectedPlan(periodo === 'yearly' ? `${inicial.code}-yearly` : inicial.code);
           }
         }
       } catch (err) {
@@ -274,6 +307,7 @@ export default function CuentaCongeladaPage() {
               </h2>
               <SubscriptionPlanSelector
                 selectedPlan={selectedPlan}
+                planActualCodigo={planActual}
                 onSelectPlan={(planId) => {
                   setSelectedPlan(planId);
                   const isYearly = planId.endsWith('-yearly');
@@ -369,7 +403,7 @@ export default function CuentaCongeladaPage() {
 
               <button
                 onClick={handleCheckout}
-                disabled={checkoutLoading}
+                disabled={checkoutLoading || !selectedPlan}
                 className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 px-6 rounded-lg font-medium text-sm sm:text-base flex items-center justify-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {checkoutLoading ? (

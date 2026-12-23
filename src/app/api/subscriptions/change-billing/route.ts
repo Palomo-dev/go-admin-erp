@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { contextoDeFacturacion } from '@/lib/stripe/contextoFacturacion';
+import { leerSuscripcionVigente } from '@/lib/subscriptions/suscripcionVigente';
+import { periodoDeCobro, precioDelPlan } from '@/lib/planes/catalogoPlanes';
 import { routeErrorResponse } from '@/lib/security/orgGuards';
 
 /**
@@ -35,17 +37,30 @@ export async function POST(request: NextRequest) {
     const supabase = getSupabaseAdmin();
 
     // Obtener suscripción actual (incluir trialing ya que cuentas nuevas están en período de prueba)
-    const { data: currentSubscription, error: subError } = await supabase
-      .from('subscriptions')
-      .select('*, plan:plans(*)')
-      .eq('organization_id', organizationId)
-      .in('status', ['active', 'trialing'])
-      .single();
+    // La que rige (como fn_plan_vigente): con dos filas vigentes `.single()` fallaba.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- fila completa con su plan, como antes
+    const { data: currentSubscription, error: subError } = await leerSuscripcionVigente<any>(
+      supabase,
+      organizationId,
+      '*, plan:plans(*)',
+    );
+    if (subError) throw subError;
 
-    if (subError || !currentSubscription) {
+    if (!currentSubscription || !['active', 'trialing'].includes(currentSubscription.status)) {
       return NextResponse.json(
         { error: 'No se encontró una suscripción activa para esta organización' },
         { status: 404 }
+      );
+    }
+
+    // SG-38: un plan solo anual no tiene ciclo mensual, y sin precio en ese periodo no hay a qué cambiar.
+    if (
+      periodoDeCobro(currentSubscription.plan, billingPeriod) !== billingPeriod ||
+      precioDelPlan(currentSubscription.plan, billingPeriod) == null
+    ) {
+      return NextResponse.json(
+        { error: `Tu plan no se cobra por ${billingPeriod === 'yearly' ? 'año' : 'mes'}` },
+        { status: 400 }
       );
     }
 

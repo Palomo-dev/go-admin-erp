@@ -15,7 +15,9 @@
  * al crear el Checkout (`create-checkout-session`), nunca de la petición.
  *
  * Idempotente: si la suscripción de la organización ya apunta a esta
- * suscripción de Stripe y a este plan, no se escribe nada (`ya_aplicado`).
+ * suscripción de Stripe, a este plan y a este periodo, y está vigente, no se
+ * reescribe (`ya_aplicado`). Los módulos core se completan igual: el evento
+ * `customer.subscription.created` puede llegar antes y él no los activa.
  * Así el webhook y la confirmación del navegador pueden llegar en cualquier
  * orden y repetirse sin efectos dobles.
  */
@@ -23,6 +25,7 @@
 import type Stripe from 'stripe';
 import { periodoSuscripcionISO } from '@/lib/stripe/periodoSuscripcion';
 import { avisoEventoIgnorado, protegerGratisVigente, type SuscripcionLocal } from '@/lib/stripe/protegerGratisVigente';
+import { esEstadoVigente, leerSuscripcionVigente } from '@/lib/subscriptions/suscripcionVigente';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 export type ResultadoCheckoutDePlan =
@@ -74,15 +77,33 @@ export async function aplicarCheckoutDePlan(
     return { estado: 'invalido', motivo: `Plan no encontrado: ${planCode}` };
   }
 
-  const { data: existente } = await supabase
+  // La fila de ESTA suscripción de Stripe; si no hay, la que rige a la organización (SG-46),
+  // no «la más nueva», que puede ser una cancelada.
+  const columnas = 'id, plan_id, stripe_subscription_id, billing_period, status, trial_end, current_period_end, metadata';
+  type FilaExistente = SuscripcionLocal & { id: string; plan_id: number | null; stripe_subscription_id: string | null; billing_period?: string | null };
+  const porStripe = await supabase
     .from('subscriptions')
-    .select('id, plan_id, stripe_subscription_id, status, trial_end, current_period_end, metadata')
+    .select(columnas)
     .eq('organization_id', organizationId)
-    .order('created_at', { ascending: false })
+    .eq('stripe_subscription_id', subscriptionId)
     .limit(1)
     .maybeSingle();
+  if (porStripe.error) throw new Error(`No se pudo leer la suscripción: ${porStripe.error.message}`);
+  let existente = porStripe.data as FilaExistente | null;
+  if (!existente) {
+    const vigente = await leerSuscripcionVigente<FilaExistente>(supabase, organizationId, columnas);
+    if (vigente.error) throw new Error(`No se pudo leer la suscripción: ${vigente.error.message}`);
+    existente = vigente.data;
+  }
 
-  if (existente && existente.stripe_subscription_id === subscriptionId && existente.plan_id === plan.id) {
+  if (
+    existente &&
+    existente.stripe_subscription_id === subscriptionId &&
+    existente.plan_id === plan.id &&
+    (!billingPeriod || existente.billing_period === billingPeriod) &&
+    esEstadoVigente(existente.status)
+  ) {
+    await activarModulosCore(supabase, organizationId);
     return { estado: 'ya_aplicado', organizationId, plan };
   }
 
@@ -142,9 +163,21 @@ export async function aplicarCheckoutDePlan(
     throw new Error(`No se pudo actualizar el plan de la organización: ${orgError.message}`);
   }
 
-  // Módulos core siempre activos (antes solo lo hacía el webhook).
-  const { data: core } = await supabase.from('modules').select('code').eq('is_core', true);
-  for (const modulo of (core ?? []) as Array<{ code: string }>) {
+  await activarModulosCore(supabase, organizationId);
+
+  return { estado: 'aplicado', organizationId, plan };
+}
+
+/** Módulos core siempre activos (antes solo lo hacía el webhook). */
+async function activarModulosCore(supabase: SupabaseClient, organizationId: number): Promise<void> {
+  const ahora = new Date().toISOString();
+  const [{ data: core }, { data: activos }] = await Promise.all([
+    supabase.from('modules').select('code').eq('is_core', true),
+    supabase.from('organization_modules').select('module_code').eq('organization_id', organizationId).eq('is_active', true),
+  ]);
+  // Solo los que falten: repetir el aviso de un pago ya aplicado no escribe nada.
+  const yaActivos = new Set(((activos ?? []) as Array<{ module_code: string }>).map((m) => m.module_code));
+  for (const modulo of ((core ?? []) as Array<{ code: string }>).filter((m) => !yaActivos.has(m.code))) {
     await supabase
       .from('organization_modules')
       .upsert(
@@ -152,6 +185,4 @@ export async function aplicarCheckoutDePlan(
         { onConflict: 'organization_id,module_code' },
       );
   }
-
-  return { estado: 'aplicado', organizationId, plan };
 }

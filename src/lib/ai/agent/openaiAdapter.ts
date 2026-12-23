@@ -195,7 +195,8 @@ async function* chatCompletionsStream(req: AdapterRequest): AsyncGenerator<Adapt
   const stream = await openai.chat.completions.create({
     model: req.model,
     messages: toChatMessages(req.messages),
-    temperature: req.temperature,
+    // Los modelos actuales de Claude responden 400 si se les manda `temperature`.
+    ...(proveedorChatDeModelo(req.model) === 'anthropic' ? {} : { temperature: req.temperature }),
     max_tokens: req.maxTokens,
     stream: true,
     stream_options: { include_usage: true },

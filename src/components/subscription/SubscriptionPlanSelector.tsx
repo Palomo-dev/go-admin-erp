@@ -157,7 +157,7 @@ export default function SubscriptionPlanSelector({
         // En el cambio de plan se leen también los ocultos: el plan actual de la
         // org tiene que verse aunque esté oculto (la lectura de `plans` es pública).
         const consulta = supabase.from('plans').select('*');
-        const { data, error } = await (alcance === 'cambio-plan'
+        const { data, error } = await (alcance === 'cambio-plan' || planActualCodigo
           ? consulta
           : consulta.or('is_active.eq.true,is_custom_enterprise.eq.true')
         ).order('price_usd_month', { ascending: true, nullsFirst: false });
@@ -173,7 +173,7 @@ export default function SubscriptionPlanSelector({
     return () => {
       vivo = false;
     };
-  }, [plans, catalogo, alcance]);
+  }, [plans, catalogo, alcance, planActualCodigo]);
 
   if (loading) {
     return (
@@ -195,7 +195,7 @@ export default function SubscriptionPlanSelector({
   const filasAlcance = filasSegunAlcance(filas ?? [], alcance, planActualCodigo);
   const { planes: desdeCatalogo, enterprise } = plans
     ? { planes: plans, enterprise: [] as FilaPlan[] }
-    : tarjetasDesdeCatalogo(filasAlcance, alcance === 'cambio-plan' ? planActualCodigo : null);
+    : tarjetasDesdeCatalogo(filasAlcance, planActualCodigo);
   const esCambio = alcance === 'cambio-plan';
   const actualBase = esCambio ? codigoDeSeleccion(planActualCodigo) : '';
   const esActual = (id: string) => actualBase !== '' && codigoDeSeleccion(id) === actualBase;

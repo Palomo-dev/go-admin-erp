@@ -25,6 +25,7 @@ import { withOrg } from '@/lib/utils/orgContext';
 import { getServiceClient } from '@/lib/supabase/server-service';
 import { leerSuscripcionVigente } from '@/lib/subscriptions/suscripcionVigente';
 import { leerCupoPlan, type UsoCupo } from '@/lib/services/cupoPlanService';
+import { esPlanSoloAnual, esPlanTope, type FilaPlan } from '@/lib/planes/catalogoPlanes';
 import { estadoVisibleDeSuscripcion, MONEDA_PLAN_SAAS, precioPlanSaas } from '@/lib/organizacion/plan';
 
 export const dynamic = 'force-dynamic';
@@ -33,7 +34,9 @@ type Estado = 'prueba' | 'activo' | 'vencido' | 'cancelado' | 'sin_plan';
 
 interface PlanFila {
   name: string | null;
-  code: string | null;
+  code: string;
+  features: Record<string, unknown> | null;
+  is_custom_enterprise: boolean | null;
   price_usd_month: number | string | null;
   price_usd_year: number | string | null;
   trial_days: number | null;
@@ -103,12 +106,12 @@ export const GET = withOrg(async (ctx) => {
   const org = ctx.organizationId;
   const servicio = getServiceClient();
 
-  const [suscripcion, cupoPlan, ia, cupoIa, renovacionIa] = await Promise.all([
+  const [suscripcion, cupoPlan, ia, cupoIa, renovacionIa, activos] = await Promise.all([
     // La suscripción que rige (como fn_plan_vigente), no una cancelada más nueva (SG-46).
     leerSuscripcionVigente<FilaSuscripcionPlan>(
       servicio,
       org,
-      'status, trial_start, trial_end, current_period_end, billing_period, cancel_at_period_end, stripe_subscription_id, stripe_customer_id, plans(name, code, price_usd_month, price_usd_year, trial_days, max_users, max_branches, ai_credits_monthly)'
+      'status, trial_start, trial_end, current_period_end, billing_period, cancel_at_period_end, stripe_subscription_id, stripe_customer_id, plans(name, code, price_usd_month, price_usd_year, trial_days, max_users, max_branches, ai_credits_monthly, features, is_custom_enterprise)'
     ),
     leerCupoPlan(servicio, org).catch((err: unknown) => {
       console.error('[api/me/plan] fn_cupo_plan', err instanceof Error ? err.message : err);
@@ -121,6 +124,7 @@ export const GET = withOrg(async (ctx) => {
       .maybeSingle(),
     servicio.rpc('fn_ai_plan_quota', { p_org: org }),
     servicio.rpc('fn_ai_credits_proxima_renovacion', { p_org: org }),
+    servicio.from('plans').select('code, is_active, is_custom_enterprise, price_usd_month, price_usd_year').eq('is_active', true),
   ]);
 
   if (suscripcion.error || cupoPlan === undefined) {
@@ -178,6 +182,8 @@ export const GET = withOrg(async (ctx) => {
             // Solo si está enlazada a Stripe (portal, reactivar). No es el id.
             conStripe: !!sub?.stripe_subscription_id,
             clienteStripe: !!sub?.stripe_customer_id,
+            soloAnual: esPlanSoloAnual(plan),
+            esTope: esPlanTope(plan, (activos.data ?? []) as FilaPlan[]),
           }
         : null,
       uso: {

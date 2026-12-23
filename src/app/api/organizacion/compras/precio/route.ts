@@ -19,6 +19,7 @@ import { withOrg } from '@/lib/utils/orgContext';
 import { getServiceClient } from '@/lib/supabase/server-service';
 import {
   PAQUETES_COMPLEMENTO,
+  PrecioNoDisponibleError,
   bonosCreditosIa,
   ivaPctComplemento,
   ivaRecargasPct,
@@ -33,15 +34,25 @@ import {
 
 export const dynamic = 'force-dynamic';
 
+/** Complemento que no se vende en este plan (`addon_pricing` inactivo) → `null`; otro error, sí falla. */
+async function precioOnull<T>(precio: Promise<T>): Promise<T | null> {
+  try {
+    return await precio;
+  } catch (err) {
+    if (err instanceof PrecioNoDisponibleError) return null;
+    throw err;
+  }
+}
+
 export const GET = withOrg(async (ctx) => {
   const servicio = getServiceClient();
   try {
     const [usuarios, sucursales, creditos, telefono, paquetesIa, recargas, facturas, bonos] = await Promise.all([
-      precioComplemento(servicio, ctx.organizationId, 'extra_users'),
-      precioComplemento(servicio, ctx.organizationId, 'extra_branches'),
+      precioOnull(precioComplemento(servicio, ctx.organizationId, 'extra_users')),
+      precioOnull(precioComplemento(servicio, ctx.organizationId, 'extra_branches')),
       precioCreditosIa(servicio),
       // SG-38 §2.4: el número solo se vende si el plan lo tiene en addon_pricing.
-      precioComplemento(servicio, ctx.organizationId, 'phone_number').catch(() => null),
+      precioOnull(precioComplemento(servicio, ctx.organizationId, 'phone_number')),
       paquetesCreditosIa(servicio),
       recargasComm(servicio),
       paquetesFacturas(servicio),
@@ -55,26 +66,30 @@ export const GET = withOrg(async (ctx) => {
     const renuevaEl = proximoCobroComplemento();
     return NextResponse.json(
       {
-        usuarios: {
-          unitarioCentavos: usuarios.unitarioCentavos,
-          moneda: usuarios.moneda,
-          minimo: usuarios.minimo,
-          maximo: usuarios.maximo,
-          paquetes: PAQUETES_COMPLEMENTO.extra_users,
-          ivaPct: ivaPctComplemento('extra_users'),
-          mensual: true,
-          renuevaEl,
-        },
-        sucursales: {
-          unitarioCentavos: sucursales.unitarioCentavos,
-          moneda: sucursales.moneda,
-          minimo: sucursales.minimo,
-          maximo: sucursales.maximo,
-          paquetes: PAQUETES_COMPLEMENTO.extra_branches,
-          ivaPct: ivaPctComplemento('extra_branches'),
-          mensual: true,
-          renuevaEl,
-        },
+        usuarios: usuarios
+          ? {
+              unitarioCentavos: usuarios.unitarioCentavos,
+              moneda: usuarios.moneda,
+              minimo: usuarios.minimo,
+              maximo: usuarios.maximo,
+              paquetes: PAQUETES_COMPLEMENTO.extra_users,
+              ivaPct: ivaPctComplemento('extra_users'),
+              mensual: true,
+              renuevaEl,
+            }
+          : null,
+        sucursales: sucursales
+          ? {
+              unitarioCentavos: sucursales.unitarioCentavos,
+              moneda: sucursales.moneda,
+              minimo: sucursales.minimo,
+              maximo: sucursales.maximo,
+              paquetes: PAQUETES_COMPLEMENTO.extra_branches,
+              ivaPct: ivaPctComplemento('extra_branches'),
+              mensual: true,
+              renuevaEl,
+            }
+          : null,
         creditos: {
           unitarioCentavos: creditos.unitarioCentavos,
           moneda: creditos.moneda,

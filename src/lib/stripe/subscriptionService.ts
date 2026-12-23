@@ -21,6 +21,7 @@ import {
   resolverMedioDeLaPrueba,
 } from './medioDePagoSuscripcion'
 import { createClient } from '@supabase/supabase-js'
+import { leerSuscripcionVigente } from '@/lib/subscriptions/suscripcionVigente'
 import { getEnterprisePricing } from '@/lib/services/pricingService'
 import { diasDePruebaPlan, periodoDeCobro, precioStripeDelPlan, type FilaPlan } from '@/lib/planes/catalogoPlanes'
 
@@ -292,6 +293,7 @@ export async function createSubscription(
         stripeSubscriptionId: subscription.id,
         stripeCustomerId: customerId,
         planCode: data.planCode,
+        billingPeriod: data.billingPeriod,
         status: 'trialing',
         trialEnd: new Date(subscription.trial_end! * 1000),
         currentPeriodStart: periodoSuscripcion(subscription).inicio,
@@ -365,6 +367,7 @@ export async function createSubscription(
         stripeSubscriptionId: subscription.id,
         stripeCustomerId: customerId,
         planCode: data.planCode,
+        billingPeriod: data.billingPeriod,
         status: subscription.status,
         currentPeriodStart: periodoSuscripcion(subscription).inicio,
         currentPeriodEnd: periodoSuscripcion(subscription).fin,
@@ -410,6 +413,7 @@ async function saveSubscriptionToDatabase(
     stripeSubscriptionId: string
     stripeCustomerId: string
     planCode: string
+    billingPeriod: 'monthly' | 'yearly'
     status: string
     trialEnd?: Date
     currentPeriodStart: Date | null
@@ -453,20 +457,18 @@ async function saveSubscriptionToDatabase(
   console.log('🔍 DEBUG saveSubscriptionToDatabase - plan_id obtenido:', planId);
 
   // Primero intentar actualizar la suscripción existente por organization_id
-  const { data: existingSubs, error: queryError } = await serviceClient
-    .from('subscriptions')
-    .select('id, stripe_customer_id, stripe_subscription_id')
-    .eq('organization_id', data.organizationId)
-    .order('created_at', { ascending: false })
-    .limit(1);
+  // (la que rige, no una cancelada más nueva: SG-46)
+  const { data: existingSub, error: queryError } = await leerSuscripcionVigente<{
+    id: string
+    metadata: Record<string, unknown> | null
+  }>(serviceClient, data.organizationId, 'id, metadata');
 
   if (queryError) {
     console.error('❌ Error consultando suscripción existente:', queryError);
     throw new Error('Error consultando suscripción existente');
   }
 
-  const existingSub = existingSubs?.[0];
-  console.log('🔍 DEBUG saveSubscriptionToDatabase - Suscripción existente:', existingSub);
+  console.log('🔍 DEBUG saveSubscriptionToDatabase - Suscripción existente:', existingSub?.id);
 
   if (existingSub) {
     // Actualizar suscripción existente
@@ -477,13 +479,15 @@ async function saveSubscriptionToDatabase(
         stripe_subscription_id: data.stripeSubscriptionId,
         stripe_customer_id: data.stripeCustomerId,
         plan_id: planId,
+        billing_period: data.billingPeriod,
         status: data.status,
         trial_end: data.trialEnd?.toISOString(),
         current_period_start: (data.currentPeriodStart ?? new Date()).toISOString(),
         current_period_end: data.currentPeriodEnd?.toISOString() ?? null,
         cancel_at_period_end: false,
         livemode: data.livemode,
-        metadata: data.metadata || {}, // <-- Guardar metadata
+        // Se suma a lo que haya: la marca `gratis_365_*` no se pierde.
+        metadata: { ...(existingSub.metadata ?? {}), ...(data.metadata ?? {}) },
         updated_at: new Date().toISOString(),
       })
       .eq('id', existingSub.id)
@@ -505,6 +509,7 @@ async function saveSubscriptionToDatabase(
         stripe_subscription_id: data.stripeSubscriptionId,
         stripe_customer_id: data.stripeCustomerId,
         plan_id: planId,
+        billing_period: data.billingPeriod,
         status: data.status,
         trial_end: data.trialEnd?.toISOString(),
         current_period_start: (data.currentPeriodStart ?? new Date()).toISOString(),

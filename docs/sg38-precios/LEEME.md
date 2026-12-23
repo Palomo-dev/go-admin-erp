@@ -1,6 +1,6 @@
 # SG-38 · Precios de extras (usuario, sucursal, número) desde una sola fuente
 
-**Estado: PREPARADO, SIN APLICAR.** No se corre sin el OK explícito de Juan en sus propias palabras.
+**Estado: APLICADO el 10-dic-2026** con el OK de Juan (ver «Estado al 10-dic-2026» al final). Lo de abajo describe la situación previa.
 
 ## Qué hace
 `addon_pricing` (por `plan_code` y `addon_type`) es la única fuente del precio del usuario extra,

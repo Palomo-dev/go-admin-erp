@@ -28,6 +28,8 @@ import {
 
 const TABLA = 'platform_fee_ledger';
 const LOTE = 500;
+/** Ids por petición en un `.in(...)`: van en la URL y con 500 uuid se pasa del límite. */
+const LOTE_IDS = 100;
 /** Monto mínimo que Stripe acepta en USD (50 ¢). Debajo, se acumula para el mes siguiente. */
 export const MINIMO_CENTAVOS_USD = Number(process.env.SG38_COMISION_WEB_MINIMO_CENTAVOS ?? 50) || 50;
 
@@ -59,6 +61,8 @@ async function leerPendientesSinFactura(sb: SupabaseClient): Promise<FilaLedger[
       .eq('status', 'pending')
       .is('stripe_invoice_item_id', null)
       .order('accrued_on', { ascending: true })
+      // Desempate estable: sin él, dos páginas pueden repetir o saltarse filas del mismo día.
+      .order('id', { ascending: true })
       .range(desde, desde + LOTE - 1);
     if (error) {
       if (esTablaFaltante(error)) return null;
@@ -72,8 +76,8 @@ async function leerPendientesSinFactura(sb: SupabaseClient): Promise<FilaLedger[
 /** Pasa a `void` las pendientes no facturadas cuyo pedido se canceló o dejó de estar pagado. Lee web_orders (SELECT). */
 export async function anularCancelados(sb: SupabaseClient, filas: readonly FilaLedger[]): Promise<number> {
   let anuladas = 0;
-  for (let i = 0; i < filas.length; i += LOTE) {
-    const tramo = filas.slice(i, i + LOTE);
+  for (let i = 0; i < filas.length; i += LOTE_IDS) {
+    const tramo = filas.slice(i, i + LOTE_IDS);
     const { data, error } = await sb
       .from('web_orders')
       .select('id, status, payment_status')
@@ -210,13 +214,23 @@ async function facturarOrg(
     },
     { idempotencyKey: `${clave}-item` },
   );
-  const { error } = await sb
-    .from(TABLA)
-    .update({ stripe_invoice_item_id: item.id })
-    .in('id', g.filas)
-    .eq('status', 'pending')
-    .is('stripe_invoice_item_id', null);
-  if (error) throw new Error(`${TABLA} item: ${error.message}`);
+  try {
+    for (let i = 0; i < g.filas.length; i += LOTE_IDS) {
+      const { error } = await sb
+        .from(TABLA)
+        .update({ stripe_invoice_item_id: item.id })
+        .in('id', g.filas.slice(i, i + LOTE_IDS))
+        .eq('status', 'pending')
+        .is('stripe_invoice_item_id', null);
+      if (error) throw new Error(`${TABLA} item: ${error.message}`);
+    }
+  } catch (err) {
+    // Filas sin ligar = se cobrarían otra vez el mes siguiente. El borrador se borra
+    // (con `auto_advance` Stripe lo cobraría solo) y las que alcanzaron a ligarse se sueltan.
+    await stripe.invoices.del(factura.id!);
+    await sb.from(TABLA).update({ stripe_invoice_item_id: null }).eq('stripe_invoice_item_id', item.id).eq('status', 'pending');
+    throw err;
+  }
   await stripe.invoices.finalizeInvoice(factura.id!, { auto_advance: true });
   return factura.id!;
 }

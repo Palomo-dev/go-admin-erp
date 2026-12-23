@@ -3128,7 +3128,8 @@
           },
           "errorPortal": "The billing portal couldn't be opened",
           "planPagado": "Payment received. Your plan is now active.",
-          "pagoCancelado": "You canceled the payment. Nothing was charged."
+          "pagoCancelado": "You canceled the payment. Nothing was charged.",
+          "numeroPagado": "Payment received. You'll be able to set up your number in a few seconds."
         },
         "error": {
           "titulo": "We couldn't load your plan",
@@ -3235,7 +3236,8 @@
           "sucursales": "Minimum: {n, plural, one {{cifra} branch} other {{cifra} branches}}",
           "creditos": "Minimum: {cifra} credits"
         },
-        "bonoDetalle": "+{pct}% bonus = {total} in total"
+        "bonoDetalle": "+{pct}% bonus = {total} in total",
+        "noDisponible": "Your plan doesn't sell this add-on right now. Contact us if you need it."
       },
       "modulos": {
         "titulo": "Modules",

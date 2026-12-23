@@ -46,6 +46,8 @@ import { getServiceClient } from '@/lib/supabase/server-service'
 import { clienteDeAltaReclamable } from '@/lib/stripe/clienteDeAlta'
 import { routeErrorResponse } from '@/lib/security/orgGuards'
 import { OrgContextError } from '@/lib/utils/orgContext'
+import { PREFIJO_MARCA_GRATIS } from '@/lib/stripe/protegerGratisVigente'
+import { leerSuscripcionVigente } from '@/lib/subscriptions/suscripcionVigente'
 import { anioGratisSinTarjeta, cambiosAnioGratisAlta, periodoDeCobro, type FilaPlan } from '@/lib/planes/catalogoPlanes'
 
 const RUTA = 'stripe/create-subscription'
@@ -91,13 +93,15 @@ export async function POST(request: Request) {
       .eq('code', planCode)
       .maybeSingle()
     if (filaPlan && anioGratisSinTarjeta(filaPlan as FilaPlan)) {
-      const { data: local } = await servicio
-        .from('subscriptions')
-        .select('id, plan_id, stripe_subscription_id, created_at, metadata, trial_end')
-        .eq('organization_id', ctx.organizationId)
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle()
+      const { data: local, error: errLeer } = await leerSuscripcionVigente<{
+        id: string
+        plan_id: number | null
+        stripe_subscription_id: string | null
+        created_at: string | null
+        metadata: Record<string, unknown> | null
+        trial_end: string | null
+      }>(servicio, ctx.organizationId, 'id, plan_id, stripe_subscription_id, created_at, metadata, trial_end')
+      if (errLeer) throw new Error(errLeer.message)
       const cambios = local && local.plan_id === (filaPlan as FilaPlan).id
         ? cambiosAnioGratisAlta(filaPlan as FilaPlan, local, new Date())
         : null
@@ -112,6 +116,19 @@ export async function POST(request: Request) {
           console.error('[stripe/create-subscription] no se pudo marcar el año gratis', { organizationId: ctx.organizationId, error: errLocal.message })
           return NextResponse.json({ error: 'No se pudo activar el año gratis' }, { status: 500 })
         }
+      }
+      // Sin nada que escribir solo es éxito si el año gratis de ESTE plan ya estaba puesto (lo
+      // deja el trigger al crear la organización). Si no, no se activó nada y hay que decirlo.
+      const yaEstaba =
+        !!local &&
+        local.plan_id === (filaPlan as FilaPlan).id &&
+        !local.stripe_subscription_id &&
+        Object.keys(local.metadata ?? {}).some((k) => k.startsWith(PREFIJO_MARCA_GRATIS))
+      if (!cambios && !yaEstaba) {
+        return NextResponse.json(
+          { error: 'El año gratis solo se activa al crear la organización. Cambia de plan desde Organización › Plan.' },
+          { status: 409 },
+        )
       }
       return NextResponse.json({
         success: true,
@@ -174,10 +191,12 @@ export async function POST(request: Request) {
     if (result.customerId) cambios.stripe_customer_id = result.customerId
     if (result.trialEnd && useTrial) cambios.trial_end = new Date(result.trialEnd).toISOString()
     if (Object.keys(cambios).length) {
-      const { error: errSub } = await getServiceClient()
-        .from('subscriptions')
-        .update(cambios)
-        .eq('organization_id', ctx.organizationId)
+      // Solo la fila que rige: una organización puede tener filas viejas (canceladas) y
+      // `stripe_subscription_id` es único; escribirlas todas fallaba con dos filas.
+      const { data: fila, error: errFila } = await leerSuscripcionVigente<{ id: string }>(servicio, ctx.organizationId, 'id')
+      const { error: errSub } = fila
+        ? await servicio.from('subscriptions').update(cambios).eq('id', fila.id)
+        : { error: errFila ?? { message: 'sin fila de suscripción' } }
       if (errSub) {
         console.error('[stripe/create-subscription] no se pudo guardar la suscripción', {
           organizationId: ctx.organizationId,

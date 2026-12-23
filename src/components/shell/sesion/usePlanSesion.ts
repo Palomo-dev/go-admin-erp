@@ -26,6 +26,10 @@ export interface PlanSesion {
     finPeriodo?: string | null;
     conStripe?: boolean;
     clienteStripe?: boolean;
+    /** El plan solo se cobra por año (`features.billing_period = 'annual'`). */
+    soloAnual?: boolean;
+    /** No hay otro plan activo más caro que ofrecer (sale de `plans`). */
+    esTope?: boolean;
   } | null;
   uso: {
     usuarios: { actual: number; maximo: number | null; comprados?: number; invitacionesVigentes?: number };

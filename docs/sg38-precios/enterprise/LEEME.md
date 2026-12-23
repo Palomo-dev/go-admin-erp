@@ -1,6 +1,6 @@
 # SG-38 · Precios de extras del plan Enterprise (`addon_pricing`)
 
-**Estado: PREPARADO, SIN APLICAR.** Necesita un OK nuevo y explícito de Juan (punto 7 de sus decisiones del 10-dic-2026).
+**Estado: APLICADO.** Verificado con SELECT en producción el 23-dic-2026. No volver a correrlo.
 
 - Inserta 3 filas `plan_code = 'enterprise'`: usuario extra 500 ¢, sucursal extra 2000 ¢, número 4900 ¢ (usd, mínimo 1, sin máximo, activas). Iguales a los otros 5 planes.
 - La tabla pasa de 15 a 18 filas. Idempotente.

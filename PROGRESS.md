@@ -3940,3 +3940,13 @@ Verificación: instalación aislada de 98 paquetes con npm ci --omit=dev y la di
 - El contrato acepta tema.tokens y roles de color opcionales. Si no vienen, el documento viejo sigue válido. El ERP solo escribe el preset combinable con NEXT_PUBLIC_WEBSITE_TOKENS_DISENO=1, después de que el sitio público acepte las claves.
 - El inspector vuelve a dejar elegir el icono de búsqueda, cuenta y moneda. La forma del carrito no pisa un icono distinto.
 - No hubo migración ni backfill. Jest del contrato, de las perillas y del encabezado: 45 en verde. eslint de los archivos tocados, sin avisos.
+
+### Fase: SG-38, revisión del plan gratis, extras y comisiones — 2026-12-23
+- Trabajo directo en main por instrucción de Juan. Sin migraciones ni cambios de datos. No se tocó Wompi, pasarelas de tienda, `web_orders` ni el checkout de tiendas.
+- Extras: cancelar o dejar de pagar una suscripción de extra ahora la apaga (`complementosSuscripcion.ts`). Un aviso tardío de una suscripción vieja de Stripe ya no pisa la vigente. Si algo falla al aplicar una compra, el webhook responde 500 y Stripe reintenta.
+- Comisiones: plan y Enterprise registran comisión con su propia tasa (`comisionVendedorPlan.ts`). Sin tasa, queda sin calcular. `become-seller` ya no fija 10 %.
+- Año gratis: el alta por correo confirmado conserva las fechas y la marca `gratis_365_*`, y busca el plan en la tabla. Cambiar de ciclo solo se permite en los periodos que el plan cobra. Cuenta congelada ofrece el plan de la propia organización.
+- Compras: un extra sin precio activo se muestra como no disponible en vez de dar error 500. Al volver de Stripe se relee el cupo.
+- IA: la prueba del agente de voz cobra por costo real. Los ids de Claude del catálogo llevan guiones y ya no se les envía `temperature`.
+- Verificación: tipos de los 38 archivos cambiados sin errores. El `tsc` completo del repo agotó la memoria en la última corrida; una corrida anterior dio 125 errores, ninguno en los archivos tocados hasta ese momento. Fallan dos pruebas que no tocan estos archivos: `avisosClienteChatIA` y `plantillasContrato`.
+- Pendiente de Juan: crear el precio anual de los planes en Stripe (ningún plan tiene precio) y ocultar los planes viejos (fase 4).

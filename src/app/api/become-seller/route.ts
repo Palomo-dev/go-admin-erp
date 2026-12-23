@@ -92,7 +92,6 @@ export async function POST(request: NextRequest) {
         avatar_url: avatar_url || null,
         referral_code: referralCode,
         status: 'active',
-        commission_rate: 10,
         auth_user_id,
       })
       .select()

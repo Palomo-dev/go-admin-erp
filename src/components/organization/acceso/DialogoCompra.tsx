@@ -113,6 +113,8 @@ export function DialogoCompra({
   // Las cantidades de los paquetes salen del servidor (`GET /api/organizacion/compras/precio`).
   const opciones: readonly number[] = conCatalogo ? paquetesIa.map((p) => p.credits) : precio?.paquetes ?? [];
   const [errorPrecio, setErrorPrecio] = useState(false);
+  // El plan no vende este complemento (`addon_pricing` inactivo): el servidor manda `null`.
+  const [noDisponible, setNoDisponible] = useState(false);
   const [mensajeError, setMensajeError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -125,13 +127,17 @@ export function DialogoCompra({
   }, [abierto, faseInicial, noPermite, tipo]);
 
   useEffect(() => {
-    if (!abierto || precio || errorPrecio) return;
+    if (!abierto || precio || errorPrecio || noDisponible) return;
     let vivo = true;
     fetch('/api/organizacion/compras/precio', { credentials: 'same-origin', cache: 'no-store' })
       .then(async (r) => {
         if (!r.ok) throw new Error(String(r.status));
-        const json = (await r.json()) as Record<TipoCompra, PrecioTipo> & { paquetesCreditosIa?: PaqueteIa[] };
+        const json = (await r.json()) as Record<TipoCompra, PrecioTipo | null> & { paquetesCreditosIa?: PaqueteIa[] };
         if (!vivo) return;
+        if (!json[tipo]) {
+          setNoDisponible(true);
+          return;
+        }
         setPrecio(json[tipo]);
         if (tipo === 'creditos' && Array.isArray(json.paquetesCreditosIa) && json.paquetesCreditosIa.length > 0) {
           setPaquetesIa(json.paquetesCreditosIa);
@@ -144,7 +150,7 @@ export function DialogoCompra({
     return () => {
       vivo = false;
     };
-  }, [abierto, precio, errorPrecio, tipo]);
+  }, [abierto, precio, errorPrecio, noDisponible, tipo]);
 
   const minimo = precio?.minimo ?? (tipo === 'creditos' ? 100 : 1);
   const maximoCompra = precio?.maximo ?? null;
@@ -291,7 +297,9 @@ export function DialogoCompra({
       valor:
         desglose.unitario !== null
           ? t(`desglose.unitarioValor.${tipo}`, { precio: dinero(desglose.unitario) })
-          : errorPrecio
+          : noDisponible
+            ? '—'
+            : errorPrecio
             ? t('desglose.sinPrecio')
             : '…',
     },
@@ -375,10 +383,15 @@ export function DialogoCompra({
                   />
                 );
               })}
-              {opciones.length === 0 && !errorPrecio && <p className="text-[13px] text-fg-secondary">…</p>}
+              {noDisponible && (
+                <p role="status" className="text-[13px] text-fg-secondary">
+                  {t('noDisponible')}
+                </p>
+              )}
+              {opciones.length === 0 && !errorPrecio && !noDisponible && <p className="text-[13px] text-fg-secondary">…</p>}
             </div>
           </div>
-          {!conCatalogo && (
+          {!conCatalogo && !noDisponible && (
             <div className="flex flex-col gap-1.5">
               <label htmlFor={`compra-personalizada-${tipo}`} className="text-sm font-semibold text-fg">
                 {t('cantidad')}

@@ -2,6 +2,15 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
 import { parseCodigoTarifaPorDefecto, setOrganizationDefaultTaxByCode } from '@/lib/services/defaultTaxService';
+import {
+  anioGratisSinTarjeta,
+  codigoDeSeleccion,
+  diasDePruebaPlan,
+  periodoDeSeleccion,
+  planPorDefecto,
+  planesElegibles,
+  type FilaPlan,
+} from '@/lib/planes/catalogoPlanes';
 import { getServiceClient } from '@/lib/supabase/server-service';
 
 export async function GET(request: NextRequest) {
@@ -357,12 +366,23 @@ export async function completeSignupAfterEmailConfirmation(supabase: SupabaseCli
     if (signupData.joinType === 'create' && signupData.organizationName) {
       console.log('2️⃣ Creating organization...');
 
-      // Determinar plan_id desde el nombre del plan (soporta sufijos como 'ultimate-yearly')
-      const planSlug = (signupData.subscriptionPlan || '').toLowerCase();
-      const planId = planSlug.startsWith('ultimate') ? 5 : (planSlug.startsWith('business') ? 3 : (planSlug.startsWith('pro') ? 2 : 1));
-
-      // Determinar billing_period desde subscriptionPlan si billingPeriod no está explícitamente
-      const billingPeriod = signupData.billingPeriod || (planSlug.includes('yearly') ? 'yearly' : 'monthly');
+      // El plan sale de la tabla `plans` (SG-38): el elegido si está activo; si no, el activo
+      // más barato. Antes eran ids fijos y un plan nuevo caía al «free», que está inactivo.
+      const { data: filasPlanes, error: errPlanes } = await supabase
+        .from('plans')
+        .select('id, code, name, is_active, is_custom_enterprise, price_usd_month, price_usd_year, trial_days, features')
+        .eq('is_active', true);
+      if (errPlanes) throw errPlanes;
+      const planesActivos = planesElegibles((filasPlanes ?? []) as FilaPlan[]);
+      const codigoElegido = codigoDeSeleccion(signupData.subscriptionPlan);
+      const planAlta = planesActivos.find((p) => p.code === codigoElegido) ?? planPorDefecto(planesActivos);
+      if (!planAlta?.id) throw new Error('No hay ningún plan activo para el alta');
+      const planId = planAlta.id;
+      const billingPeriod = periodoDeSeleccion(
+        signupData.subscriptionPlan,
+        signupData.billingPeriod === 'yearly' ? 'yearly' : 'monthly',
+        planAlta,
+      );
 
       const { data: orgData, error: orgError } = await supabase
         .from('organizations')
@@ -501,22 +521,29 @@ export async function completeSignupAfterEmailConfirmation(supabase: SupabaseCli
       // insertar la organización. Aquí solo la actualizamos con período de facturación,
       // trial y datos de Stripe capturados en el signup.
       console.log('5️⃣ Updating subscription with real plan data...');
-      const trialDays = planId === 5 ? 30 : (planId === 3 ? 30 : (planId === 2 ? 15 : 0));
+      const trialDays = diasDePruebaPlan(planAlta);
       const periodDays = billingPeriod === 'yearly' ? 365 : 30;
       
       // `subscriptions` ya no admite escritura con la sesión del usuario (bloque 1 de
       // seguridad de organización): la escribe el servidor. La organización es la recién
       // creada arriba en esta misma función, nunca un dato del navegador.
+      // Con el año gratis sin tarjeta, las fechas, el estado y la marca `gratis_365_*` ya los
+      // dejó el trigger: aquí no se pisan.
+      const cambiosSuscripcion = anioGratisSinTarjeta(planAlta)
+        ? {}
+        : {
+            plan_id: planId,
+            billing_period: billingPeriod,
+            skip_trial: !!signupData.skipTrial,
+            trial_start: new Date().toISOString(),
+            trial_end: new Date(Date.now() + trialDays * 24 * 60 * 60 * 1000).toISOString(),
+            current_period_start: new Date().toISOString(),
+            current_period_end: new Date(Date.now() + periodDays * 24 * 60 * 60 * 1000).toISOString(),
+          };
       const { error: subscriptionError } = await getServiceClient()
         .from('subscriptions')
         .update({
-          plan_id: planId,
-          billing_period: billingPeriod,
-          skip_trial: !!signupData.skipTrial,
-          trial_start: new Date().toISOString(),
-          trial_end: new Date(Date.now() + trialDays * 24 * 60 * 60 * 1000).toISOString(),
-          current_period_start: new Date().toISOString(),
-          current_period_end: new Date(Date.now() + periodDays * 24 * 60 * 60 * 1000).toISOString(),
+          ...cambiosSuscripcion,
           stripe_customer_id: signupData.stripeCustomerId || null,
           updated_at: new Date().toISOString()
         })

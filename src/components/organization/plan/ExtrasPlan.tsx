@@ -40,6 +40,8 @@ export interface ExtrasPlanProps {
   pedido?: BloqueExtra | null;
   onPedidoChange?: (b: BloqueExtra | null) => void;
   facturas?: CupoFacturasVista | null;
+  /** Al volver de pagar minutos o facturas: la pantalla relee los consumos. */
+  onPagado?: () => void;
 }
 
 function Bloque({
@@ -72,7 +74,7 @@ function Bloque({
   );
 }
 
-export function ExtrasPlan({ organizationId, puedeComprar, pedido, onPedidoChange, facturas }: ExtrasPlanProps) {
+export function ExtrasPlan({ organizationId, puedeComprar, pedido, onPedidoChange, facturas, onPagado }: ExtrasPlanProps) {
   const t = useTranslations('org.plan.extras');
   const entero = useFormatoEntero();
   const locale = useLocaleIntl();
@@ -119,8 +121,10 @@ export function ExtrasPlan({ organizationId, puedeComprar, pedido, onPedidoChang
     const fact = params.get('facturas');
     if (!minutos && !fact) return;
     const ok = (minutos ?? fact) === 'success';
-    if (ok) toast.success(t(minutos ? 'exitoMinutos' : 'exitoFacturas'));
-    else toast.info(t('cancelado'));
+    if (ok) {
+      toast.success(t(minutos ? 'exitoMinutos' : 'exitoFacturas'));
+      onPagado?.();
+    } else toast.info(t('cancelado'));
     router.replace('/app/organizacion/plan', { scroll: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params]);

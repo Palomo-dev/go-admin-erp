@@ -158,6 +158,15 @@ export function planPorDefecto(planes: FilaPlan[]): FilaPlan | null {
   return planesElegibles(planes)[0] ?? null;
 }
 
+/** No hay otro plan elegible más caro al que subir (Enterprise a medida siempre es tope). */
+export function esPlanTope(plan: FilaPlan | null | undefined, activos: FilaPlan[]): boolean {
+  if (!plan) return false;
+  if (esEnterpriseAMedida(plan)) return true;
+  const precio = precioMensualEquivalente(plan);
+  if (precio == null) return false;
+  return !planesElegibles(activos).some((p) => p.code !== plan.code && (precioMensualEquivalente(p) ?? 0) > precio);
+}
+
 /** `pro`, `business-yearly`, `esencial-yearly` → código del catálogo. */
 export function codigoDeSeleccion(seleccion: string | null | undefined): string {
   return (seleccion || '').trim().toLowerCase().replace(/-yearly$/, '');

@@ -175,10 +175,25 @@ export function cantidadValida(cantidad: number, minimo = 1, maximo: number | nu
   return Number.isInteger(cantidad) && cantidad >= minimo && (maximo === null || cantidad <= maximo);
 }
 
-/** Resultado del regreso de Stripe en la URL (`?addon=success`, `?ai_credits=canceled`). */
-export function resultadoCompraEnUrl(params: URLSearchParams): { tipo: 'complemento' | 'creditos' | 'plan'; ok: boolean } | null {
+/** `addonType` de la URL de regreso (`&extra=…`) → qué se compró. */
+const EXTRA_COMPRADO: Record<string, 'usuarios' | 'sucursales' | 'telefono'> = {
+  extra_users: 'usuarios',
+  extra_branches: 'sucursales',
+  phone_number: 'telefono',
+};
+
+/**
+ * Resultado del regreso de Stripe en la URL (`?addon=success&extra=phone_number`,
+ * `?ai_credits=canceled`). Sin `extra` (enlaces de antes) es un complemento genérico.
+ */
+export function resultadoCompraEnUrl(
+  params: URLSearchParams,
+): { tipo: 'complemento' | 'creditos' | 'plan'; ok: boolean; extra?: 'usuarios' | 'sucursales' | 'telefono' } | null {
   const addon = params.get('addon');
-  if (addon === 'success' || addon === 'canceled') return { tipo: 'complemento', ok: addon === 'success' };
+  if (addon === 'success' || addon === 'canceled') {
+    const extra = EXTRA_COMPRADO[params.get('extra') ?? ''];
+    return { tipo: 'complemento', ok: addon === 'success', ...(extra ? { extra } : {}) };
+  }
   const ia = params.get('ai_credits');
   if (ia === 'success' || ia === 'canceled') return { tipo: 'creditos', ok: ia === 'success' };
   const checkout = params.get('checkout');

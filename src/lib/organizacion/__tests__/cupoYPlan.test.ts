@@ -193,6 +193,8 @@ describe('compras', () => {
 
   test('regreso de la pasarela', () => {
     expect(resultadoCompraEnUrl(new URLSearchParams('addon=success'))).toEqual({ tipo: 'complemento', ok: true });
+    expect(resultadoCompraEnUrl(new URLSearchParams('addon=success&extra=phone_number'))).toEqual({ tipo: 'complemento', ok: true, extra: 'telefono' });
+    expect(resultadoCompraEnUrl(new URLSearchParams('addon=success&extra=extra_branches'))).toEqual({ tipo: 'complemento', ok: true, extra: 'sucursales' });
     expect(resultadoCompraEnUrl(new URLSearchParams('ai_credits=canceled'))).toEqual({ tipo: 'creditos', ok: false });
     expect(resultadoCompraEnUrl(new URLSearchParams('checkout=success'))).toEqual({ tipo: 'plan', ok: true });
     expect(resultadoCompraEnUrl(new URLSearchParams('addon=otra'))).toBeNull();

@@ -3128,7 +3128,8 @@
           },
           "errorPortal": "Não foi possível abrir o portal de faturamento",
           "planPagado": "Pagamento recebido. Seu plano já está ativo.",
-          "pagoCancelado": "Você cancelou o pagamento. Nada foi cobrado."
+          "pagoCancelado": "Você cancelou o pagamento. Nada foi cobrado.",
+          "numeroPagado": "Pagamento recebido. Em alguns segundos você poderá ativar seu número."
         },
         "error": {
           "titulo": "Não foi possível carregar seu plano",
@@ -3235,7 +3236,8 @@
           "sucursales": "Mínimo: {n, plural, one {{cifra} filial} other {{cifra} filiais}}",
           "creditos": "Mínimo: {cifra} créditos"
         },
-        "bonoDetalle": "+{pct} % de bônus = {total} no total"
+        "bonoDetalle": "+{pct} % de bônus = {total} no total",
+        "noDisponible": "Seu plano não vende este extra no momento. Fale conosco se precisar."
       },
       "modulos": {
         "titulo": "Módulos",

@@ -3128,7 +3128,8 @@
           },
           "errorPortal": "No se pudo abrir el portal de facturación",
           "planPagado": "Pago recibido. Tu plan ya está activo.",
-          "pagoCancelado": "Cancelaste el pago. No se cobró nada."
+          "pagoCancelado": "Cancelaste el pago. No se cobró nada.",
+          "numeroPagado": "Pago recibido. En unos segundos podrás activar tu número."
         },
         "error": {
           "titulo": "No pudimos cargar tu plan",
@@ -3235,7 +3236,8 @@
           "sucursales": "Mínimo: {n, plural, one {{cifra} sucursal} other {{cifra} sucursales}}",
           "creditos": "Mínimo: {cifra} créditos"
         },
-        "bonoDetalle": "+{pct} % de bonificación = {total} en total"
+        "bonoDetalle": "+{pct} % de bonificación = {total} en total",
+        "noDisponible": "Tu plan no vende este extra por ahora. Escríbenos si lo necesitas."
       },
       "modulos": {
         "titulo": "Módulos",

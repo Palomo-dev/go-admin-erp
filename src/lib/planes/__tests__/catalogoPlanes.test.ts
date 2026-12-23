@@ -8,6 +8,7 @@ import {
   diasDePruebaPlan,
   diasPruebaCheckout,
   esPlanSoloAnual,
+  esPlanTope,
   fechaMarcaBogota,
   periodoDeCobro,
   planPorDefecto,
@@ -73,6 +74,12 @@ describe('catálogo de planes', () => {
     expect(diasPruebaCheckout(pro, { stripe_subscription_id: 'sub_1', metadata: {} })).toBe(0);
     expect(diasPruebaCheckout({ ...pro, trial_days: 30 }, { metadata: {} })).toBe(30);
     expect(diasPruebaCheckout({ ...pro, trial_days: null }, null)).toBe(15);
+  });
+
+  test('plan tope: el más caro de los que se ofrecen hoy, sin mirar su código', () => {
+    expect(esPlanTope(pro, [esencial, pro])).toBe(true);
+    expect(esPlanTope(esencial, [esencial, pro])).toBe(false);
+    expect(esPlanTope(esencial, [esencial, { ...pro, is_active: false }])).toBe(true);
   });
 
   test('códigos del selector', () => {

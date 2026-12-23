@@ -360,7 +360,7 @@ function TarjetaPlan({ datos, onCerrar }: { datos: PlanSesion['plan']; onCerrar:
     datos.estado === 'prueba' && datos.diasPruebaTotales && datos.diasPruebaRestantes !== null
       ? datos.diasPruebaTotales - datos.diasPruebaRestantes
       : null;
-  const esTope = datos.codigo === 'ultimate';
+  const esTope = datos.esTope === true;
 
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-line p-4">

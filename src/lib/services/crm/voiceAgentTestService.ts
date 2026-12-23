@@ -195,6 +195,8 @@ export async function probarAgenteVoz(ctx: CrmSesion, raw: unknown): Promise<Res
   let modeloReal = modelo;
   let promptTokens = 0;
   let completionTokens = 0;
+  let cachedTokens = 0;
+  let reasoningTokens = 0;
   for (let ronda = 0; ronda <= RONDAS_HERRAMIENTAS; ronda++) {
     const stream = await openModelStream({
       model: modeloReal,
@@ -213,6 +215,8 @@ export async function probarAgenteVoz(ctx: CrmSesion, raw: unknown): Promise<Res
       if (chunk.usage) {
         promptTokens += Math.max(0, chunk.usage.promptTokens || 0);
         completionTokens += Math.max(0, chunk.usage.completionTokens || 0);
+        cachedTokens += Math.max(0, chunk.usage.cachedTokens || 0);
+        reasoningTokens += Math.max(0, chunk.usage.reasoningTokens || 0);
       }
     }
     if (pedidas.length === 0) {
@@ -233,6 +237,8 @@ export async function probarAgenteVoz(ctx: CrmSesion, raw: unknown): Promise<Res
     actionType: 'voice_agent_test',
     model: modeloReal,
     units: Math.max(1, promptTokens + completionTokens),
+    // SG-38 §2.2: créditos por el costo real de la prueba, como el resto de la IA.
+    tokens: { input: promptTokens, output: completionTokens, cached: cachedTokens, reasoning: reasoningTokens },
     userId: ctx.userId,
     metadata: { dry_run: true, voice_agent_id: id, stage_agent_id: input.stage_agent_id ?? null, prompt_tokens: promptTokens, completion_tokens: completionTokens },
   });

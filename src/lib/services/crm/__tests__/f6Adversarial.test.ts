@@ -665,7 +665,7 @@ describe('C. Créditos y coste', () => {
     expect(r.calls_initiated).toBe(0);
     expect(twilioCreate).not.toHaveBeenCalled();
     const upd = ops.filter((o) => o.table === 'voice_agent_calls' && o.verb === 'update').at(-1);
-    expect((upd!.payload as Record<string, unknown>).error_message).toBe('Sin minutos de voz disponibles');
+    expect((upd!.payload as Record<string, unknown>).error_message).toBe('Sin minutos de voz disponibles. Recarga minutos en Plan.');
     // `hasAICredits` (que fallaba abierto sobre un libro que nadie debitaba) ya no existe.
     const src = SRC('src/lib/services/crm/voiceAgentService.ts');
     expect(src).not.toContain('if (!data) return true; // Si no hay config, permitir');

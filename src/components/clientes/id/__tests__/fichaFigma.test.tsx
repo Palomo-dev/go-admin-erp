@@ -38,7 +38,7 @@ jest.mock('@/lib/supabase/config', () => ({
   supabase: {
     from: (tabla: string) => {
       const q: Record<string, unknown> = {};
-      for (const m of ['select', 'eq', 'in', 'order', 'neq', 'limit']) q[m] = () => q;
+      for (const m of ['select', 'eq', 'in', 'or', 'order', 'neq', 'limit']) q[m] = () => q;
       q.then = (ok: (v: unknown) => unknown, ko: (e: unknown) => unknown) => Promise.resolve(respuestas[tabla] ?? { data: [], error: null }).then(ok, ko);
       return q;
     },

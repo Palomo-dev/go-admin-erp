@@ -37,7 +37,7 @@ export const MOMENTOS_POR_DEFECTO: MomentosAviso = {
   recibido: { email: true, whatsapp: false },
   confirmado: { email: true, whatsapp: true },
   listo: { email: true, whatsapp: true },
-  en_camino: { email: false, whatsapp: true },
+  en_camino: { email: true, whatsapp: true },
   entregado: { email: true, whatsapp: false },
   rechazado: { email: true, whatsapp: true },
 };

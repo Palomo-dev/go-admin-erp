@@ -69,9 +69,9 @@ describe('copia de avisosCliente.ts', () => {
 });
 
 describe('armarAvisosChat + textoAvisosCliente', () => {
-  test('sin fila de ajustes → los de fábrica (en_camino: correo no / WhatsApp sí)', () => {
+  test('sin fila de ajustes → los de fábrica (en_camino: correo y WhatsApp)', () => {
     const a = armarAvisosChat({ moments: null, guardados: false, whatsappActivo: true });
-    expect(a.momentos.en_camino).toEqual({ correo: false, whatsapp: 'si' });
+    expect(a.momentos.en_camino).toEqual({ correo: true, whatsapp: 'si' });
     expect(a.momentos.recibido).toEqual({ correo: true, whatsapp: 'no' });
   });
 
@@ -91,15 +91,15 @@ describe('armarAvisosChat + textoAvisosCliente', () => {
     expect(t).toContain('- Por correo: cuando lo confirmamos y cuando está listo (alistado).');
     expect(t).toContain('- Cuando sale a domicilio (en camino): hoy no se envía aviso automático; el cliente puede seguirlo con su número de pedido o de guía en https://tienda.example.com/consultar-pedido.');
     // Configurado pero sin envíos recientes: no se promete.
-    expect(t).toContain('(no lo prometas): cuando recibimos el pedido, cuando se entrega y si no podemos atenderlo.');
-    expect(resumenAvisosInterno(a).find((m) => m.momento === 'en_camino')).toEqual({ momento: 'en_camino', correo: 'no', whatsapp: 'configurado pero sin canal conectado' });
+    expect(t).toContain('(no lo prometas): cuando recibimos el pedido, cuando sale a domicilio (en camino), cuando se entrega y si no podemos atenderlo.');
+    expect(resumenAvisosInterno(a).find((m) => m.momento === 'en_camino')).toEqual({ momento: 'en_camino', correo: 'configurado, sin envíos recientes', whatsapp: 'configurado pero sin canal conectado' });
   });
 
   test('con canal activo → sí se promete el WhatsApp al salir', () => {
     const a = armarAvisosChat({ moments: null, guardados: false, whatsappActivo: true });
     const t = textoAvisosCliente(a);
     expect(t).toContain('- Por WhatsApp: cuando lo confirmamos, cuando está listo (alistado), cuando sale a domicilio (en camino) y si no podemos atenderlo.');
-    expect(t).toContain('- Cuando sale a domicilio (en camino): le llega un WhatsApp.');
+    expect(t).toContain('- Cuando sale a domicilio (en camino): le llega un correo y un WhatsApp.');
     expect(t).not.toContain('sin canal conectado');
   });
 
@@ -170,7 +170,7 @@ describe('cargarAvisosChat', () => {
 
   test('tabla de ajustes ausente → de fábrica; canal ilegible → null', async () => {
     const sb = falso({ channels: [], web_order_notices: [] }, { web_order_notice_settings: { code: '42P01', message: 'relation does not exist' } });
-    expect((await cargarAvisosChat(sb, 1))?.momentos.en_camino).toEqual({ correo: false, whatsapp: 'sin_canal' });
+    expect((await cargarAvisosChat(sb, 1))?.momentos.en_camino).toEqual({ correo: true, whatsapp: 'sin_canal' });
     const espia = jest.spyOn(console, 'error').mockImplementation(() => undefined);
     const roto = falso({ web_order_notice_settings: [], web_order_notices: [] }, { channels: { message: 'boom' } });
     expect(await cargarAvisosChat(roto, 1)).toBeNull();

@@ -22,6 +22,7 @@ import {
   requireOrgAdminOrPermission,
   OrgContextError,
 } from '@/lib/utils/orgContext'
+import { leerSuscripcionVigente } from '@/lib/subscriptions/suscripcionVigente'
 import { diasPruebaCheckout, periodoDeCobro, precioStripeDelPlan, type FilaPlan } from '@/lib/planes/catalogoPlanes'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -135,10 +136,17 @@ export async function POST(request: NextRequest) {
         .from('plans')
         .select('*')
         .eq('code', planCode)
-        .eq('is_active', true)
-        .single()
+        .maybeSingle()
 
-      if (planError || !plan) {
+      // SG-38: un plan oculto (`is_active = false`) no se contrata, salvo que sea el que
+      // ya tiene esta organización: tiene que poder seguir pagándolo.
+      let ofrecido = plan?.is_active === true
+      if (plan && !ofrecido) {
+        const { data: vigente } = await leerSuscripcionVigente<{ plan_id: number | null }>(supabase, orgIdNum, 'plan_id')
+        ofrecido = vigente?.plan_id === plan.id
+      }
+
+      if (planError || !plan || !ofrecido) {
         return NextResponse.json(
           { error: 'Plan no encontrado' },
           { status: 404 }

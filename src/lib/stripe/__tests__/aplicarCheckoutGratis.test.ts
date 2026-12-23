@@ -24,6 +24,8 @@ function baseFalsa(tablas: Record<string, Fila[]>) {
           }
           return q;
         },
+        in: (c: string, vs: unknown[]) => (filtros.push((f) => vs.includes(f[c])), q),
+        not: (c: string, op: string, v: unknown) => (op === 'is' && filtros.push((f) => (f[c] ?? null) !== v), q),
         order: () => q,
         limit: () => q,
         update: (c: Fila) => ((cambios = c), q),

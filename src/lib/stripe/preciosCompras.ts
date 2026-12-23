@@ -85,19 +85,24 @@ export async function precioComplemento(
   organizationId: number,
   tipo: TipoComplemento,
 ): Promise<PrecioComplemento> {
-  const { data: planData } = await supabase.rpc('get_current_plan', { org_id: organizationId });
+  // Un fallo de lectura LANZA: seguir con el respaldo podría cobrar un precio que Juan ya cambió.
+  const { data: planData, error: errPlan } = await supabase.rpc('get_current_plan', { org_id: organizationId });
+  if (errPlan) throw new Error(`Plan de la organización: ${errPlan.message}`);
   const fila = (Array.isArray(planData) ? planData[0] : planData) as { plan_code?: string; code?: string } | null | undefined;
   const planCode = fila?.plan_code || fila?.code || 'free';
 
-  const { data: precio } = await supabase
+  const { data: precio, error } = await supabase
     .from('addon_pricing')
-    .select('unit_price_monthly_cents, currency, min_quantity, max_quantity')
+    .select('unit_price_monthly_cents, currency, min_quantity, max_quantity, is_active')
     .eq('plan_code', planCode)
     .eq('addon_type', tipo)
-    .eq('is_active', true)
     .maybeSingle();
+  if (error) throw new Error(`addon_pricing: ${error.message}`);
 
-  const unitario = precio?.unit_price_monthly_cents || PRECIO_COMPLEMENTO_RESPALDO[tipo];
+  // El respaldo es solo para un plan SIN fila. Con la fila apagada («no se vende» en el panel) o
+  // en 0, el extra no se ofrece: antes caía al respaldo y se seguía vendiendo.
+  if (precio?.is_active === false) throw new PrecioNoDisponibleError(tipo);
+  const unitario = precio ? precio.unit_price_monthly_cents : PRECIO_COMPLEMENTO_RESPALDO[tipo];
   if (!unitario) throw new PrecioNoDisponibleError(tipo);
   return {
     planCode,
@@ -109,12 +114,13 @@ export async function precioComplemento(
 }
 
 export async function precioCreditosIa(supabase: SupabaseClient): Promise<{ unitarioCentavos: number; moneda: string }> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('pricing_config')
     .select('ai_credit_unit_price, currency')
     .eq('config_key', 'enterprise_default')
     .eq('is_active', true)
     .maybeSingle();
+  if (error) throw new Error(`pricing_config: ${error.message}`);
   return {
     unitarioCentavos: data?.ai_credit_unit_price || PRECIO_CREDITO_RESPALDO,
     moneda: data?.currency || 'usd',

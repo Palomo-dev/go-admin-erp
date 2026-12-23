@@ -161,7 +161,7 @@ export async function POST(request: NextRequest) {
     });
 
     const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
-    const successUrl = `${baseUrl}/app/organizacion/plan?addon=success&session_id={CHECKOUT_SESSION_ID}`;
+    const successUrl = `${baseUrl}/app/organizacion/plan?addon=success&extra=${addonType}&session_id={CHECKOUT_SESSION_ID}`;
     const cancelUrl = `${baseUrl}/app/organizacion/plan?addon=canceled`;
 
     const session = await stripe.checkout.sessions.create({
@@ -214,7 +214,7 @@ export async function POST(request: NextRequest) {
     });
 
     // Registrar el addon como pendiente en la BD
-    await supabase.from('subscription_addons').insert({
+    const { error: errPendiente } = await supabase.from('subscription_addons').insert({
       organization_id: organizationId,
       addon_type: addonType,
       quantity,
@@ -225,6 +225,12 @@ export async function POST(request: NextRequest) {
       status: 'pending',
       created_by: effectiveUserId,
     });
+    if (errPendiente) {
+      // Igual que en las demás compras: sin registro local no se deja pagar.
+      console.error('[stripe/create-addon-subscription] no se registró la compra:', errPendiente.message);
+      await stripe.checkout.sessions.expire(session.id).catch(() => undefined);
+      return NextResponse.json({ error: 'No se pudo registrar la compra. Intenta de nuevo.' }, { status: 500 });
+    }
 
     return NextResponse.json({
       success: true,

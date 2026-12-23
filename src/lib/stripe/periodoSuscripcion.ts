@@ -28,3 +28,20 @@ export function periodoSuscripcionISO(suscripcion: unknown): { inicio: string | 
   const { inicio, fin } = periodoSuscripcion(suscripcion);
   return { inicio: inicio?.toISOString() ?? null, fin: fin?.toISOString() ?? null };
 }
+
+/**
+ * Periodicidad con que cobra Stripe, en los valores de `subscriptions.billing_period`.
+ * Manda el intervalo del precio; si el evento no lo trae, la metadata del Checkout.
+ * null = no se sabe (no se escribe nada).
+ */
+export function periodicidadSuscripcion(suscripcion: unknown): 'monthly' | 'yearly' | null {
+  const s = (suscripcion ?? {}) as {
+    items?: { data?: Array<{ price?: { recurring?: { interval?: string } | null } | null }> } | null;
+    metadata?: Record<string, string> | null;
+  };
+  const intervalo = s.items?.data?.[0]?.price?.recurring?.interval;
+  if (intervalo === 'year') return 'yearly';
+  if (intervalo === 'month') return 'monthly';
+  const m = s.metadata?.billingPeriod;
+  return m === 'yearly' || m === 'monthly' ? m : null;
+}

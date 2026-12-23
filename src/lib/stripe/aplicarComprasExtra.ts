@@ -58,7 +58,7 @@ export async function aplicarCompraExtra(
   const tabla = TABLA[tipo];
   const { data: fila, error } = await supabase
     .from(tabla)
-    .select('id, organization_id, status, metadata')
+    .select(tipo === 'comm_recharge_purchase' ? 'id, organization_id, status, metadata, applied_at' : 'id, organization_id, status, metadata')
     .eq('stripe_checkout_session_id', checkout.id)
     .maybeSingle();
   if (error) throw new Error(`${tabla} (lectura): ${error.message}`);
@@ -67,12 +67,15 @@ export async function aplicarCompraExtra(
     // ella no hay importes confiables. Se lanza para que Stripe reintente.
     throw new Error(`${tabla}: no hay compra pendiente para el Checkout ${checkout.id}`);
   }
-  const f = fila as { id: string; organization_id: number; status: string; metadata?: Record<string, unknown> | null };
+  const f = fila as unknown as { id: string; organization_id: number; status: string; applied_at?: string | null; metadata?: Record<string, unknown> | null };
   if (f.organization_id !== organizationId) {
     return { estado: 'invalido', motivo: 'la organización de la compra no coincide con la del Checkout' };
   }
-  if (f.status === 'completed') return { estado: 'ya_aplicado', organizationId, tabla };
-  if (f.status !== 'pending') return { estado: 'invalido', motivo: `la compra está ${f.status}` };
+  // Una recarga cobrada cuyos minutos no se sumaron (`applied_at` nulo) se vuelve a intentar:
+  // el trigger la aplica al reescribirla, una sola vez.
+  const sinAcreditar = tipo === 'comm_recharge_purchase' && f.status === 'completed' && f.applied_at === null;
+  if (f.status === 'completed' && !sinAcreditar) return { estado: 'ya_aplicado', organizationId, tabla };
+  if (f.status !== 'pending' && !sinAcreditar) return { estado: 'invalido', motivo: `la compra está ${f.status}` };
 
   const paymentIntentId =
     typeof checkout.payment_intent === 'string' ? checkout.payment_intent : checkout.payment_intent?.id ?? null;
@@ -90,9 +93,13 @@ export async function aplicarCompraExtra(
     .from(tabla)
     .update(cambios)
     .eq('id', f.id)
-    .eq('status', 'pending')
-    .select('id')
+    .eq('status', f.status)
+    .select(tipo === 'comm_recharge_purchase' ? 'id, applied_at' : 'id')
     .maybeSingle();
   if (errUpd) throw new Error(`${tabla} (actualización): ${errUpd.message}`);
+  if (hecha && tipo === 'comm_recharge_purchase' && (hecha as { applied_at?: string | null }).applied_at === null) {
+    // Cobrada pero sin fila en comm_settings: que se vea y que Stripe reintente, en vez de perder los minutos.
+    throw new Error(`${tabla}: los minutos de la org ${organizationId} no se acreditaron (sin comm_settings)`);
+  }
   return { estado: hecha ? 'aplicado' : 'ya_aplicado', organizationId, tabla };
 }

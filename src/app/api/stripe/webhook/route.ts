@@ -18,15 +18,17 @@ import { aplicarCompraCreditosIa, esCheckoutDeCreditosIa } from '@/lib/stripe/ap
 import { aplicarCompraExtra, tipoCompraExtra } from '@/lib/stripe/aplicarComprasExtra'
 import { liberarRetenidosSinCupo } from '@/lib/services/einvoicing/cupoFacturas.server'
 import { aplicarReembolsoComision, registrarComisionExtra } from '@/lib/stripe/comisionVendedorExtra'
+import { registrarComisionPlan } from '@/lib/stripe/comisionVendedorPlan'
+import { activarComplementoDeCheckout, sincronizarComplemento } from '@/lib/stripe/complementosSuscripcion'
 import { vendedorDeOrg, type TipoCargoExtra } from '@/lib/stripe/clienteStripeOrg'
 import { esFacturaComisionWeb, liberarComisionWebAnulada, marcarComisionWebPagada } from '@/lib/stripe/comisionWeb.server'
-import { periodoSuscripcionISO } from '@/lib/stripe/periodoSuscripcion'
-import { leerSuscripcionVigente } from '@/lib/subscriptions/suscripcionVigente'
+import { periodicidadSuscripcion, periodoSuscripcionISO } from '@/lib/stripe/periodoSuscripcion'
+import { esEstadoVigente, leerSuscripcionVigente } from '@/lib/subscriptions/suscripcionVigente'
 import { avisoEventoIgnorado, protegerGratisVigente, type SuscripcionLocal } from '@/lib/stripe/protegerGratisVigente'
 import type Stripe from 'stripe'
 
 /** Fila local de suscripción que el webhook actualiza (columnas que lee al buscarla). */
-type SuscripcionExistente = SuscripcionLocal & { id: string }
+type SuscripcionExistente = SuscripcionLocal & { id: string; stripe_subscription_id?: string | null }
 
 /** Campos de la factura de Stripe que se leen (en las versiones nuevas de la API ya no están todos tipados). */
 type FacturaStripe = {
@@ -35,6 +37,8 @@ type FacturaStripe = {
   total_paid_amount?: number
   amount_paid?: number
   total?: number
+  /** Total sin impuestos (la comisión se calcula sobre lo cobrado sin IVA). */
+  total_excluding_tax?: number | null
   currency?: string
   /** API nueva: la suscripción vive en parent.subscription_details. */
   parent?: { subscription_details?: { subscription?: string | null; metadata?: Record<string, string> | null } | null } | null
@@ -225,7 +229,7 @@ export async function POST(request: NextRequest) {
           if (complemento) {
             await handleAddonInvoiceCommission(invoice, suscripcionFactura, complemento, event.id)
           } else {
-            await processSellerCommission({ ...invoice, subscription: suscripcionFactura }, event.id)
+            await handlePlanInvoiceCommission(invoice, suscripcionFactura, event.id)
           }
         }
         break
@@ -243,9 +247,10 @@ export async function POST(request: NextRequest) {
       case 'invoice.payment_failed': {
         const invoice = event.data.object as FacturaStripe
         console.log('❌ Pago de factura fallido:', invoice.id)
-        if (invoice.subscription) {
-          console.log('   Para suscripción:', invoice.subscription)
-          await notifyPaymentFailed(invoice.subscription as string, invoice.id)
+        const suscripcionFallida = suscripcionDeFactura(invoice)
+        if (suscripcionFallida) {
+          console.log('   Para suscripción:', suscripcionFallida)
+          await notifyPaymentFailed(suscripcionFallida, invoice.id)
         }
         break
       }
@@ -281,20 +286,14 @@ export async function POST(request: NextRequest) {
  * y plan desde la metadata que puso el servidor al crear el Checkout.
  */
 async function handleCheckoutSessionCompleted(checkoutSession: Stripe.Checkout.Session) {
-  try {
-    const { stripe } = await import('@/lib/stripe/server')
-    if (!stripe) {
-      console.error('❌ Stripe no está configurado')
-      return
-    }
-    const resultado = await aplicarCheckoutDePlan(getServiceClient(), stripe, checkoutSession)
-    if (resultado.estado === 'invalido') {
-      console.error('❌ Checkout de plan no aplicable:', checkoutSession.id, resultado.motivo)
-    } else {
-      console.log(`✅ Checkout de plan ${resultado.estado}: org ${resultado.organizationId} → ${resultado.plan.code}`)
-    }
-  } catch (error: unknown) {
-    console.error('❌ Error en handleCheckoutSessionCompleted:', error instanceof Error ? error.message : String(error))
+  // Un fallo de Stripe o de la base se lanza: el webhook responde 500 y Stripe
+  // reintenta. Antes se tragaba y el cliente pagaba sin que cambiara su plan.
+  const { requireStripe } = await import('@/lib/stripe/server')
+  const resultado = await aplicarCheckoutDePlan(getServiceClient(), requireStripe(), checkoutSession)
+  if (resultado.estado === 'invalido') {
+    console.error('❌ Checkout de plan no aplicable:', checkoutSession.id, resultado.motivo)
+  } else {
+    console.log(`✅ Checkout de plan ${resultado.estado}: org ${resultado.organizationId} → ${resultado.plan.code}`)
   }
 }
 
@@ -313,7 +312,8 @@ async function updateSubscriptionInDatabase(
     // SG-38 §2.1: la suscripción MENSUAL de complementos (usuarios, sucursales,
     // número) es aparte de la del plan y nunca toca su fila.
     if (subscription.metadata?.type === 'addon_subscription') {
-      console.log('ℹ️ Suscripción de complementos; no toca la del plan:', subscription.id)
+      const filas = await sincronizarComplemento(supabase, subscription, action)
+      console.log(`ℹ️ Suscripción de complementos ${subscription.id} (${subscription.status}); filas: ${filas}`)
       return
     }
 
@@ -353,7 +353,7 @@ async function updateSubscriptionInDatabase(
       }
 
       // Actualizar como cancelada
-      const { error } = await supabase
+      const { data: canceladas, error } = await supabase
         .from('subscriptions')
         .update({
           status: 'canceled',
@@ -361,14 +361,23 @@ async function updateSubscriptionInDatabase(
           updated_at: new Date().toISOString(),
         })
         .eq('stripe_subscription_id', subscription.id)
+        .select('id')
 
       if (error) {
         console.error('❌ Error actualizando suscripción cancelada:', error)
         throw new Error(`No se pudo marcar como cancelada la suscripción ${subscription.id}: ${error.message}`)
       } else {
         console.log('✅ Suscripción marcada como cancelada en BD')
-        // Desactivar módulos no-core al cancelar suscripción
-        await deactivateNonCoreModules(organizationId)
+        // Desactivar módulos no-core solo si la organización se quedó sin plan: al cambiar de plan,
+        // Stripe cancela la suscripción VIEJA, que ya no tiene fila local, y antes eso apagaba los
+        // módulos de un cliente al día.
+        const rige = await leerSuscripcionVigente<{ status: string | null }>(supabase, organizationId, 'status')
+        if (rige.error) throw new Error(`No se pudo leer la suscripción vigente de la organización ${organizationId}: ${rige.error.message}`)
+        if ((canceladas ?? []).length > 0 && !esEstadoVigente(rige.data?.status)) {
+          await deactivateNonCoreModules(organizationId)
+        } else {
+          console.log('ℹ️ La organización conserva una suscripción vigente; sus módulos no cambian:', organizationId)
+        }
       }
     } else {
       // Obtener plan_id basado en planCode del metadata
@@ -376,11 +385,12 @@ async function updateSubscriptionInDatabase(
       let planId: number | null = null
       
       if (planCode) {
-        const { data: planData } = await supabase
+        const { data: planData, error: errorPlan } = await supabase
           .from('plans')
           .select('id')
           .eq('code', planCode)
-          .single()
+          .maybeSingle()
+        if (errorPlan) throw new Error(`No se pudo leer el plan ${planCode}: ${errorPlan.message}`)
         
         planId = planData?.id || null
       }
@@ -392,7 +402,7 @@ async function updateSubscriptionInDatabase(
       //   2) respaldo: la suscripción que rige a la organización (como fn_plan_vigente: la más reciente
       //      active/trialing/past_due; si no hay, la más reciente de cualquier estado).
       // Si la lectura falla, se lanza: el webhook responde 500 y Stripe reintenta (no se inserta a ciegas).
-      const columnasExistente = 'id, status, trial_end, current_period_end, metadata'
+      const columnasExistente = 'id, stripe_subscription_id, status, trial_end, current_period_end, metadata'
       const { data: porStripeId, error: errorPorStripeId } = await supabase
         .from('subscriptions')
         .select(columnasExistente)
@@ -407,13 +417,25 @@ async function updateSubscriptionInDatabase(
         const respaldo = await leerSuscripcionVigente<SuscripcionExistente>(supabase, organizationId, columnasExistente)
         if (respaldo.error) throw new Error(`No se pudo buscar la suscripción de la organización ${organizationId}: ${respaldo.error.message}`)
         existingSub = respaldo.data
+        // La vigente ya es de OTRA suscripción de Stripe. Solo una suscripción NUEVA y cobrada la
+        // reemplaza; un evento tardío de la vieja, o una nueva sin pagar, no la pisa (antes sí).
+        const deOtra = !!existingSub?.stripe_subscription_id && esEstadoVigente(existingSub.status)
+        const sinPagar = subscription.status === 'incomplete' || subscription.status === 'incomplete_expired'
+        if (deOtra && (action !== 'created' || sinPagar)) {
+          console.warn(`⚠️ org ${organizationId}: evento ${action} de ${subscription.id} ignorado; rige otra suscripción de Stripe`)
+          return
+        }
       }
+
+      // Plan y periodo solo se escriben si el evento los trae: sin metadata, antes quedaba plan_id en null.
+      const periodicidad = periodicidadSuscripcion(subscription)
 
       const subscriptionData = {
         organization_id: organizationId,
         stripe_subscription_id: subscription.id,
         stripe_customer_id: subscription.customer as string,
-        plan_id: planId,
+        ...(planId ? { plan_id: planId } : {}),
+        ...(periodicidad ? { billing_period: periodicidad } : {}),
         status: subscription.status,
         trial_end: trialEndStripe,
         current_period_start: periodoStripe.inicio,
@@ -492,11 +514,14 @@ async function notifyPaymentFailed(stripeSubscriptionId: string, invoiceId: stri
     const supabase = getServiceClient()
 
     // Obtener organization_id desde la suscripción
-    const { data: sub } = await supabase
+    const { data: subPlan } = await supabase
       .from('subscriptions')
       .select('organization_id')
       .eq('stripe_subscription_id', stripeSubscriptionId)
-      .single()
+      .maybeSingle()
+    // Los complementos (usuarios, sucursales, número) son otra suscripción.
+    const complemento = subPlan ? null : await complementoDeSuscripcion(stripeSubscriptionId)
+    const sub = subPlan ?? complemento
 
     if (!sub?.organization_id) {
       console.warn('⚠️ No se encontró organización para suscripción:', stripeSubscriptionId)
@@ -526,8 +551,10 @@ async function notifyPaymentFailed(stripeSubscriptionId: string, invoiceId: stri
       channel: 'push',
       payload: {
         type: 'payment_failed',
-        title: 'Pago de suscripción fallido',
-        message: 'Tu pago no pudo ser procesado. Actualiza tu método de pago para evitar la suspensión de tu cuenta.',
+        title: complemento ? 'Pago de un extra fallido' : 'Pago de suscripción fallido',
+        message: complemento
+          ? 'No pudimos cobrar un extra de tu plan. Actualiza tu método de pago para no perderlo.'
+          : 'Tu pago no pudo ser procesado. Actualiza tu método de pago para evitar la suspensión de tu cuenta.',
         invoice_id: invoiceId,
         action_url: '/app/organizacion/plan',
       },
@@ -589,98 +616,18 @@ async function deactivateNonCoreModules(organizationId: number) {
   }
 }
 
-/**
- * Procesar comisión de vendedor cuando se cobra una factura
- * Busca la suscripción en DB, luego el referral del vendedor, y crea el registro de comisión
- */
-async function processSellerCommission(invoice: FacturaStripe, eventId: string) {
-  try {
-    const supabase = getServiceClient()
-
-    // 1. Idempotencia: verificar si ya existe una comisión para este invoice
-    const { data: existing } = await supabase
-      .from('seller_commissions')
-      .select('id')
-      .eq('stripe_invoice_id', invoice.id)
-      .single()
-
-    if (existing) {
-      console.log('ℹ️ Comisión ya existe para invoice:', invoice.id, '- saltando')
-      return
-    }
-
-    // 2. Buscar la suscripción por stripe_subscription_id
-    const stripeSubscriptionId = invoice.subscription as string
-    const { data: sub } = await supabase
-      .from('subscriptions')
-      .select('organization_id, plan_id, billing_period')
-      .eq('stripe_subscription_id', stripeSubscriptionId)
-      .single()
-
-    if (!sub?.organization_id) {
-      console.log('ℹ️ No se encontró suscripción para:', stripeSubscriptionId)
-      return
-    }
-
-    // 3. Buscar referral del vendedor para esta organización
-    const { data: referral } = await supabase
-      .from('seller_referrals')
-      .select('seller_id')
-      .eq('organization_id', sub.organization_id)
-      .single()
-
-    if (!referral?.seller_id) {
-      console.log('ℹ️ No hay vendedor referido para org:', sub.organization_id)
-      return
-    }
-
-    // 4. Obtener commission_rate del vendedor
-    const { data: seller } = await supabase
-      .from('sellers')
-      .select('commission_rate')
-      .eq('id', referral.seller_id)
-      .single()
-
-    if (!seller) {
-      console.log('ℹ️ Vendedor no encontrado:', referral.seller_id)
-      return
-    }
-
-    // 5. Calcular monto de comisión
-    // El invoice de Stripe trae total_paid_amount en centavos
-    const invoiceTotal = invoice.total_paid_amount || invoice.amount_paid || invoice.total || 0
-    const paymentAmount = invoiceTotal / 100 // convertir de centavos a dólares
-
-    if (paymentAmount <= 0) {
-      console.log('ℹ️ Invoice con monto 0, saltando comisión')
-      return
-    }
-
-    const commissionRate = Number(seller.commission_rate) || 0
-    const commissionAmount = (paymentAmount * commissionRate) / 100
-
-    // 6. Crear registro de comisión
-    const { error: insertError } = await supabase
-      .from('seller_commissions')
-      .insert({
-        seller_id: referral.seller_id,
-        organization_id: sub.organization_id,
-        subscription_id: stripeSubscriptionId,
-        amount: commissionAmount,
-        status: 'pending',
-        billing_period: sub.billing_period || null,
-        stripe_invoice_id: invoice.id,
-        stripe_event_id: eventId,
-      })
-
-    if (insertError) {
-      console.error('❌ Error creando comisión:', insertError)
-    } else {
-      console.log(`✅ Comisión creada: $${commissionAmount.toFixed(2)} para vendedor ${referral.seller_id} (org ${sub.organization_id})`)
-    }
-  } catch (error) {
-    console.error('❌ Error en processSellerCommission:', error)
-  }
+/** Factura pagada de un PLAN: comisión del vendedor (normal o Enterprise) con el contrato completo. */
+async function handlePlanInvoiceCommission(invoice: FacturaStripe, subId: string, eventId: string) {
+  const pagado = invoice.total_paid_amount ?? invoice.amount_paid ?? invoice.total ?? 0
+  const r = await registrarComisionPlan(getServiceClient(), {
+    invoiceId: invoice.id,
+    eventId,
+    stripeSubscriptionId: subId,
+    baseAmount: Math.min(pagado, invoice.total_excluding_tax ?? pagado) / 100,
+    currency: invoice.currency ?? 'usd',
+    metadata: metadataSuscripcionDeFactura(invoice),
+  })
+  console.log(`ℹ️ Comisión de plan, factura ${invoice.id}: ${r}`)
 }
 
 /**
@@ -698,7 +645,8 @@ async function handleAiCreditPurchaseCompleted(checkoutSession: Stripe.Checkout.
     console.log('⏳ Compra de créditos IA aún sin pagar:', checkoutSession.id)
   } else {
     console.log(`✅ Compra de créditos IA ${resultado.estado}: ${resultado.creditos} créditos, org ${resultado.organizationId}`)
-    if (resultado.estado === 'aplicado') await comisionDePagoUnico(checkoutSession, resultado.organizationId, 'ai_credits')
+    // También si ya estaba aplicada: un intento anterior pudo acreditar y fallar en la comisión (es única por pago).
+    await comisionDePagoUnico(checkoutSession, resultado.organizationId, 'ai_credits')
   }
 }
 
@@ -714,13 +662,12 @@ async function handleExtraPurchaseCompleted(checkoutSession: Stripe.Checkout.Ses
     console.log('⏳ Compra de extra aún sin pagar:', checkoutSession.id)
   } else {
     console.log(`✅ Compra de extra ${resultado.estado} en ${resultado.tabla}, org ${resultado.organizationId}`)
-    if (resultado.estado === 'aplicado') {
-      await comisionDePagoUnico(
-        checkoutSession,
-        resultado.organizationId,
-        resultado.tabla === 'invoice_pack_purchases' ? 'invoice_pack' : 'voice_minutes',
-      )
-    }
+    // También si ya estaba aplicada: la comisión es única por pago y así un reintento la completa.
+    await comisionDePagoUnico(
+      checkoutSession,
+      resultado.organizationId,
+      resultado.tabla === 'invoice_pack_purchases' ? 'invoice_pack' : 'voice_minutes',
+    )
     if (resultado.tabla === 'invoice_pack_purchases') {
       // Los documentos retenidos por falta de cupo vuelven a la cola (los envía el cron).
       const liberados = await liberarRetenidosSinCupo(getServiceClient(), resultado.organizationId)
@@ -734,12 +681,13 @@ async function handleExtraPurchaseCompleted(checkoutSession: Stripe.Checkout.Ses
 type ComplementoLocal = { organization_id: number; addon_type: string; quantity: number | null; unit_price_cents: number | null; currency: string | null }
 
 async function complementoDeSuscripcion(stripeSubscriptionId: string): Promise<ComplementoLocal | null> {
-  const { data } = await getServiceClient()
+  const { data, error } = await getServiceClient()
     .from('subscription_addons')
     .select('organization_id, addon_type, quantity, unit_price_cents, currency')
     .eq('stripe_subscription_id', stripeSubscriptionId)
     .limit(1)
     .maybeSingle()
+  if (error) throw new Error(`subscription_addons (lectura ${stripeSubscriptionId}): ${error.message}`)
   return (data as ComplementoLocal | null) ?? null
 }
 
@@ -808,72 +756,34 @@ async function comisionDePagoUnico(checkoutSession: Stripe.Checkout.Session, org
   console.log(`ℹ️ Comisión de extra (${extraType}) pago ${pi}: ${r}`)
 }
 
-/** Reembolso: descuenta de la base de la comisión de ESE cargo. */
-async function handleChargeRefundedCommission(charge: Stripe.Charge) {
-  const c = charge as Stripe.Charge & { invoice?: string | { id: string } | null }
-  const invoiceId = typeof c.invoice === 'string' ? c.invoice : c.invoice?.id ?? null
-  const pi = typeof charge.payment_intent === 'string' ? charge.payment_intent : charge.payment_intent?.id ?? null
-  const sb = getServiceClient()
-  if (invoiceId) await aplicarReembolsoComision(sb, 'stripe_invoice', invoiceId, charge.amount_refunded / 100, charge.amount / 100)
-  else if (pi) await aplicarReembolsoComision(sb, 'stripe_payment_intent', pi, charge.amount_refunded / 100, charge.amount / 100)
+/** Factura que pagó un payment_intent. En la API actual el cargo ya no trae `invoice`. */
+async function facturaDelPago(paymentIntentId: string): Promise<string | null> {
+  const { requireStripe } = await import('@/lib/stripe/server')
+  const pagos = await requireStripe().invoicePayments.list({
+    payment: { type: 'payment_intent', payment_intent: paymentIntentId },
+    limit: 1,
+  })
+  const factura = pagos.data[0]?.invoice
+  return typeof factura === 'string' ? factura : factura?.id ?? null
 }
 
-/**
- * Manejar suscripción de addon completada (usuarios/sucursales extra)
- * Activa el addon en subscription_addons
- */
+/** Reembolso: descuenta de la base de la comisión de ESE cargo (pago único o factura de plan o complemento). */
+async function handleChargeRefundedCommission(charge: Stripe.Charge) {
+  const c = charge as Stripe.Charge & { invoice?: string | { id: string } | null }
+  const pi = typeof charge.payment_intent === 'string' ? charge.payment_intent : charge.payment_intent?.id ?? null
+  const sb = getServiceClient()
+  const [reembolsado, cobrado] = [charge.amount_refunded / 100, charge.amount / 100]
+  if (pi && (await aplicarReembolsoComision(sb, 'stripe_payment_intent', pi, reembolsado, cobrado))) return
+  const invoiceId = (typeof c.invoice === 'string' ? c.invoice : c.invoice?.id) ?? (pi ? await facturaDelPago(pi) : null)
+  if (invoiceId) await aplicarReembolsoComision(sb, 'stripe_invoice', invoiceId, reembolsado, cobrado)
+}
+
+/** Complemento mensual pagado: activa su fila en subscription_addons. Lanza si falla (Stripe reintenta). */
 async function handleAddonSubscriptionCompleted(checkoutSession: Stripe.Checkout.Session) {
-  try {
-    const supabase = getServiceClient()
-
-    const organizationId = parseInt(checkoutSession.metadata?.organizationId || '0', 10);
-    const addonType = checkoutSession.metadata?.addonType;
-    const quantity = parseInt(checkoutSession.metadata?.quantity || '0', 10);
-    const sessionId = checkoutSession.id;
-    const subscriptionId = typeof checkoutSession.subscription === 'string' ? checkoutSession.subscription : checkoutSession.subscription?.id ?? null;
-
-    if (!organizationId || !addonType || !quantity) {
-      console.error('❌ Metadata faltante en checkout session de addon:', checkoutSession.id);
-      return;
-    }
-
-    console.log(`📦 Procesando addon ${addonType} x${quantity} para org ${organizationId}`);
-
-    // Obtener periodos de la suscripción de Stripe
-    let currentPeriodStart: string | null = null;
-    let currentPeriodEnd: string | null = null;
-
-    const { stripe } = await import('@/lib/stripe/server');
-    if (subscriptionId && stripe) {
-      try {
-        const subscription = await stripe.subscriptions.retrieve(subscriptionId);
-        ({ inicio: currentPeriodStart, fin: currentPeriodEnd } = periodoSuscripcionISO(subscription));
-      } catch (retrieveErr: unknown) {
-        console.warn('⚠️ No se pudo obtener la suscripción de Stripe:', retrieveErr instanceof Error ? retrieveErr.message : String(retrieveErr));
-      }
-    }
-
-    // Actualizar el registro de addon a active
-    const { error: updateError } = await supabase
-      .from('subscription_addons')
-      .update({
-        status: 'active',
-        stripe_subscription_id: subscriptionId,
-        current_period_start: currentPeriodStart,
-        current_period_end: currentPeriodEnd,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('stripe_checkout_session_id', sessionId)
-      .eq('status', 'pending');
-
-    if (updateError) {
-      console.error('❌ Error actualizando subscription_addons:', updateError);
-    } else {
-      console.log(`✅ Addon ${addonType} x${quantity} activado para org ${organizationId}`);
-    }
-  } catch (error: unknown) {
-    console.error('❌ Error en handleAddonSubscriptionCompleted:', error);
-  }
+  const { requireStripe } = await import('@/lib/stripe/server')
+  const r = await activarComplementoDeCheckout(getServiceClient(), requireStripe(), checkoutSession)
+  if (r.estado === 'invalido') console.error('❌ Complemento no aplicable:', checkoutSession.id, r.motivo)
+  else console.log(`✅ Complemento de la org ${r.organizationId}: ${r.status}`)
 }
 
 // Sin GET: Next responde 405 por sí solo a los métodos no exportados.

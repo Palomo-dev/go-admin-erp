@@ -205,13 +205,13 @@ describe('SG-38 §2.5 — comisión del vendedor sobre extras (contrato propuest
     expect(d.inserts).toHaveLength(0);
   });
 
-  it('con la migración aplicada se crea; repetida no duplica; sin migración no rompe', async () => {
+  it('con la migración aplicada se crea; repetida no duplica; un error de la base se propaga para que Stripe reintente', async () => {
     const ok = sb(null);
     expect(await registrarComisionExtra(ok as never, cargo)).toBe('creada');
     expect((ok.inserts[0] as { amount: number }).amount).toBe(2.7);
     expect(await registrarComisionExtra(sb({ code: '23505', message: 'duplicate' }) as never, cargo)).toBe('ya_existe');
-    expect(
-      await registrarComisionExtra(sb({ code: 'PGRST204', message: "Could not find the 'commission_type' column" }) as never, cargo),
-    ).toBe('sin_migracion');
+    await expect(
+      registrarComisionExtra(sb({ code: 'PGRST204', message: "Could not find the 'commission_type' column" }) as never, cargo),
+    ).rejects.toThrow();
   });
 });

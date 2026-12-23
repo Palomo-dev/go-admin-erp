@@ -94,7 +94,7 @@ describe('lógica pura', () => {
 });
 
 // ── Fake de Supabase mínimo para el servidor ──
-function fakeSb(opts: { ledger?: FilaLedger[] | 'falta'; pedidos?: unknown[]; rate?: number; subs?: unknown[] }) {
+function fakeSb(opts: { fallaLigar?: boolean; ledger?: FilaLedger[] | 'falta'; pedidos?: unknown[]; rate?: number; subs?: unknown[] }) {
   const updates: Array<{ tabla: string; valores: Record<string, unknown>; ids?: unknown[] }> = [];
   const rpc = jest.fn(async () =>
     opts.ledger === 'falta' ? { data: null, error: { code: 'PGRST202', message: 'no fn' } } : { data: 0, error: null });
@@ -104,6 +104,7 @@ function fakeSb(opts: { ledger?: FilaLedger[] | 'falta'; pedidos?: unknown[]; ra
     const resolver = () => {
       if (estado.valores) {
         updates.push({ tabla, valores: estado.valores, ids: estado.ids });
+        if (opts.fallaLigar && estado.valores.stripe_invoice_item_id) return { data: null, error: { message: 'caída' } };
         return { data: (estado.ids ?? []).map((id) => ({ id })), error: null };
       }
       if (tabla === 'platform_fee_ledger') {
@@ -133,6 +134,7 @@ function fakeStripe() {
     invoices: {
       create: jest.fn(async () => ({ id: 'in_1' })),
       finalizeInvoice: jest.fn(async () => ({ id: 'in_1' })),
+      del: jest.fn(async () => ({ id: 'in_1', deleted: true })),
     },
     invoiceItems: { create: jest.fn(async () => ({ id: 'ii_1' })) },
   };
@@ -171,6 +173,16 @@ describe('cobrarComisionWeb', () => {
     expect(item).not.toHaveProperty('subscription');
     expect(updates).toEqual([{ tabla: 'platform_fee_ledger', valores: { stripe_invoice_item_id: 'ii_1' }, ids: ['a'] }]);
     expect(stripe.invoices.finalizeInvoice).toHaveBeenCalledWith('in_1', { auto_advance: true });
+  });
+
+  it('si no se pueden ligar los pedidos a la factura, el borrador se borra (no se cobran dos veces)', async () => {
+    const { sb } = fakeSb({ fallaLigar: true, ledger, pedidos, rate: 3483.11, subs: [{ stripe_customer_id: 'cus_1', stripe_subscription_id: 'sub_anual' }] });
+    const stripe = fakeStripe();
+    jest.spyOn(console, 'error').mockImplementationOnce(() => undefined);
+    const r = await cobrarComisionWeb(stripe as never, sb, { ahora, cobrar: true });
+    expect(r.orgs[0]).toMatchObject({ estado: 'omitida', motivo: 'error_stripe' });
+    expect(stripe.invoices.del).toHaveBeenCalledWith('in_1');
+    expect(stripe.invoices.finalizeInvoice).not.toHaveBeenCalled();
   });
 
   it('pedido cancelado no facturado → void y no se cobra', async () => {

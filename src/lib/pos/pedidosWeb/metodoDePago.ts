@@ -20,6 +20,7 @@ const METODOS: Record<string, string> = {
   mp: 'Mercado Pago',
   mercadopago: 'Mercado Pago',
   mp_checkout: 'Mercado Pago',
+  mp_link: 'Mercado Pago · link',
   boton_bancolombia: 'Botón Bancolombia',
   // Bold: el link de pago (tienda web) se guarda como 'bold_link'.
   bold: 'Bold',

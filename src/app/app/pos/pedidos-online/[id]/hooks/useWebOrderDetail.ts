@@ -7,7 +7,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { supabase } from '@/lib/supabase/config';
 import { getOrganizationId, useOrganization } from '@/lib/hooks/useOrganization';
 import { deliveryIntegrationService } from '@/lib/services/deliveryIntegrationService';
-import { claveAvisoCobro, claveAvisoMarcarPagado, claveAvisoPendiente, CobroEnCajaError, webOrderConfirmationService } from '@/lib/services/webOrderConfirmationService';
+import { claveAvisoCobro, claveAvisoMarcarPagado, claveAvisoPendiente, CobroEnCajaError, codigoErrorPagoLink, PagoLinkError, webOrderConfirmationService, type CodigoErrorPagoLink, type PagoLinkElegido } from '@/lib/services/webOrderConfirmationService';
 import { diasCanceladoQuePidenConfirmacion, esMetodoCobroEnCaja, metodoDeCobroEnCaja, pedidoEsDePasarela, type MetodoCobroEnCaja } from '@/lib/pos/pedidosWeb/metodosCaja';
 import { useMonedaOrganizacion } from '@/lib/hooks/useOrgCurrency';
 import { webOrdersService, type WebOrder, type WebOrderStatus } from '@/lib/services/webOrdersService';
@@ -23,6 +23,9 @@ import { useRubroPedidos } from '@/components/pos/pedidos-online/rubroPedidosUi'
 function mensajeDeError(error: unknown): string | undefined {
   return (error as { message?: string } | null)?.message;
 }
+
+/** Resultado de «Verificar pago»: el diálogo muestra el error (`mercadoPagoLink.verificar.errores.<codigo>`). */
+export type ResultadoVerificarPago = { ok: true } | { ok: false; codigo: CodigoErrorPagoLink; pedido: string | null };
 
 interface UseWebOrderDetailReturn {
   order: WebOrder | null;
@@ -66,6 +69,8 @@ interface UseWebOrderDetailReturn {
    * primero (sin cobro) y luego registra el pago de la pasarela.
    */
   handleMarcarPagadoPasarela: () => Promise<boolean>;
+  /** Pago con link de Mercado Pago: lo registra con su número de operación (pagado, o abono si falta). */
+  handleVerificarPagoLink: (pago: PagoLinkElegido, avisar: boolean) => Promise<ResultadoVerificarPago>;
   /** Permiso de «Marcar como pagado» (pos.pedidos_web.marcar_pagado o pos.void): sin él no hay botón. */
   puedeMarcarPagado: boolean;
   /** Diálogo «Cobrar y entregar» (Figma 1982:946157): abierto y si entrega al cobrar. */
@@ -85,6 +90,7 @@ export function useWebOrderDetail(orderId: string): UseWebOrderDetailReturn {
   const router = useRouter();
   const { toast } = useToast();
   const t = useTranslations('pedidoWeb');
+  const tLink = useTranslations('mercadoPagoLink.verificar');
   const organizationId = getOrganizationId();
   const { organization } = useOrganization();
   const orgTypeId = organization?.type_id ?? 3;
@@ -522,6 +528,45 @@ export function useWebOrderDetail(orderId: string): UseWebOrderDetailReturn {
     }
   };
 
+  const handleVerificarPagoLink = async (pago: PagoLinkElegido, avisar: boolean): Promise<ResultadoVerificarPago> => {
+    if (!order) return { ok: false, codigo: 'OTRO', pedido: null };
+    setActionLoading(true);
+    try {
+      // Se revisa antes de confirmar: con una operación ya usada, el pedido no debe cambiar.
+      const revision = await webOrderConfirmationService.revisarPagoLink(order, pago);
+      let pedido: WebOrder = order;
+      if (!revision.yaPagado && revision.completo && revision.faltaConfirmar) {
+        const r = await webOrderConfirmationService.confirmOrder(pedido, {
+          prepMs: timeToMs(prepTime),
+          transitMs: esDomicilio(pedido.delivery_type) ? timeToMs(transitTime) : 0,
+          markAsPaid: false,
+        });
+        pedido = { ...pedido, sale_id: r.saleId };
+      }
+      const hecho = revision.yaPagado
+        ? { yaPagado: true, completo: true, saldo: 0, invoiceNumber: null }
+        : await webOrderConfirmationService.verificarPagoLink(pedido, pago, revision.completo);
+      toast({
+        title: hecho.yaPagado
+          ? t('cobro.yaPagadoPasarela', { numero: order.order_number })
+          : tLink(hecho.completo ? 'hecho' : 'abonoHecho', { numero: order.order_number }),
+        description: hecho.completo
+          ? hecho.invoiceNumber ? t('cobro.factura', { numero: hecho.invoiceNumber }) : undefined
+          : tLink('abonoFalta', { monto: formatear(hecho.saldo) }),
+      });
+      if (avisar && hecho.completo && !hecho.yaPagado) void webOrdersService.avisarCambioEstado(order.id);
+      loadOrder();
+      return { ok: true };
+    } catch (error: unknown) {
+      const codigo = error instanceof PagoLinkError ? error.codigo : codigoErrorPagoLink(error);
+      if (codigo === 'OTRO') console.error('Error verificando el pago con link:', error);
+      loadOrder();
+      return { ok: false, codigo, pedido: error instanceof PagoLinkError ? error.pedido : null };
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   const abrirCobro = useCallback((entregar: boolean) => setCobroDialogo({ abierto: true, entregar }), []);
   const cerrarCobro = useCallback(() => setCobroDialogo((d) => ({ ...d, abierto: false })), []);
 
@@ -555,6 +600,7 @@ export function useWebOrderDetail(orderId: string): UseWebOrderDetailReturn {
     handleCreateShipment,
     handleCobrar,
     handleMarcarPagadoPasarela,
+    handleVerificarPagoLink,
     puedeMarcarPagado,
     cobroDialogo,
     abrirCobro,

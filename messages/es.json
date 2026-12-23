@@ -42427,6 +42427,7 @@
       "envioCreado": "Envío creado"
     },
     "cobro": {
+      "verificarPagoLink": "Este pedido se paga con el link de Mercado Pago: usa «Verificar pago» y confirma el número de operación.",
       "cobrar": "Cobrar",
       "cobrarYEntregar": "Cobrar y entregar",
       "sinCaja": "La sede no tiene caja abierta.",
@@ -73766,6 +73767,8 @@
   },
   "pagosIntentos": {
     "insignias": {
+      "H": "Pago por verificar",
+      "H2": "Pago incompleto",
       "A": "Esperando pago",
       "B": "Pago en proceso",
       "C": "Pago rechazado",
@@ -73776,6 +73779,12 @@
       "G": "Esperando comprobante"
     },
     "filas": {
+      "metodo": "Método",
+      "compradorAviso": "El comprador avisó",
+      "operacion": "Número de operación",
+      "apartadosHasta": "Productos apartados hasta",
+      "recibido": "Recibido",
+      "falta": "Falta",
       "estado": "Estado",
       "estadoPedido": "Estado del pedido",
       "metodoElegido": "Método elegido",
@@ -73789,6 +73798,9 @@
       "importe": "Importe"
     },
     "valores": {
+      "porVerificar": "Por verificar",
+      "incompleto": "Pago incompleto",
+      "sinVerificar": "Sin verificar",
       "porCobrar": "Por cobrar",
       "rechazadoReintentar": "Rechazado · puede reintentar",
       "expiradoSinCobro": "Expirado · sin cobro",
@@ -73866,9 +73878,13 @@
       "noInformaGenerico": "La pasarela no lo informa"
     },
     "intentos": {
+      "operacion": "operación {numero}",
+      "faltaVerificarlo": "Falta verificarlo",
       "titulo": "Intentos de pago",
       "tituloAnticipo": "Intentos del anticipo",
       "eventos": {
+        "linkMostrado": "Se mostró el link de pago",
+        "avisoDePago": "El comprador avisó que pagó",
         "link_created": "Enlace de pago creado",
         "enlaceAnticipo": "Enlace del anticipo creado",
         "pending": "Pago en proceso",
@@ -73901,12 +73917,15 @@
       "cargando": "Armando el enlace…"
     },
     "mensajes": {
+      "porVerificar": "{tieneNombre, select, si {Hola {nombre},} other {Hola,}} estamos verificando el pago de tu pedido {numero}. ¿Nos envías el número de operación o el comprobante de Mercado Pago?",
+      "incompleto": "{tieneNombre, select, si {Hola {nombre},} other {Hola,}} recibimos una parte del pago de tu pedido {numero}. Aquí puedes ver lo que falta y completarlo: {url}",
       "esperando": "{tieneNombre, select, si {Hola {nombre},} other {Hola,}} aún no recibimos el pago de tu pedido {numero}. Puedes pagarlo antes de las {hora} aquí: {url}",
       "rechazado": "{tieneNombre, select, si {Hola {nombre},} other {Hola,}} tu pago del pedido {numero} no pasó: {motivo}. Puedes intentarlo otra vez con otra tarjeta, Nequi o PSE antes de las {hora} aquí: {url}",
       "rechazadoSinMotivo": "{tieneNombre, select, si {Hola {nombre},} other {Hola,}} tu pago del pedido {numero} no se completó. Puedes intentarlo otra vez antes de las {hora} aquí: {url}",
       "vencido": "{tieneNombre, select, si {Hola {nombre},} other {Hola,}} tu pedido {numero} venció porque no recibimos el pago y ya liberamos los productos. Si todavía los quieres, puedes hacer un pedido nuevo en la tienda{tieneUrl, select, si {: {url}} other {.}}"
     },
     "acciones": {
+      "escribirA": "Escribir a {nombre} por WhatsApp",
       "reenviar": "Reenviar enlace por WhatsApp",
       "copiar": "Copiar enlace",
       "escribir": "Escribir al cliente",
@@ -73916,6 +73935,8 @@
       "sinEnlace": "No se pudo armar el enlace del pedido: revisa que la tienda esté publicada"
     },
     "lista": {
+      "porVerificar": "Pago por verificar",
+      "incompleto": "Pago incompleto",
       "rechazado": "Pago rechazado",
       "enProceso": "Pago en proceso",
       "esperando": "Esperando pago",
@@ -74884,5 +74905,165 @@
   "avisosPagoPedido": {
     "titulo": "Pagos de pedidos online",
     "detalle": "Cuando un cliente paga un pedido de la tienda en línea o su anticipo, y cuando se le devuelve"
+  },
+  "mercadoPagoLink": {
+    "forma": {
+      "titulo": "Conectar Mercado Pago",
+      "subtitulo": "¿Cómo quieres cobrar?",
+      "credenciales": {
+        "titulo": "Con credenciales (recomendado)",
+        "descripcion": "GO Admin crea cada cobro con el valor y el pedido ya puestos. El pago se confirma solo."
+      },
+      "link": {
+        "titulo": "Con tu link de pago",
+        "descripcion": "El comprador abre tu link, escribe el valor y tú confirmas el pago en el pedido. No necesitas llaves."
+      },
+      "lasDos": "Puedes conectar las dos. Con credenciales conectadas, el link aparece solo si Mercado Pago rechaza el pago.",
+      "nombre": "Nombre de la conexión",
+      "nombreAyuda": "Lo verás en Métodos de pago y en los reportes.",
+      "nombrePorDefecto": "Mercado Pago · link",
+      "riesgo": {
+        "titulo": "¿Mercado Pago te está rechazando cobros por riesgo?",
+        "descripcion": "Resuélvelo primero con ellos. El link no quita ese bloqueo y pueden restringir toda la cuenta."
+      }
+    },
+    "datos": {
+      "titulo": "Conectar Mercado Pago con link",
+      "tituloEditar": "Editar el link de Mercado Pago",
+      "subtitulo": "Pega tu link y prueba que abra",
+      "link": "Link de pago",
+      "linkAyuda": "Créalo en Mercado Pago sin valor fijo, para que el comprador escriba el de su pedido.",
+      "abrir": "Abrir el link",
+      "nombre": "Nombre que verá el comprador en Mercado Pago",
+      "nombreAyuda": "Se lo mostramos antes de pagar, para que compruebe que te paga a ti.",
+      "nombreEjemplo": "Comercial Ejemplo",
+      "token": "Access Token de la misma cuenta (opcional)",
+      "tokenAyuda": "Con él, GO Admin busca el pago y lo confirma solo cuando no hay dudas. Sin él, lo confirmas tú.",
+      "tokenYaGuardado": "Ya hay uno guardado. Déjalo vacío para conservarlo.",
+      "revisar": "Revisar link",
+      "guardar": "Guardar cambios",
+      "errorCarga": "No se pudieron cargar los datos de la conexión. Cierra y vuelve a intentarlo."
+    },
+    "errores": {
+      "link": "Ese enlace no es de Mercado Pago. Cópialo completo, con https.",
+      "linkVacio": "Pega tu link de pago.",
+      "nombre": "Escribe el nombre que verá el comprador.",
+      "tokenRechazado": "Mercado Pago no acepta ese Access Token. Cópialo de nuevo o déjalo vacío.",
+      "tokenSinRespuesta": "Mercado Pago no respondió y no pudimos probar el Access Token. Intenta de nuevo o déjalo vacío.",
+      "tokenDePrueba": "Ese Access Token es de prueba. Usa el de producción.",
+      "yaConectado": "Ya tienes un link de Mercado Pago conectado. Edítalo desde su conexión.",
+      "metodoEnUso": "El método «Mercado Pago (link)» ya lo usa otra conexión.",
+      "guardar": "No se pudo guardar. Intenta de nuevo."
+    },
+    "listo": {
+      "titulo": "Mercado Pago con link está activo",
+      "guardado": "Guardado: {fecha}",
+      "verConexion": "Ver la conexión",
+      "prueba": {
+        "titulo": "Haz una compra de prueba en tu tienda",
+        "descripcion": "Así ves lo mismo que verá tu comprador al pagar."
+      }
+    },
+    "filas": {
+      "link": "Link de pago",
+      "nombre": "Nombre en el cobro",
+      "buscar": "Buscar el pago",
+      "confirmacion": "Confirmación",
+      "usadoPor": "Usado por"
+    },
+    "valores": {
+      "buscarCuenta": "En la cuenta {cuenta}",
+      "buscarSi": "Sí, con el Access Token",
+      "buscarNo": "No, sin Access Token",
+      "automatica": "Automática cuando no hay dudas",
+      "aMano": "A mano, en el pedido",
+      "tiendaWeb": "Tienda web"
+    },
+    "detalle": {
+      "titulo": "Link de pago",
+      "editar": "Editar"
+    },
+    "otra": {
+      "lasDosTitulo": "Tienes las dos formas de cobrar",
+      "lasDosDescripcion": "El comprador paga con credenciales. Si Mercado Pago rechaza ese pago, le ofrecemos el link en el mismo pedido.",
+      "credenciales": {
+        "titulo": "Cobra también con credenciales",
+        "descripcion": "El valor va puesto y el pago se confirma solo. El link queda para cuando Mercado Pago rechace un pago.",
+        "ver": "Ver la conexión con credenciales",
+        "conectar": "Conectar con credenciales"
+      },
+      "link": {
+        "titulo": "Agrega tu link de pago",
+        "descripcion": "Si Mercado Pago rechaza un pago, el comprador puede pagar con tu link en el mismo pedido.",
+        "ver": "Ver la conexión con link",
+        "conectar": "Conectar tu link"
+      }
+    },
+    "verificar": {
+      "boton": "Verificar pago",
+      "botonAyuda": "Busca el pago del link de Mercado Pago y confírmalo con su número de operación.",
+      "aviso": "{tieneNombre, select, si {{nombre}} other {El comprador}} avisó a las {hora} que pagó {monto} con el link de Mercado Pago.",
+      "avisoDetalle": "Verifica el pago antes de preparar el pedido.",
+      "titulo": "Verificar pago de {numero}",
+      "descripcion": "Elige el pago que llegó a tu cuenta de Mercado Pago.",
+      "descripcionManual": "Busca el pago en tu Mercado Pago y escribe aquí su número de operación y su valor.",
+      "buscando": "Buscando pagos en Mercado Pago…",
+      "errorCarga": "No se pudieron buscar los pagos.",
+      "reintentar": "Intentar de nuevo",
+      "sinRespuesta": "Mercado Pago no respondió. Compruébalo en tu cuenta y escribe el número de operación y el valor.",
+      "sinPagos": "Todavía no aparece un pago para este pedido",
+      "sinPagosDetalle": "Puede tardar unos minutos. Si el comprador te dio el número de operación, búscalo abajo.",
+      "pagosEncontrados": "Pagos encontrados en Mercado Pago",
+      "calce": {
+        "exacto": "Valor exacto",
+        "falta": "Faltan {monto}",
+        "sobra": "Sobran {monto}",
+        "usado": "Ya usado en otro pedido",
+        "usadoEn": "Ya usado en {pedido}",
+        "no_aprobado": "Sin aprobar"
+      },
+      "operacion": "Operación {numero}",
+      "operacionAprobada": "Operación {numero} · aprobado",
+      "numeroNoAparece": "¿No aparece? Escribe el número de operación",
+      "numero": "Número de operación",
+      "numeroAyuda": "Está en el comprobante de Mercado Pago del comprador.",
+      "buscar": "Buscar",
+      "noAparece": "No está en la cuenta conectada. Revisa el número; si ya lo viste en tu Mercado Pago, escribe el valor.",
+      "valor": "Valor recibido",
+      "valorAyuda": "El que ves en tu Mercado Pago, antes de comisiones.",
+      "resumen": {
+        "total": "Total del pedido",
+        "abonado": "Ya recibido",
+        "elegido": "Pago elegido (Mercado Pago · link)",
+        "porCobrar": "Por cobrar",
+        "sobra": "Pagó de más",
+        "queda": "El pedido queda",
+        "pagado": "Pagado",
+        "incompleto": "Pago incompleto"
+      },
+      "nota": "Un mismo pago no se puede usar en dos pedidos. GO Admin propone; quien confirma eres tú, y queda registrado quién lo hizo.",
+      "notaAbono": "Se registra como abono. El pedido no se marca pagado hasta completar el total.",
+      "avisar": "Avisar al cliente que su pedido quedó confirmado",
+      "confirmar": "Confirmar pago",
+      "registrarAbono": "Registrar abono",
+      "eligePago": "Elige un pago o escribe su número de operación y su valor",
+      "hecho": "Pago de {numero} confirmado",
+      "abonoHecho": "Abono de {numero} registrado",
+      "abonoFalta": "Faltan {monto} para completar el pedido.",
+      "errores": {
+        "OPERACION_YA_USADA": "Ese pago ya se usó en otro pedido.",
+        "yaUsadaEn": "Ese pago ya se usó en el pedido {pedido}.",
+        "OPERACION_INVALIDA": "El número de operación tiene solo números, entre 6 y 20.",
+        "MONTO_INVALIDO": "Escribe un valor mayor que cero.",
+        "NO_ES_PAGO_CON_LINK": "Este pedido ya no se paga con el link. Vuelve a cargarlo.",
+        "PEDIDO_NO_CONFIRMABLE": "El pedido está cancelado: no se le puede registrar un pago.",
+        "SIN_PERMISO": "No tienes permiso para confirmar pagos.",
+        "sin_acceso_sucursal": "No tienes acceso a la sede de este pedido.",
+        "METODO_INVALIDO": "El método de pago no está activo. Revisa la conexión de Mercado Pago.",
+        "TOTAL_PEDIDO_INCONSISTENTE": "El total del pedido no coincide con sus productos o su factura. Vuelve a cargarlo y revísalo.",
+        "STOCK_INSUFICIENTE": "No hay stock suficiente para confirmar el pedido. Ajusta el inventario e inténtalo de nuevo; el pago no se registró.",
+        "OTRO": "No se pudo confirmar el pago. Intenta de nuevo."
+      }
+    }
   }
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { supabase } from '@/lib/supabase/config';
+import { METODO_PAGO_LINK } from '@/lib/pagos/pagoLinkMercadoPago';
 
 /**
  * Columnas de los listados del navegador (Frente INT): sin `secret_ref` ni
@@ -732,7 +733,9 @@ class IntegrationsService {
         redeban: 'redeban_qr',
       };
 
-      const methodCode = PROVIDER_TO_METHOD[provider.code];
+      // «Mercado Pago con link» es otro método que «Mercado Pago» con credenciales.
+      const conector = (connection.connector as { code?: string } | null)?.code;
+      const methodCode = conector === METODO_PAGO_LINK ? METODO_PAGO_LINK : PROVIDER_TO_METHOD[provider.code];
       if (!methodCode) return;
 
       // Verificar que el método existe en el catálogo global

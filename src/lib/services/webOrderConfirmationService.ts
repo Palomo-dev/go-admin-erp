@@ -44,6 +44,7 @@ import { resolveLineTax } from './taxResolver';
 import { resolveOrgCurrency } from './monedaOrganizacion';
 import { redimirCuponPedidoWeb } from './cuponPedidoWeb';
 import { normalizarCodigoMoneda } from '@/lib/utils/moneda';
+import { esMetodoPagoLink } from '@/lib/pagos/pagoLinkMercadoPago';
 
 /**
  * Sub-métodos de Wompi (pasarela de pago del website).
@@ -57,6 +58,7 @@ const WOMPI_SUB_METHODS = new Set([
 function mapWebPaymentMethodToInvoice(method: string | null | undefined): string {
   if (!method) return 'wompi';
   if (WOMPI_SUB_METHODS.has(method)) return 'wompi';
+  if (esMetodoPagoLink(method)) return 'mp'; // igual que fn_pasarela_metodo_pago
   return method;
 }
 
@@ -128,6 +130,8 @@ export type ErrorCobroEnCaja =
    */
   | 'CONTRAENTREGA_EN_ENVIO'
   | 'CONTRAENTREGA_EN_CUADRE'
+  /** Pedido con link de Mercado Pago: se verifica con el número de operación, no de un clic. */
+  | 'VERIFICAR_PAGO_LINK'
   /** El total del pedido, la factura o el monto no cuadran con lo que calcula la base. */
   | 'TOTAL_PEDIDO_INCONSISTENTE'
   | 'FACTURA_NO_COINCIDE'
@@ -142,6 +146,49 @@ export class CobroEnCajaError extends Error {
   }
 }
 
+export interface PagoLinkElegido {
+  operacion: string;
+  monto: number;
+  /** `busqueda`: lo devolvió Mercado Pago; `manual`: lo escribió la persona. */
+  origen: 'busqueda' | 'manual';
+}
+export interface RevisionPagoLink {
+  yaPagado: boolean;
+  completo: boolean;
+  faltaConfirmar: boolean;
+}
+export interface PagoLinkVerificado {
+  yaPagado: boolean;
+  completo: boolean;
+  saldo: number;
+  invoiceNumber: string | null;
+}
+
+const CODIGOS_PAGO_LINK = [
+  'OPERACION_YA_USADA', 'OPERACION_INVALIDA', 'MONTO_INVALIDO', 'NO_ES_PAGO_CON_LINK', 'PEDIDO_NO_CONFIRMABLE',
+  'SIN_PERMISO', 'sin_acceso_sucursal', 'METODO_INVALIDO', 'TOTAL_PEDIDO_INCONSISTENTE',
+] as const;
+/** Claves de `mercadoPagoLink.errores`. */
+export type CodigoErrorPagoLink = (typeof CODIGOS_PAGO_LINK)[number] | 'STOCK_INSUFICIENTE' | 'OTRO';
+
+export class PagoLinkError extends Error {
+  constructor(
+    public readonly codigo: CodigoErrorPagoLink,
+    /** `OPERACION_YA_USADA`: el pedido que la usó, si es de la misma organización. */
+    public readonly pedido: string | null,
+    mensaje: string,
+  ) {
+    super(mensaje);
+    this.name = 'PagoLinkError';
+  }
+}
+
+export function codigoErrorPagoLink(error: unknown): CodigoErrorPagoLink {
+  const m = String((error as { message?: string } | null)?.message ?? '');
+  if (/STOCK_INSUFICIENTE/.test(m)) return 'STOCK_INSUFICIENTE';
+  return CODIGOS_PAGO_LINK.find((c) => m.includes(c)) ?? 'OTRO';
+}
+
 /** Código estable del error de la RPC de cobro, a partir de su mensaje. */
 export function codigoErrorCobro(error: unknown): ErrorCobroEnCaja {
   if (esFuncionAusente(error)) return 'FUNCION_AUSENTE';
@@ -150,7 +197,7 @@ export function codigoErrorCobro(error: unknown): ErrorCobroEnCaja {
     'NO_OPEN_CASH_SESSION', 'PEDIDO_SIN_CONFIRMAR', 'COBRAR_EN_LA_MESA', 'METODO_INVALIDO',
     'PEDIDO_DE_PASARELA', 'NO_ES_PASARELA', 'SIN_PERMISO',
     'CONTRAENTREGA_EN_ENVIO', 'CONTRAENTREGA_EN_CUADRE', 'TOTAL_PEDIDO_INCONSISTENTE', 'FACTURA_NO_COINCIDE',
-    'MONTO_NO_COINCIDE',
+    'MONTO_NO_COINCIDE', 'VERIFICAR_PAGO_LINK',
   ] as const) {
     if (m.includes(c)) return c;
   }
@@ -186,6 +233,7 @@ export function claveAvisoCobro(
   | 'contraentregaEnEnvio'
   | 'contraentregaEnCuadre'
   | 'totalNoCoincide'
+  | 'verificarPagoLink'
   | 'error' {
   switch (codigo) {
     case 'NO_OPEN_CASH_SESSION':
@@ -206,6 +254,8 @@ export function claveAvisoCobro(
       return 'contraentregaEnEnvio';
     case 'CONTRAENTREGA_EN_CUADRE':
       return 'contraentregaEnCuadre';
+    case 'VERIFICAR_PAGO_LINK':
+      return 'verificarPagoLink';
     case 'TOTAL_PEDIDO_INCONSISTENTE':
     case 'FACTURA_NO_COINCIDE':
     case 'MONTO_NO_COINCIDE':
@@ -838,6 +888,39 @@ class WebOrderConfirmationService {
       paymentId: String(r.payment_id ?? ''),
       yaPagado: r.ya_pagado === true,
     };
+  }
+
+  /**
+   * «Verificar pago» de un pedido con link de Mercado Pago (fn_web_order_pago_link_verificar,
+   * migración 20261223120000). `revisar` no escribe nada: dice si el pago completa el pedido y si
+   * hay que confirmarlo antes. `verificar` lo registra: pagado si completa, abono si falta.
+   */
+  async revisarPagoLink(order: WebOrder, pago: PagoLinkElegido): Promise<RevisionPagoLink> {
+    const r = await this.llamarPagoLink(order, pago, null, true);
+    return { yaPagado: r.ya_pagado === true, completo: r.completo === true, faltaConfirmar: r.falta_confirmar === true };
+  }
+
+  async verificarPagoLink(order: WebOrder, pago: PagoLinkElegido, completo: boolean): Promise<PagoLinkVerificado> {
+    const r = await this.llamarPagoLink(order, pago, completo ? await this.facturaNuevaSiFalta(order) : null, false);
+    return {
+      yaPagado: r.ya_pagado === true,
+      completo: r.completo === true,
+      saldo: Number(r.saldo) || 0,
+      invoiceNumber: (r.invoice_number as string) ?? null,
+    };
+  }
+
+  private async llamarPagoLink(order: WebOrder, pago: PagoLinkElegido, factura: Record<string, unknown> | null, soloRevisar: boolean) {
+    const { data, error } = await supabase.rpc('fn_web_order_pago_link_verificar', {
+      p_order_id: order.id,
+      p_operacion: pago.operacion,
+      p_monto: pago.monto,
+      p_origen: pago.origen,
+      p_factura: factura,
+      p_solo_revisar: soloRevisar,
+    });
+    if (error) throw new PagoLinkError(codigoErrorPagoLink(error), (error as { details?: string | null }).details || null, error.message);
+    return (data ?? {}) as Record<string, unknown>;
   }
 
   /**

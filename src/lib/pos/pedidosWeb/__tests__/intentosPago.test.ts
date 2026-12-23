@@ -363,3 +363,44 @@ describe('celda «Pago» del listado', () => {
     expect(celdaPasarela(pedido({ payment_method: 'nequi' }), null).pasarela).toBeNull();
   });
 });
+
+describe('link de Mercado Pago (Figma 3371:352724 › 08)', () => {
+  const link = (p: Partial<PedidoPago> = {}) => pedido({ payment_method: 'mp_link', ...p });
+  const aviso = intento({ gateway: 'mp_link', event: 'pending', created_at: '2026-11-24T22:30:00Z' });
+  const mostrado = intento({ gateway: 'mp_link', event: 'link_created', created_at: '2026-11-24T22:20:00Z' });
+  const rechazo = intento({ gateway: 'mercadopago', event: 'declined', reason_code: 'cc_rejected_high_risk', method: 'visa', created_at: '2026-11-24T22:19:00Z' });
+  const resumen = (p: Partial<ResumenPago>): ResumenPago => ({
+    web_order_id: 'o-431', vence_at: null, plazo_minutos: null, intentos: 1, ultimo_evento: null, ultima_pasarela: null, ultimo_motivo: null, ultimo_codigo_motivo: null, ultimo_medio: null, ...p,
+  });
+
+  it('H: el comprador avisó, aunque el pedido ya esté confirmado sin cobrar', () => {
+    expect(estadoTarjetaPagos(link(), [mostrado, aviso])).toBe('H');
+    expect(estadoTarjetaPagos(link({ payment_status: 'failed' }), [rechazo, mostrado, aviso])).toBe('H');
+    expect(estadoTarjetaPagos(link({ status: 'confirmed' }), [mostrado, aviso])).toBe('H');
+    expect(estadoTarjetaPagos(link({ status: 'cancelled' }), [mostrado, aviso])).toBeNull();
+    expect(estadoTarjetaPagos(link({ payment_status: 'paid' }), [mostrado, aviso])).toBe('D');
+  });
+
+  it('tras un rechazo, el link mostrado vuelve a «Esperando pago» y no arrastra la tarjeta', () => {
+    expect(estadoTarjetaPagos(link({ payment_status: 'failed' }), [rechazo, mostrado])).toBe('A');
+    expect(metodoElegido(link(), [rechazo, mostrado])).toMatchObject({ pasarela: 'mercadopago', submetodo: null, enlace: true });
+  });
+
+  it('H2: llegó menos del total, también si el pedido venció', () => {
+    expect(estadoTarjetaPagos(link({ payment_status: 'partial' }), [aviso])).toBe('H2');
+    expect(estadoTarjetaPagos(link({ payment_status: 'partial', status: 'expired' }), [aviso])).toBe('H2');
+    expect(estadoTarjetaPagos(pedido({ payment_method: 'cash', payment_status: 'partial' }), [])).toBeNull();
+  });
+
+  it('un pendiente de otra pasarela sigue siendo «Pago en proceso»', () => {
+    expect(estadoTarjetaPagos(pedido({ payment_method: 'mp_checkout' }), [intento({ gateway: 'mercadopago', event: 'pending' })])).toBe('B');
+  });
+
+  it('listado y WhatsApp', () => {
+    expect(celdaPasarela(link(), resumen({ ultimo_evento: 'pending', ultima_pasarela: 'mp_link' })).clave).toBe('porVerificar');
+    expect(muestraCeldaPasarela(link({ payment_status: 'partial', status: 'confirmed' }))).toBe(true);
+    expect(celdaPasarela(link({ payment_status: 'partial' }), null).clave).toBe('incompleto');
+    expect(claveMensajeWhatsApp('H')).toBe('mensajes.porVerificar');
+    expect(claveMensajeWhatsApp('H2')).toBe('mensajes.incompleto');
+  });
+});

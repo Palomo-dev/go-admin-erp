@@ -39,7 +39,7 @@ export function tipoMetodoPago(codigo: string | null | undefined): TipoMetodoPag
   if (/(card|tarjeta|datafono|debit|debito|visa|master)/.test(c)) return 'tarjeta';
   if (/^(credit|credito)$|(sistecredito|addi|fiado|cartera)/.test(c)) return 'credito';
   if (/(nequi|daviplata|movii|yape|plin|billetera|wallet)/.test(c)) return 'billetera';
-  if (/(wompi|payu|stripe|^mp$|mercado.?pago|paypal|conekta|bold|epayco|qr|bre.?b|redeban)/.test(c)) return 'pasarela';
+  if (/(wompi|payu|stripe|^mp$|^mp_link$|mercado.?pago|paypal|conekta|bold|epayco|qr|bre.?b|redeban)/.test(c)) return 'pasarela';
   if (/(transfer|transferencia|pse|bank|banco|consignacion|ach|spei)/.test(c)) return 'transferencia';
   return 'otro';
 }

@@ -11,6 +11,7 @@ import { AsistenteIcal } from './AsistenteIcal';
 import { AsistenteLlaves } from './AsistenteLlaves';
 import { AsistenteOauth } from './AsistenteOauth';
 import { AsistenteOta } from './AsistenteOta';
+import { AsistenteMercadoPago, type FormaMercadoPago } from './AsistenteMercadoPago';
 
 export interface AsistenteConexionProps {
   item: ItemCatalogo;
@@ -21,6 +22,8 @@ export interface AsistenteConexionProps {
   conexionId?: string;
   /** Sucursal elegida desde donde se pidió conectar (Métodos de pago): solo asistente «llaves». */
   sucursalId?: number;
+  /** Mercado Pago: abre directo esa forma; sin ella pregunta «¿Cómo quieres cobrar?». */
+  formaMercadoPago?: FormaMercadoPago;
 }
 
 /** Tipos de asistente que se abren en diálogo. */
@@ -30,7 +33,10 @@ export function tieneAsistente(item: Pick<ItemCatalogo, 'asistente'>): boolean {
   return (ASISTENTES_EN_DIALOGO as readonly string[]).includes(item.asistente);
 }
 
-export function AsistenteConexion({ item, abierto, onCerrar, onConectado, conexionId, sucursalId }: AsistenteConexionProps) {
+export function AsistenteConexion({ item, abierto, onCerrar, onConectado, conexionId, sucursalId, formaMercadoPago }: AsistenteConexionProps) {
+  if (item.id === 'mercadopago') {
+    return <AsistenteMercadoPago item={item} abierto={abierto} onCerrar={onCerrar} onConectado={onConectado} conexionId={conexionId} sucursalId={sucursalId} forma={formaMercadoPago} />;
+  }
   switch (item.asistente) {
     case 'llaves':
       return <AsistenteLlaves item={item} abierto={abierto} onCerrar={onCerrar} onConectado={onConectado} conexionId={conexionId} sucursalId={sucursalId} />;

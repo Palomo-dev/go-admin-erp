@@ -42,9 +42,11 @@ import {
 import { LogoServicio } from '@/components/integraciones/conexiones-v2/logos';
 import { CredencialRevelable } from '@/components/integraciones/conexiones-v2/CredencialRevelable';
 import { AsistenteConexion } from '@/components/integraciones/conexiones-v2/asistentes';
+import type { FormaMercadoPago } from '@/components/integraciones/conexiones-v2/asistentes/AsistenteMercadoPago';
 import { CampoCopiar } from '@/components/integraciones/conexiones-v2/asistentes/MarcoAsistente';
 import { useFormatDate } from '@/lib/context/OrganizationTimezoneContext';
 import { apiConexiones, ErrorApiConexiones, type DetalleConexion, type EventoResumen, type ItemCatalogo, type Prueba } from '@/lib/services/integrations/conexiones/clienteConexiones';
+import { TarjetaLinkMercadoPago, TarjetaOtraFormaMercadoPago } from '@/components/integraciones/conexiones-v2/TarjetasMercadoPago';
 import { ConectadoComo } from '@/components/integraciones/conexiones-v2/ConectadoComo';
 
 type Pestana = 'resumen' | 'credenciales' | 'actividad';
@@ -83,6 +85,8 @@ export default function DetalleConexionPage() {
   const [cambiando, setCambiando] = useState(false);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
   const [reemplazando, setReemplazando] = useState(false);
+  /** Mercado Pago: editar el link de esta conexión o conectar la otra forma. */
+  const [asistenteMp, setAsistenteMp] = useState<{ forma: FormaMercadoPago; editar: boolean } | null>(null);
 
   const cargar = useCallback(async () => {
     if (!id) return;
@@ -113,6 +117,22 @@ export default function DetalleConexionPage() {
       nombre: c.proveedorNombre || null,
       asistente: 'llaves',
       llaves: detalle.asistenteLlaves,
+      estado: 'conectado',
+      conexiones: [c.id],
+      conexionPrincipal: c.id,
+    };
+  }, [detalle, c]);
+
+  /** Mercado Pago (con credenciales o con link): ítem para abrir su asistente desde aquí. */
+  const itemMercadoPago = useMemo<ItemCatalogo | null>(() => {
+    if (!detalle?.mercadoPago || !c) return null;
+    return {
+      id: 'mercadopago',
+      grupo: 'cobros',
+      proveedor: c.proveedor,
+      nombre: c.proveedorNombre || null,
+      asistente: 'llaves',
+      llaves: 'mercadopago',
       estado: 'conectado',
       conexiones: [c.id],
       conexionPrincipal: c.id,
@@ -357,6 +377,25 @@ export default function DetalleConexionPage() {
     </Tarjeta>
   );
 
+  const mp = detalle.mercadoPago ?? null;
+  const tarjetasMercadoPago = mp ? (
+    <>
+      {mp.forma === 'link' && (
+        <TarjetaLinkMercadoPago
+          link={c.ajustes.linkPago ?? null}
+          nombreCobro={c.ajustes.nombreCobro ?? null}
+          buscaPagos={mp.buscaPagos}
+          onEditar={c.estado === 'revoked' ? undefined : () => setAsistenteMp({ forma: 'link', editar: true })}
+        />
+      )}
+      <TarjetaOtraFormaMercadoPago
+        forma={mp.forma}
+        otra={mp.otra}
+        onConectar={(forma) => setAsistenteMp({ forma, editar: false })}
+      />
+    </>
+  ) : null;
+
   const tarjetaPeligro = (
     <Tarjeta titulo={t('detalle.peligro.titulo')} tono="peligro">
       <p className="text-sm text-fg-secondary">{t('detalle.peligro.descripcion')}</p>
@@ -466,6 +505,7 @@ export default function DetalleConexionPage() {
                 {avisoUltimoError}
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
                   <div className="flex min-w-0 flex-col gap-4">
+                    {tarjetasMercadoPago}
                     {tarjetaWebhook}
                     {tarjetaEventos}
                   </div>
@@ -488,6 +528,7 @@ export default function DetalleConexionPage() {
         <div className="flex min-w-0 flex-col gap-4">
           {avisoUltimoError}
           {tarjetaConectadoComo}
+          {tarjetasMercadoPago}
           {tarjetaCredenciales}
           {tarjetaWebhook}
           {tarjetaUsadaPor}
@@ -535,6 +576,23 @@ export default function DetalleConexionPage() {
           onConectado={() => {
             setReemplazando(false);
             void cargar();
+          }}
+        />
+      )}
+      {itemMercadoPago && asistenteMp && (
+        <AsistenteConexion
+          item={itemMercadoPago}
+          abierto
+          formaMercadoPago={asistenteMp.forma}
+          conexionId={asistenteMp.editar ? c.id : undefined}
+          onCerrar={() => {
+            setAsistenteMp(null);
+            void cargar();
+          }}
+          onConectado={(nueva) => {
+            setAsistenteMp(null);
+            if (nueva && nueva !== c.id) router.push(`/app/integraciones/conexiones/${nueva}`);
+            else void cargar();
           }}
         />
       )}

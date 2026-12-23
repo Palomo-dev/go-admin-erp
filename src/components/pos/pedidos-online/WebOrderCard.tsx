@@ -68,6 +68,7 @@ const PAYMENT_METHOD_LABELS: Record<string, string> = {
   mp: 'Mercado Pago',
   mercadopago: 'Mercado Pago',
   mp_checkout: 'Mercado Pago',
+  mp_link: 'Mercado Pago · link',
   boton_bancolombia: 'Botón Bancolombia',
   bold: 'Bold',
   bold_link: 'Bold',

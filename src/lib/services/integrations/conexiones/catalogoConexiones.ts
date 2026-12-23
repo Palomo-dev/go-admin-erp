@@ -51,7 +51,7 @@ export interface DefinicionServicio {
 export const SERVICIOS: readonly DefinicionServicio[] = [
   // Cobros con tu propia cuenta (6)
   { id: 'wompi', grupo: 'cobros', proveedor: 'wompi', conectores: ['wompi_co'], asistente: 'llaves', llaves: 'wompi', conectorReal: true },
-  { id: 'mercadopago', grupo: 'cobros', proveedor: 'mercadopago', conectores: ['mp_checkout'], asistente: 'llaves', llaves: 'mercadopago', conectorReal: true },
+  { id: 'mercadopago', grupo: 'cobros', proveedor: 'mercadopago', conectores: ['mp_checkout', 'mp_link'], asistente: 'llaves', llaves: 'mercadopago', conectorReal: true },
   { id: 'payu', grupo: 'cobros', proveedor: 'payu', conectores: ['payu_co'], asistente: 'llaves', llaves: 'payu', conectorReal: true },
   // Bold (2026-11-21): las llaves (link de pago y tienda) van por el asistente nuevo. Los datáfonos
   // por sucursal (`bold_pos`) siguen en el formulario avanzado: RUTA_DATAFONOS_BOLD.

@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase/config';
 import { getOrganizationId, getCurrentBranchId } from '@/lib/hooks/useOrganization';
+import { esMetodoPagoLink } from '@/lib/pagos/pagoLinkMercadoPago';
 import { filtrarMetodosPorSucursal, metodosConMonto, seleccionarConColumnaOpcional } from '@/lib/finanzas/metodosPagoAlcance';
 import { getTaxIncludedSetting } from '@/lib/utils/taxCalculations';
 import { resolveLineTax } from '@/lib/services/taxResolver';
@@ -2146,7 +2147,7 @@ export class POSService {
       // Métodos por sucursal (20261028180000): `branch_ids` NULL = todas.
       const sucursal = getCurrentBranchId();
       if (this.usesLocalCatalog()) {
-        const filasLocales = await posOfflineReads.getPaymentMethodRows(this.organizationId);
+        const filasLocales = (await posOfflineReads.getPaymentMethodRows(this.organizationId)).filter((f) => !esMetodoPagoLink(f.payment_method_code));
         return ordenarMetodosDeLaOrganizacion(filtrarMetodosPorSucursal(filasLocales as Array<typeof filasLocales[number] & { branch_ids?: unknown }>, sucursal)).map((m) => this.mapPaymentMethodRow(m));
       }
 
@@ -2170,7 +2171,9 @@ export class POSService {
       if (error) throw error;
 
       const filas = (data || []) as unknown as Array<Parameters<typeof POSService.mapPaymentMethodRow>[0] & { website_display_order?: number | null; branch_ids?: unknown }>;
-      return ordenarMetodosDeLaOrganizacion(filtrarMetodosPorSucursal(filas, sucursal)).map((method) => this.mapPaymentMethodRow(method));
+      // El link de Mercado Pago es solo de la tienda web: se verifica en el pedido, no se cobra en caja.
+      const deCaja = filas.filter((f) => !esMetodoPagoLink(f.payment_method_code));
+      return ordenarMetodosDeLaOrganizacion(filtrarMetodosPorSucursal(deCaja, sucursal)).map((method) => this.mapPaymentMethodRow(method));
     } catch (error) {
       console.error('Error getting payment methods:', error);
       // Fallback a métodos básicos

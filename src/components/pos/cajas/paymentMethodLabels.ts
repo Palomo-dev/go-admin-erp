@@ -10,6 +10,7 @@ export const PAYMENT_METHOD_LABELS: Record<string, string> = {
   stripe: 'Stripe',
   paypal: 'PayPal',
   mp: 'Mercado Pago',
+  mp_link: 'Mercado Pago · link',
   payu: 'PayU',
   wompi: 'Wompi',
   nequi: 'Nequi',

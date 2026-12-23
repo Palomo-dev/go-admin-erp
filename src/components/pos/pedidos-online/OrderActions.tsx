@@ -5,12 +5,14 @@ import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { clasesBoton } from '@/components/kit';
 import { cobroDelPedido } from './cobroPedido';
+import { esMetodoPagoLink } from '@/lib/pagos/pagoLinkMercadoPago';
 import { metodoDePago } from '@/lib/pos/pedidosWeb/metodoDePago';
 import { esComerAqui, esDomicilio } from '@/lib/pos/pedidosWeb/tipoEntrega';
 import { bloqueoConfirmarPorAnticipo } from '@/lib/pos/pedidosWeb/contraentregaPedido';
 import { 
   CheckCircle, 
-  XCircle, 
+  XCircle,
+  Search, 
   Timer, 
   Package, 
   Truck, 
@@ -87,6 +89,7 @@ export function OrderActions({
   // con la misma casilla «Marcar como pagado» (la base re-reserva el stock, todo o nada).
   const puedeConfirmar = isPending || isExpired;
   // Contraentrega con anticipo pendiente (Figma 3014:194407 › 06 B): aún no se puede confirmar.
+  const tLink = useTranslations('mercadoPagoLink.verificar');
   const tCod = useTranslations('contraentregaPedidos');
   const faltaAnticipo = bloqueoConfirmarPorAnticipo(order) !== null;
   // Recoger y «Comer aquí» no salen a domicilio: de «Listo» pasan a «Entregado».
@@ -104,6 +107,8 @@ export function OrderActions({
   const puedeCobrar = !!onCobrar && cobro.puedeCobrar;
   const cobraYEntrega = !!onCobrar && cobro.cobraYEntrega;
   const marcaPagadoPasarela = !!onMarcarPagadoPasarela && cobro.marcarPagadoPasarela;
+  // Link de Mercado Pago: no se marca de un clic, se verifica con el número de operación.
+  const pagoConLink = esMetodoPagoLink(order.payment_method);
 
   if (variant === 'compact') {
     return (
@@ -207,15 +212,15 @@ export function OrderActions({
         <div className="space-y-2">
           <button
             type="button"
-            className={clasesBoton({ variante: 'primario', anchoCompleto: true })}
+            className={clasesBoton({ variante: pagoConLink ? 'secundario' : 'primario', anchoCompleto: true })}
             onClick={() => onMarcarPagadoPasarela?.()}
             disabled={isLoading}
             data-testid="marcar-pagado-pasarela"
           >
-            {isLoading ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <CheckCircle className="size-4" aria-hidden="true" />}
-            {t('cobro.marcarPagadoPasarela')}
+            {isLoading ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : pagoConLink ? <Search className="size-4" aria-hidden="true" strokeWidth={1.5} /> : <CheckCircle className="size-4" aria-hidden="true" />}
+            {pagoConLink ? tLink('boton') : t('cobro.marcarPagadoPasarela')}
           </button>
-          <p className="text-sm text-fg-secondary">{t('cobro.marcarPagadoPasarelaAyuda', { pasarela: metodoDePago({ payment_method: order.payment_method }) })}</p>
+          <p className="text-sm text-fg-secondary">{pagoConLink ? tLink('botonAyuda') : t('cobro.marcarPagadoPasarelaAyuda', { pasarela: metodoDePago({ payment_method: order.payment_method }) })}</p>
         </div>
       )}
 

@@ -16,6 +16,7 @@
  */
 import { toPlainDate } from '@/lib/utils/dateDisplay';
 import { esPedidoContraentrega, estadoAnticipo, minutosParaVencer, tieneAnticipo, type PedidoContraentrega } from './contraentregaPedido';
+import { esMetodoPagoLink } from '@/lib/pagos/pagoLinkMercadoPago';
 import { pedidoEsDePasarela } from './metodosCaja';
 import {
   NOMBRE_PASARELA,
@@ -95,9 +96,11 @@ export interface PedidoPago extends PedidoContraentrega {
  * - E Venció sin pagar: `expired` sin cobro.
  * - F Contraentrega con anticipo: solo los intentos del anticipo.
  * - G Transferencia sin pasarela: «Esperando comprobante» (vence en 24 h).
+ * - H Pago por verificar: el comprador avisó que pagó con el link de Mercado Pago y falta comprobarlo.
+ * - H2 Pago incompleto: con el link llegó menos del total; el resto queda por cobrar.
  * `null`: la tarjeta de hoy, sin cambios (efectivo, confirmados sin pagar, cancelados…).
  */
-export type EstadoTarjetaPagos = 'A' | 'B' | 'C' | 'C2' | 'D' | 'E' | 'F' | 'G';
+export type EstadoTarjetaPagos = 'A' | 'B' | 'C' | 'C2' | 'D' | 'E' | 'F' | 'G' | 'H' | 'H2';
 
 /** Eventos que cuentan como intento del cliente (no el enlace creado ni el vencimiento). */
 const EVENTOS_REALES: ReadonlySet<EventoIntento> = new Set(['pending', 'approved', 'declined', 'error', 'voided']);
@@ -163,6 +166,19 @@ export function vencioSinPagar(order: PedidoPago): boolean {
   );
 }
 
+/** Con el link llegó menos del total y el pedido sigue abierto. */
+export function pagoLinkIncompleto(order: PedidoPago): boolean {
+  return esMetodoPagoLink(order.payment_method) && order.payment_status === 'partial' && !['cancelled', 'rejected'].includes(order.status ?? '');
+}
+
+/** El comprador avisó que pagó con el link y nadie lo ha verificado. */
+function pagoLinkPorVerificar(order: PedidoPago, intentos: readonly IntentoPago[]): boolean {
+  if (!esMetodoPagoLink(order.payment_method) || ['cancelled', 'rejected', 'expired'].includes(order.status ?? '')) return false;
+  if (order.payment_status !== 'pending' && order.payment_status !== 'failed') return false;
+  const ultimo = ultimoIntento(intentos, 'order');
+  return ultimo?.event === 'pending' && esMetodoPagoLink(ultimo.gateway);
+}
+
 export function estadoTarjetaPagos(order: PedidoPago, intentos: readonly IntentoPago[]): EstadoTarjetaPagos | null {
   const pagado = order.payment_status === 'paid';
 
@@ -179,11 +195,16 @@ export function estadoTarjetaPagos(order: PedidoPago, intentos: readonly Intento
   }
 
   if (pagado) return 'D';
+  if (pagoLinkIncompleto(order)) return 'H2';
   if (vencioSinPagar(order)) return 'E';
+  // El aviso del comprador se ve aunque alguien ya haya confirmado el pedido sin cobrarlo.
+  if (pagoLinkPorVerificar(order, intentos)) return 'H';
   if (order.status !== 'pending' || (order.payment_status !== 'pending' && order.payment_status !== 'failed')) return null;
 
   const ultimo = ultimoIntento(intentos, 'order');
   if (ultimo?.event === 'pending') return 'B';
+  // Pasó al link después de un rechazo: lo último es el link, no el rechazo.
+  if (ultimo?.event === 'link_created' && esMetodoPagoLink(ultimo.gateway)) return 'A';
   if (order.payment_status === 'failed' || esRechazo(ultimo?.event)) {
     return tieneMotivo(ultimoRechazo(intentos, 'order')) ? 'C' : 'C2';
   }
@@ -375,6 +396,10 @@ export interface MetodoElegido extends MedioPago {
  * medio más reciente que se conozca.
  */
 export function metodoElegido(order: PedidoPago, intentos: readonly IntentoPago[], concepto: ConceptoIntento = 'order'): MetodoElegido {
+  // Pasó al link después de intentar con tarjeta: el medio de ese intento ya no es el del pedido.
+  if (concepto === 'order' && esMetodoPagoLink(order.payment_method)) {
+    return { pasarela: 'mercadopago', submetodo: null, marcaTarjeta: null, ultimos4: null, enlace: true };
+  }
   const lista = intentosDelConcepto(intentos, concepto).filter((i) => i.event !== 'expired');
   const conPasarela = [...lista].reverse().find((i) => pasarelaDeCodigo(i.gateway));
   const conMedio = [...lista].reverse().find((i) => i.method || i.card_brand);
@@ -434,9 +459,9 @@ export function partesTiempo(minutos: number): { h: number; m: number } {
 
 // ── Mensaje de WhatsApp ───────────────────────────────────────────────────────────────────────
 
-export type ClaveMensaje = 'mensajes.esperando' | 'mensajes.rechazado' | 'mensajes.rechazadoSinMotivo' | 'mensajes.vencido';
+export type ClaveMensaje = 'mensajes.porVerificar' | 'mensajes.incompleto' | 'mensajes.esperando' | 'mensajes.rechazado' | 'mensajes.rechazadoSinMotivo' | 'mensajes.vencido';
 
-/** Mensaje del estado: A esperando, C con motivo, C2 sin motivo, E vencido. Otros, ninguno. */
+/** Mensaje del estado: A esperando, C con motivo, C2 sin motivo, E vencido, H por verificar, H2 incompleto. Otros, ninguno. */
 export function claveMensajeWhatsApp(estado: EstadoTarjetaPagos | null): ClaveMensaje | null {
   switch (estado) {
     case 'A':
@@ -447,6 +472,10 @@ export function claveMensajeWhatsApp(estado: EstadoTarjetaPagos | null): ClaveMe
       return 'mensajes.rechazadoSinMotivo';
     case 'E':
       return 'mensajes.vencido';
+    case 'H':
+      return 'mensajes.porVerificar';
+    case 'H2':
+      return 'mensajes.incompleto';
     default:
       return null;
   }
@@ -489,12 +518,12 @@ export function valoresMensaje(datos: {
 
 // ── Listado ───────────────────────────────────────────────────────────────────────────────────
 
-export type ClaveCeldaPasarela = 'rechazado' | 'enProceso' | 'esperando' | 'vencido';
+export type ClaveCeldaPasarela = 'rechazado' | 'enProceso' | 'esperando' | 'vencido' | 'porVerificar' | 'incompleto';
 
 /** ¿La celda «Pago» del listado es la de pasarela? Pendiente sin pagar o vencido sin pagar. */
 export function muestraCeldaPasarela(o: PedidoPago): boolean {
   if (esPedidoContraentrega(o) || !pedidoEsDePasarela(o)) return false;
-  if (vencioSinPagar(o)) return true;
+  if (vencioSinPagar(o) || pagoLinkIncompleto(o)) return true;
   return o.status === 'pending' && (o.payment_status === 'pending' || o.payment_status === 'failed');
 }
 
@@ -511,8 +540,11 @@ export interface CeldaPasarela {
 export function celdaPasarela(o: PedidoPago, resumen: ResumenPago | null | undefined): CeldaPasarela {
   const pasarela = nombrePasarelaConocida(resumen?.ultima_pasarela) ?? nombrePasarelaConocida(o.payment_method);
   const base = { pasarela, venceAt: resumen?.vence_at ?? null, intentos: resumen ? resumen.intentos ?? 0 : null };
+  if (pagoLinkIncompleto(o)) return { clave: 'incompleto', ...base, venceAt: null };
   if (vencioSinPagar(o)) return { clave: 'vencido', ...base };
-  if (resumen?.ultimo_evento === 'pending') return { clave: 'enProceso', ...base };
+  const esLink = esMetodoPagoLink(resumen?.ultima_pasarela);
+  if (resumen?.ultimo_evento === 'pending') return { clave: esLink ? 'porVerificar' : 'enProceso', ...base };
+  if (resumen?.ultimo_evento === 'link_created' && esLink) return { clave: 'esperando', ...base };
   if (o.payment_status === 'failed' || esRechazo(resumen?.ultimo_evento)) return { clave: 'rechazado', ...base };
   return { clave: 'esperando', ...base };
 }

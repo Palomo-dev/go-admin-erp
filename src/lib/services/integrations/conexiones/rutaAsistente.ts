@@ -28,6 +28,7 @@ const CUBIERTOS = new Set<DefinicionServicio['asistente']>(['llaves', 'ota', 'ic
 /** Códigos de MÉTODO DE PAGO (`payment_methods.code`) que no coinciden con el del proveedor. */
 const ALIAS_METODO_PAGO: Readonly<Record<string, string>> = {
   mp: 'mercadopago',
+  mp_link: 'mercadopago',
   bold_link: 'bold',
 };
 

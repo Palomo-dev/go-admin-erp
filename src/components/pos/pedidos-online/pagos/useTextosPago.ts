@@ -7,6 +7,7 @@
  */
 import { useTranslations } from 'next-intl';
 import { metodoDePago } from '@/lib/pos/pedidosWeb/metodoDePago';
+import { esMetodoPagoLink } from '@/lib/pagos/pagoLinkMercadoPago';
 import { NOMBRE_PASARELA, textoSubmetodo, type Submetodo } from '@/lib/pos/pedidosWeb/pagosDelPedido';
 import {
   claveMensajeWhatsApp,
@@ -41,6 +42,7 @@ export function useTextosPago() {
   const metodo = (e: MetodoElegido, order: { payment_method?: string | null; payment_method_detail?: string | null }): string => {
     if (!e.pasarela) return metodoDePago({ payment_method: order.payment_method ?? undefined, payment_method_detail: order.payment_method_detail ?? undefined });
     const nombre = NOMBRE_PASARELA[e.pasarela];
+    if (e.enlace && esMetodoPagoLink(order.payment_method)) return metodoDePago({ payment_method: order.payment_method ?? undefined });
     if (e.enlace) return t('valores.metodoEnlace', { pasarela: nombre });
     return [nombre, medio(e)].filter(Boolean).join(' · ');
   };
@@ -54,6 +56,10 @@ export function useTextosPago() {
 
   /** «Enlace de pago creado», «Pago rechazado: Fondos insuficientes», «Venció sin pagar»… */
   const tituloIntento = (i: IntentoPago, concepto: ConceptoIntento): string => {
+    // Link de Mercado Pago: el pago ocurre fuera; lo que llega es el aviso del comprador.
+    if (esMetodoPagoLink(i.gateway) && (i.event === 'link_created' || i.event === 'pending')) {
+      return t(i.event === 'pending' ? 'intentos.eventos.avisoDePago' : 'intentos.eventos.linkMostrado');
+    }
     if (i.event === 'link_created') return t(concepto === 'advance' ? 'intentos.eventos.enlaceAnticipo' : 'intentos.eventos.link_created');
     if (i.event === 'declined' || i.event === 'error') {
       const m = motivoDelIntento(i);
@@ -69,7 +75,7 @@ export function useTextosPago() {
    */
   const lineaIntento = (
     i: IntentoPago,
-    ctx: { concepto: ConceptoIntento; intentosReales: number; plazoMinutos: number | null; formatear: (n: number) => string },
+    ctx: { concepto: ConceptoIntento; intentosReales: number; plazoMinutos: number | null; formatear: (n: number) => string; ultimo?: boolean },
   ): string | null => {
     const partes: string[] = [];
     if (i.event === 'expired') {
@@ -84,6 +90,11 @@ export function useTextosPago() {
       if (pasarela) partes.push(pasarela);
       if (ctx.concepto === 'advance' && i.reference) partes.push(i.reference);
       if (ctx.concepto === 'advance' && i.amount != null && Number.isFinite(Number(i.amount))) partes.push(ctx.formatear(Number(i.amount)));
+      return partes.join(' · ') || null;
+    }
+    if (i.event === 'pending' && esMetodoPagoLink(i.gateway)) {
+      if (i.reference) partes.push(t('intentos.operacion', { numero: i.reference }));
+      if (ctx.ultimo) partes.push(t('intentos.faltaVerificarlo'));
       return partes.join(' · ') || null;
     }
     if (textoMedio) partes.push(textoMedio);

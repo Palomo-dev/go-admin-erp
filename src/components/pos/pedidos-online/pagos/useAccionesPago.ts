@@ -50,7 +50,7 @@ export function useAccionesPago(order: WebOrder, estado: EstadoTarjetaPagos | nu
     setOcupado(true);
     try {
       const url = enlace.url ?? (await obtenerEnlacePago(order.id));
-      if (!url && estado !== 'E') {
+      if (!url && estado !== 'E' && estado !== 'H') {
         toast({ title: t('acciones.sinEnlace'), variant: 'destructive' });
         return;
       }

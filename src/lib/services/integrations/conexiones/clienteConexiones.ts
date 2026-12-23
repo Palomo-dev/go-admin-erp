@@ -4,7 +4,7 @@
  * Los tipos de respuesta son los de los módulos de servidor (solo `import type`).
  */
 import type { ItemCatalogo } from './catalogoConexiones';
-import type { ConexionResumen, EventoCompleto, EventoResumen, ResultadoGuardarLlaves } from './conexiones.server';
+import type { ConexionResumen, EventoCompleto, EventoResumen, ResultadoGuardarLlaves, ResultadoMercadoPagoLink } from './conexiones.server';
 import type { CuentaVerificada, Prueba } from './probadoresLlaves.server';
 import type { CambiosLlave, CambiosWebhook, CanalLlave, EntradaWebhook, LlaveApiResumen, ResultadoEnvio, WebhookSalienteResumen } from './desarrolladores.server';
 import type { Ambiente, ErrorFormato, ProveedorLlaves } from './definicionesLlaves';
@@ -29,7 +29,7 @@ export interface DetalleConexion {
     errores24h: number;
     conectadaEn: string | null;
     creada: string | null;
-    ajustes: { hotelId: string | null; propertyId: string | null; modo: string | null };
+    ajustes: { hotelId: string | null; propertyId: string | null; modo: string | null; linkPago?: string | null; nombreCobro?: string | null };
     /** «Conectado como …» (lo que el proveedor dijo en la última prueba correcta). */
     cuentaVerificada: (CuentaVerificada & { verificadaEn?: string | null }) | null;
   };
@@ -44,6 +44,8 @@ export interface DetalleConexion {
   asistenteLlaves: ProveedorLlaves | null;
   /** Método de pago que «Dónde se usa» actualizaría, con lo que ya tiene guardado (null si no hay). */
   metodoGuardado?: { codigo: string; activo: boolean; tienda: boolean; pos: boolean | null; sucursales: number[] | null } | null;
+  /** Solo Mercado Pago: qué forma es esta conexión y el id de la otra (con credenciales / con link) si existe. */
+  mercadoPago?: { forma: 'link' | 'credenciales'; otra: string | null; buscaPagos: boolean } | null;
 }
 
 /** Error de la API con su `codigo` (p. ej. FORMATO, METODO_EN_USO, CUENTA_SOCIO, PENDIENTE_ACTIVAR). */
@@ -104,6 +106,8 @@ export const apiConexiones = {
   probar: (id: string) => pedir<Prueba & { proveedor: string }>(`/api/integrations/conexiones/${encodeURIComponent(id)}/probar`, { method: 'POST' }),
   guardarLlaves: (b: { proveedor: ProveedorLlaves; ambiente: Ambiente; valores: Record<string, string>; conexionId?: string | null; nombre?: string | null; sucursalId?: number | null }) =>
     pedir<ResultadoGuardarLlaves>('/api/integrations/conexiones/llaves', post(b)),
+  guardarMercadoPagoLink: (b: { link: string; nombreCobro: string; accessToken?: string | null; nombre?: string | null; conexionId?: string | null }) =>
+    pedir<ResultadoMercadoPagoLink>('/api/integrations/conexiones/mercadopago-link', post(b)),
   enlazarUso: (id: string, b: { tienda: boolean; pos: boolean; sucursales: number[] }) =>
     pedir<{ metodo: string; creado: boolean }>(`/api/integrations/conexiones/${encodeURIComponent(id)}/uso`, post(b)),
   cambiarEstado: (id: string, accion: 'pausar' | 'reanudar' | 'desconectar') =>

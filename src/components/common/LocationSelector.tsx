@@ -37,8 +37,7 @@ interface MunicipalityOption {
   state_name: string;
 }
 
-const inputBaseClass = 'block w-full rounded-lg border border-gray-300 dark:border-gray-600 focus:border-blue-500 focus:ring-blue-500 shadow-sm px-4 py-3 sm:text-sm dark:bg-white dark:text-gray-900';
-const branchInputClass = 'input input-bordered w-full focus:ring-2 focus:ring-blue-500 transition-all duration-200 bg-gray-50 hover:bg-white dark:bg-white dark:text-gray-900 dark:border-gray-300';
+const inputBaseClass = 'block w-full rounded-lg border border-gray-300 dark:border-gray-600 focus:border-blue-500 focus:ring-blue-500 shadow-sm h-10 px-3 py-2 text-sm bg-white dark:text-gray-900';
 const labelClass = 'block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1';
 const branchLabelClass = 'block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5';
 const errorClass = 'border-red-300 dark:border-red-500';
@@ -51,7 +50,7 @@ export default function LocationSelector({ value, onChange, errors = {}, layout 
   const [loadingMunicipalities, setLoadingMunicipalities] = useState(false);
 
   const isBranchStyle = layout === 'stacked';
-  const inputClass = isBranchStyle ? branchInputClass : inputBaseClass;
+  const inputClass = inputBaseClass;
   const lblClass = isBranchStyle ? branchLabelClass : labelClass;
 
   useEffect(() => {

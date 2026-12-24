@@ -176,11 +176,11 @@ export function EliminarClientesDialog({
         )}
 
         <DialogFooter className="flex-col gap-2 sm:flex-row">
-          <Button variant="outline" onClick={() => onAbiertoChange(false)} disabled={!!trabajando}>
+          <Button className="h-10" variant="outline" onClick={() => onAbiertoChange(false)} disabled={!!trabajando}>
             {tk('comun.cancelar')}
           </Button>
           {bloqueados.length > 0 && (
-            <Button variant="outline" onClick={inactivarBloqueados} disabled={!!trabajando}>
+            <Button className="h-10" variant="outline" onClick={inactivarBloqueados} disabled={!!trabajando}>
               {trabajando === 'inactivando' ? (
                 <Loader2 aria-hidden="true" className="mr-2 size-4 animate-spin" />
               ) : (
@@ -190,7 +190,7 @@ export function EliminarClientesDialog({
             </Button>
           )}
           {eliminables > 0 && (
-            <Button variant="destructive" onClick={eliminar} disabled={!!trabajando}>
+            <Button className="h-10" variant="destructive" onClick={eliminar} disabled={!!trabajando}>
               {trabajando === 'eliminando' ? (
                 <Loader2 aria-hidden="true" className="mr-2 size-4 animate-spin" />
               ) : (

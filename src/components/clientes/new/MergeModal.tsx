@@ -85,7 +85,7 @@ export function MergeModal({ existingClient, newClientData, onMerge, onCancel }:
           <Button
             variant="outline"
             onClick={() => onMerge('keep-existing')}
-            className="w-full sm:w-auto"
+            className="h-10 w-full sm:w-auto"
           >
             {t('duplicado.usarExistente')}
           </Button>
@@ -93,14 +93,14 @@ export function MergeModal({ existingClient, newClientData, onMerge, onCancel }:
           <Button
             variant="secondary"
             onClick={() => onMerge('update-existing')}
-            className="w-full sm:w-auto"
+            className="h-10 w-full sm:w-auto"
           >
             {t('duplicado.actualizarExistente')}
           </Button>
           
           <Button
             onClick={() => onMerge('create-new')}
-            className="w-full sm:w-auto"
+            className="h-10 w-full sm:w-auto"
           >
             {t('duplicado.crearNuevo')}
           </Button>

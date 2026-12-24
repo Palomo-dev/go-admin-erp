@@ -506,11 +506,11 @@ export function ImportarClientesDialog({ abierto, onAbiertoChange, organizationI
             </div>
 
             <div className="flex items-center justify-between">
-              <Button variant="outline" size="sm" onClick={descargarPlantillaClientes}>
+              <Button className="h-10" variant="outline" onClick={descargarPlantillaClientes}>
                 <Download aria-hidden="true" className="mr-2 size-4" />
                 {t('cabecera.descargarPlantilla')}
               </Button>
-              <Button variant="outline" onClick={() => cerrar(false)}>
+              <Button className="h-10" variant="outline" onClick={() => cerrar(false)}>
                 {tk('comun.cancelar')}
               </Button>
             </div>
@@ -613,11 +613,11 @@ export function ImportarClientesDialog({ abierto, onAbiertoChange, organizationI
             <div className="flex items-center justify-between">
               {paso === 'preview' && (
                 <>
-                  <Button variant="outline" onClick={reiniciar}>
+                  <Button className="h-10" variant="outline" onClick={reiniciar}>
                     <X aria-hidden="true" className="mr-2 size-4" />
                     {tk('comun.cancelar')}
                   </Button>
-                  <Button onClick={() => void importar()} disabled={procesando}>
+                  <Button className="h-10" onClick={() => void importar()} disabled={procesando}>
                     <Upload aria-hidden="true" className="mr-2 size-4" />
                     {t('importar.importarN', { count: stats.total, n: entero(stats.total) })}
                   </Button>
@@ -630,10 +630,10 @@ export function ImportarClientesDialog({ abierto, onAbiertoChange, organizationI
               )}
               {paso === 'complete' && (
                 <>
-                  <Button variant="outline" onClick={() => cerrar(false)}>
+                  <Button className="h-10" variant="outline" onClick={() => cerrar(false)}>
                     {tk('comun.cerrar')}
                   </Button>
-                  <Button variant="outline" onClick={reiniciar}>
+                  <Button className="h-10" variant="outline" onClick={reiniciar}>
                     <Upload aria-hidden="true" className="mr-2 size-4" />
                     {t('importar.otroArchivo')}
                   </Button>

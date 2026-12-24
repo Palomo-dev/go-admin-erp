@@ -1015,7 +1015,7 @@ export function ClientForm({ organizationId, branchId, clientId, mode = 'create'
                       id="parentCustomer"
                       value={parentCustomerId}
                       onChange={(e) => setParentCustomerId(e.target.value)}
-                      className="h-10 w-full rounded-md border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 ring-offset-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:ring-offset-gray-950"
+                      className="h-10 w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 ring-offset-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:ring-offset-gray-950"
                     >
                       <option value="">{t('campos.sinEmpresa')}</option>
                       {companies.map((c) => (
@@ -1038,7 +1038,7 @@ export function ClientForm({ organizationId, branchId, clientId, mode = 'create'
                       name="documentType"
                       value={formData.documentType}
                       onChange={(e) => setFormData(prev => ({ ...prev, documentType: e.target.value as DocumentType }))}
-                      className="h-10 w-full rounded-md border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 ring-offset-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:ring-offset-gray-950"
+                      className="h-10 w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 ring-offset-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:ring-offset-gray-950"
                     >
                       {visibleDocumentTypes.map((type) => (
                         <option key={type.value} value={type.value}>
@@ -1066,7 +1066,7 @@ export function ClientForm({ organizationId, branchId, clientId, mode = 'create'
                         size="icon"
                         onClick={() => consultarDocumento()}
                         disabled={!habeasDataAuth || consultandoDian || !formData.documentNumber || formData.documentNumber.length < 4}
-                        className="h-10 w-10 shrink-0 rounded-md bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/50 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/50 hover:text-blue-700 dark:hover:text-blue-300 disabled:opacity-40 disabled:bg-gray-50 dark:disabled:bg-gray-900 disabled:border-gray-200 dark:disabled:border-gray-700 disabled:text-gray-400"
+                        className="h-10 w-10 shrink-0 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/50 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/50 hover:text-blue-700 dark:hover:text-blue-300 disabled:opacity-40 disabled:bg-gray-50 dark:disabled:bg-gray-900 disabled:border-gray-200 dark:disabled:border-gray-700 disabled:text-gray-400"
                         title={t('campos.consultarDian')}
                         aria-label={t('campos.consultarDian')}
                       >
@@ -1422,7 +1422,7 @@ export function ClientForm({ organizationId, branchId, clientId, mode = 'create'
                   variant="outline"
                   onClick={() => (embedded && onCancel ? onCancel() : router.back())}
                   disabled={loading}
-                  className="min-w-[100px]"
+                  className="h-10 min-w-[100px]"
                 >
                   <X className="h-4 w-4 mr-2" />
                   {tk('comun.cancelar')}
@@ -1432,7 +1432,7 @@ export function ClientForm({ organizationId, branchId, clientId, mode = 'create'
                   type="submit" 
                   disabled={loading || (customerType === 'company' ? !formData.companyName : (!formData.firstName || !formData.lastName))}
                   className={cn(
-                    "min-w-[160px] bg-blue-600 hover:bg-blue-700",
+                    "h-10 min-w-[160px] bg-blue-600 hover:bg-blue-700",
                     loading ? "opacity-80" : ""
                   )}
                 >

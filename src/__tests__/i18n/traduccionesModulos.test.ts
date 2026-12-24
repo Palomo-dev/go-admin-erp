@@ -221,6 +221,10 @@ function clavesPedidas(codigo: string): { ns: string; clave: string; prefijo: bo
   for (const m of codigo.matchAll(/(?:const|let)\s+(\w+)\s*=\s*useKitT\(\)/g)) {
     vinculos.push({ variable: m[1], ns: 'kit', posicion: m.index ?? 0 });
   }
+  // «SEO y redes» y «Analítica» leen sus textos con un hook propio.
+  for (const m of codigo.matchAll(/(?:const|let)\s+(\w+)\s*=\s*useTextosSeoAnalitica\(\)/g)) {
+    vinculos.push({ variable: m[1], ns: 'sitioWeb.seoanalitica', posicion: m.index ?? 0 });
+  }
   const salida: { ns: string; clave: string; prefijo: boolean }[] = [];
   new Set(vinculos.map((v) => v.variable)).forEach((variable) => {
     const propios = vinculos.filter((v) => v.variable === variable).sort((a, b) => a.posicion - b.posicion);

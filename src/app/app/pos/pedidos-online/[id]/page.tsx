@@ -1,5 +1,7 @@
 'use client';
 
+import { useMonedaOrganizacion } from '@/lib/hooks/useOrgCurrency';
+import { formatTimeInTz } from '@/lib/utils/dateDisplay';
 import { useFormatDate, useOrgTimezone } from '@/lib/context/OrganizationTimezoneContext';
 import { esDomicilio, tipoEntregaEfectivo } from '@/lib/pos/pedidosWeb/tipoEntrega';
 import { useParams } from 'next/navigation';
@@ -11,7 +13,7 @@ import { imprimirComanda, textosImpresionDe } from '@/lib/pos/cocina/imprimirCom
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { DollarSign, Loader2, Repeat } from 'lucide-react';
-import { clasesBoton } from '@/components/kit';
+import { AvisoTonal, clasesBoton } from '@/components/kit';
 import { useWebOrderDetail } from './hooks/useWebOrderDetail';
 import { useTrazabilidadPedido } from './hooks/useTrazabilidadPedido';
 import { useCambiosPedido } from './hooks/useCambiosPedido';
@@ -32,6 +34,7 @@ import {
   ConfirmOrderDialog,
   CancelOrderDialog,
   CobrarPedidoDialog,
+  VerificarPagoLinkDialog,
 } from './components';
 import { AssignDeliveryDialog, cobroDelPedido } from '@/components/pos/pedidos-online';
 import { ValoracionVisitaCard } from '@/components/pos/mesas/solicitudes/ValoracionVisitaCard';
@@ -44,7 +47,9 @@ import { claveRubro } from '@/lib/pos/pedidosWeb/rubroPedidos';
 import { useRubroPedidos } from '@/components/pos/pedidos-online/rubroPedidosUi';
 import { useIntentosPago } from '@/components/pos/pedidos-online/pagos/useIntentosPago';
 import { BotonReenviarEnlace } from '@/components/pos/pedidos-online/pagos/TarjetaPagosIntentos';
-import { estadoTarjetaPagos } from '@/lib/pos/pedidosWeb/intentosPago';
+import { BotonVerificarPago } from '@/components/pos/pedidos-online/pagos/CuerpoPagoLink';
+import { esMetodoPagoLink } from '@/lib/pagos/pagoLinkMercadoPago';
+import { estadoTarjetaPagos, primerNombre, ultimoIntento } from '@/lib/pos/pedidosWeb/intentosPago';
 import { cn } from '@/utils/Utils';
 import { FranjaRevisionFactura, TarjetaFacturaPedido } from '@/components/clientes/facturacion/TarjetaFacturaPedido';
 import { TarjetaEntregaEnvio } from './components/TarjetaEntregaEnvio';
@@ -99,6 +104,7 @@ export default function WebOrderDetailPage() {
     handleCreateShipment,
     handleCobrar,
     handleMarcarPagadoPasarela,
+    handleVerificarPagoLink,
     puedeMarcarPagado,
     cobroDialogo,
     abrirCobro,
@@ -121,6 +127,10 @@ export default function WebOrderDetailPage() {
   // Zona de la sede del pedido: la misma con que la tarjeta «Pagos» pinta las horas.
   const { timezone: zonaSede } = useFormatDate(order?.branch_id);
   const [cambioAbierto, setCambioAbierto] = useState(false);
+  // Pago con link de Mercado Pago (Figma 3371:352724 › 08–10).
+  const [verificarAbierto, setVerificarAbierto] = useState(false);
+  const tLink = useTranslations('mercadoPagoLink.verificar');
+  const { formatear } = useMonedaOrganizacion();
   // Tarjeta «Entrega» con el envío real (Figma 3236-223013): el envío, «Ver guía» y la entrega de Logística.
   const envioPedido = useEnvioDelPedido(order, organizationId);
   const { imprimirGuias } = useImpresionLogistica();
@@ -159,6 +169,13 @@ export default function WebOrderDetailPage() {
   // y «Reenviar enlace por WhatsApp» va en la barra fija de abajo.
   const estadoPagos = estadoTarjetaPagos(order, intentosPago.intentos);
   const pagoRechazado = estadoPagos === 'C' || estadoPagos === 'C2';
+  // Pago con link por verificar o incompleto: igual que el rechazado, «Pagos» va arriba en el celular.
+  const pagoPorVerificar = estadoPagos === 'H' || estadoPagos === 'H2';
+  const pagosArriba = pagoRechazado || pagoPorVerificar;
+  const avisoLink = estadoPagos === 'H' ? ultimoIntento(intentosPago.intentos, 'order') : null;
+  const pagoConLink = esMetodoPagoLink(order.payment_method);
+  // Un pedido cancelado no se verifica: la base lo rechaza.
+  const verificarPago = puedeMarcarPagado && pagoConLink && order.status !== 'cancelled' && order.status !== 'rejected' ? () => setVerificarAbierto(true) : undefined;
 
   // «Imprimir comanda»: la comanda del pedido, por el mismo camino que Comandas.
   const imprimir = async () => {
@@ -270,6 +287,7 @@ export default function WebOrderDetailPage() {
       intentosPago={intentosPago}
       movil={movil}
       onVerContraentrega={() => irA(ID_CONTRAENTREGA)}
+      onVerificarPago={verificarPago}
     />
   );
 
@@ -292,6 +310,20 @@ export default function WebOrderDetailPage() {
       />
       {/* Factura electrónica con otro documento que la ficha (Figma 06 Clientes 3193-20582): «Revisar» baja a la tarjeta. */}
       <FranjaRevisionFactura order={order} />
+      {/* El comprador avisó que pagó con el link de Mercado Pago (Figma 3371:352724 › 08). */}
+      {avisoLink && (
+        <AvisoTonal
+          tono="advertencia"
+          titulo={tLink('aviso', {
+            tieneNombre: primerNombre(order.customer_name || order.customer?.full_name) ? 'si' : 'no',
+            nombre: primerNombre(order.customer_name || order.customer?.full_name),
+            hora: formatTimeInTz(avisoLink.created_at, zonaSede),
+            monto: formatear(Number(avisoLink.amount ?? order.total) || 0),
+          })}
+          descripcion={tLink('avisoDetalle')}
+          accion={verificarPago ? { etiqueta: tLink('boton'), onClick: verificarPago } : undefined}
+        />
+      )}
       {/* Contraentrega con anticipo pendiente (Figma 3014:194407 › 06): vence y se cancela solo. */}
       <AvisoAnticipoPendiente order={order} timezone={timezone} />
       {/* Anticipo pagado con el pedido vencido (Figma 3181-202769 › 05): reactivar o devolver. */}
@@ -315,7 +347,7 @@ export default function WebOrderDetailPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Columna principal */}
         <div className="lg:col-span-2 space-y-6">
-          {pagoRechazado && <div className="lg:hidden">{tarjetaPagos(true)}</div>}
+          {pagosArriba && <div className="lg:hidden">{tarjetaPagos(true)}</div>}
           {/* Celular (Figma 3236-223322): con el envío en la calle, «Entrega» va primero. */}
           {activo && !esComerAqui && <div className="lg:hidden">{tarjetaEntrega()}</div>}
           <OrderProductsCard order={order} puedeQuitarPromocion={puedeQuitarPromocion} onCambio={() => void loadOrder()} />
@@ -351,7 +383,7 @@ export default function WebOrderDetailPage() {
             onCancel={() => setCancelDialogOpen(true)}
             onConvertToSale={handleConvertToSale}
             onCobrar={(entregar) => (entregar ? cobrarYEntregar() : cobrarSinEntregar())}
-            onMarcarPagadoPasarela={puedeMarcarPagado ? () => void handleMarcarPagadoPasarela() : undefined}
+            onMarcarPagadoPasarela={pagoConLink ? verificarPago : puedeMarcarPagado ? () => void handleMarcarPagadoPasarela() : undefined}
             onPrint={trazabilidad.comandaId ? () => void imprimir() : undefined}
             sinCajaAbierta={sinCaja}
             cajaEtiqueta={cajaEtiqueta}
@@ -391,7 +423,7 @@ export default function WebOrderDetailPage() {
             )}
           </div>
           {/* «Pagos» arriba de Cliente y Entrega (Figma 2725:192149). Con pago rechazado, en el celular va arriba. */}
-          <div id={ID_PAGOS_PEDIDO} className={cn('scroll-mt-20', pagoRechazado && 'hidden lg:block')}>
+          <div id={ID_PAGOS_PEDIDO} className={cn('scroll-mt-20', pagosArriba && 'hidden lg:block')}>
             {tarjetaPagos(false)}
           </div>
           <OrderCustomerCard order={order} />
@@ -406,11 +438,12 @@ export default function WebOrderDetailPage() {
 
       {/* Móvil (Figma 1982:946211): «Cobrar y entregar» fijo abajo; con pago rechazado, «Reenviar
           enlace por WhatsApp» (captura 05). Si aplican los dos, van uno encima del otro. */}
-      {(cobro.cobraYEntrega || pagoRechazado) && (
+      {(cobro.cobraYEntrega || pagoRechazado || (pagoPorVerificar && verificarPago)) && (
         <div className="sticky bottom-0 -mx-4 flex flex-col gap-2 border-t border-line bg-surface p-4 sm:hidden">
           {pagoRechazado && estadoPagos && (
             <BotonReenviarEnlace order={order} estado={estadoPagos} datos={intentosPago} timezone={zonaSede} tamano="lg" />
           )}
+          {pagoPorVerificar && verificarPago && <BotonVerificarPago tamano="lg" onClick={verificarPago} deshabilitado={actionLoading} />}
           {cobro.cobraYEntrega && (
             <button
               type="button"
@@ -437,7 +470,8 @@ export default function WebOrderDetailPage() {
         onConfirm={handleConfirmOrder}
         markAsPaid={markAsPaid}
         // Contraentrega con anticipo: el resto se cobra al entregar, no al confirmar (sin casilla).
-        onMarkAsPaidChange={seCobraAlEntregar(order) ? undefined : setMarkAsPaid}
+        // Link de Mercado Pago: se marca pagado solo al verificar la operación.
+        onMarkAsPaidChange={seCobraAlEntregar(order) || pagoConLink ? undefined : setMarkAsPaid}
         isLoading={actionLoading}
         yaPagado={order.payment_status === 'paid'}
         avisoTiempos={avisoTiempos}
@@ -453,6 +487,17 @@ export default function WebOrderDetailPage() {
         cargando={actionLoading}
         onConfirmar={confirmarCobro}
       />
+
+      {pagoConLink && (
+        <VerificarPagoLinkDialog
+          order={order}
+          abierto={verificarAbierto}
+          onAbiertoChange={setVerificarAbierto}
+          operacionAvisada={avisoLink?.reference ?? null}
+          cargando={actionLoading}
+          onVerificar={handleVerificarPagoLink}
+        />
+      )}
 
       <CancelOrderDialog
         open={cancelDialogOpen}

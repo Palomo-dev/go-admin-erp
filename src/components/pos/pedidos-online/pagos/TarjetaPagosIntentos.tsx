@@ -47,6 +47,8 @@ const TONO_INSIGNIA: Record<EstadoTarjetaPagos, TonoBadge> = {
   E: 'peligro',
   F: 'informacion',
   G: 'advertencia',
+  H: 'advertencia',
+  H2: 'advertencia',
 };
 
 export function InsigniaPagos({ estado }: { estado: EstadoTarjetaPagos }) {
@@ -96,8 +98,8 @@ export function CuerpoPagosIntentos({
   onVerContraentrega,
 }: {
   order: PedidoConStock;
-  /** Cualquier estado salvo D (pagado), que es la tarjeta de hoy con el historial. */
-  estado: Exclude<EstadoTarjetaPagos, 'D'>;
+  /** Cualquier estado salvo D (pagado: la tarjeta de hoy con el historial) y H/H2 (`CuerpoPagoLink`). */
+  estado: Exclude<EstadoTarjetaPagos, 'D' | 'H' | 'H2'>;
   datos: DatosIntentosPago;
   timezone: string;
   /** Copia de arriba en el celular (pago rechazado): «Reenviar» va en la barra fija bajo `sm`. */

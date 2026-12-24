@@ -240,7 +240,7 @@ export const consultarPedido: ToolDefinition<ConsultarPedidoArgs> = {
       sedes: ubicacion?.sedes ?? null,
     });
     const envio = pedido.envio ?? null;
-    const avisos = lineaAvisosPedido(pedido).replace(/^\s*AVISOS DE ESTE PEDIDO:\s*/, '').replace(/\s+$/, '') || null;
+    const avisos = lineaAvisosPedido(pedido, { audiencia: 'interno' }).replace(/^\s*AVISOS DE ESTE PEDIDO:\s*/, '').replace(/\s+$/, '') || null;
     return {
       ok: true,
       message: `Pedido ${pedido.order_number}: ${r.estado}. Pago: ${r.pago}.`,

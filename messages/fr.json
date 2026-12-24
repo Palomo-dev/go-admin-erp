@@ -42429,6 +42429,7 @@
       "envioCreado": "Envoi créé"
     },
     "cobro": {
+      "verificarPagoLink": "Cette commande se paie avec le lien Mercado Pago : utilisez « Vérifier le paiement » et confirmez le numéro d’opération.",
       "cobrar": "Encaisser",
       "cobrarYEntregar": "Encaisser et remettre",
       "sinCaja": "La succursale n’a pas de caisse ouverte.",
@@ -73768,6 +73769,8 @@
   },
   "pagosIntentos": {
     "insignias": {
+      "H": "Paiement à vérifier",
+      "H2": "Paiement incomplet",
       "A": "En attente de paiement",
       "B": "Paiement en cours",
       "C": "Paiement refusé",
@@ -73778,6 +73781,12 @@
       "G": "En attente du justificatif"
     },
     "filas": {
+      "metodo": "Moyen",
+      "compradorAviso": "Signalé par le client",
+      "operacion": "Numéro d’opération",
+      "apartadosHasta": "Produits réservés jusqu’au",
+      "recibido": "Reçu",
+      "falta": "Reste à payer",
       "estado": "Statut",
       "estadoPedido": "Statut de la commande",
       "metodoElegido": "Moyen choisi",
@@ -73791,6 +73800,9 @@
       "importe": "Montant"
     },
     "valores": {
+      "porVerificar": "À vérifier",
+      "incompleto": "Paiement incomplet",
+      "sinVerificar": "Non vérifié",
       "porCobrar": "À encaisser",
       "rechazadoReintentar": "Refusé · peut réessayer",
       "expiradoSinCobro": "Expiré · sans encaissement",
@@ -73868,9 +73880,13 @@
       "noInformaGenerico": "La passerelle ne l’indique pas"
     },
     "intentos": {
+      "operacion": "opération {numero}",
+      "faltaVerificarlo": "Reste à vérifier",
       "titulo": "Tentatives de paiement",
       "tituloAnticipo": "Tentatives de l’acompte",
       "eventos": {
+        "linkMostrado": "Lien de paiement affiché",
+        "avisoDePago": "Le client a indiqué avoir payé",
         "link_created": "Lien de paiement créé",
         "enlaceAnticipo": "Lien de l’acompte créé",
         "pending": "Paiement en cours",
@@ -73903,12 +73919,15 @@
       "cargando": "Préparation du lien…"
     },
     "mensajes": {
+      "porVerificar": "{tieneNombre, select, si {Bonjour {nombre},} other {Bonjour,}} nous vérifions le paiement de votre commande {numero}. Pouvez-vous nous envoyer le numéro d’opération ou le justificatif de Mercado Pago ?",
+      "incompleto": "{tieneNombre, select, si {Bonjour {nombre},} other {Bonjour,}} nous avons reçu une partie du paiement de votre commande {numero}. Vous pouvez voir le reste et le compléter ici : {url}",
       "esperando": "{tieneNombre, select, si {Bonjour {nombre},} other {Bonjour,}} nous n’avons pas encore reçu le paiement de votre commande {numero}. Vous pouvez la payer avant {hora} ici : {url}",
       "rechazado": "{tieneNombre, select, si {Bonjour {nombre},} other {Bonjour,}} votre paiement de la commande {numero} n’est pas passé : {motivo}. Vous pouvez réessayer avec une autre carte, Nequi ou PSE avant {hora} ici : {url}",
       "rechazadoSinMotivo": "{tieneNombre, select, si {Bonjour {nombre},} other {Bonjour,}} votre paiement de la commande {numero} n’a pas abouti. Vous pouvez réessayer avant {hora} ici : {url}",
       "vencido": "{tieneNombre, select, si {Bonjour {nombre},} other {Bonjour,}} votre commande {numero} a expiré car nous n’avons pas reçu le paiement, et les produits ont été libérés. Si vous les voulez toujours, vous pouvez passer une nouvelle commande sur la boutique{tieneUrl, select, si { : {url}} other {.}}"
     },
     "acciones": {
+      "escribirA": "Écrire à {nombre} par WhatsApp",
       "reenviar": "Renvoyer le lien par WhatsApp",
       "copiar": "Copier le lien",
       "escribir": "Écrire au client",
@@ -73918,6 +73937,8 @@
       "sinEnlace": "Impossible de préparer le lien de la commande : vérifiez que la boutique est publiée"
     },
     "lista": {
+      "porVerificar": "Paiement à vérifier",
+      "incompleto": "Paiement incomplet",
       "rechazado": "Paiement refusé",
       "enProceso": "Paiement en cours",
       "esperando": "En attente de paiement",
@@ -74886,5 +74907,165 @@
   "avisosPagoPedido": {
     "titulo": "Paiements des commandes en ligne",
     "detalle": "Quand un client paie une commande de la boutique en ligne ou son acompte, et quand elle est remboursée"
+  },
+  "mercadoPagoLink": {
+    "forma": {
+      "titulo": "Connecter Mercado Pago",
+      "subtitulo": "Comment voulez-vous encaisser ?",
+      "credenciales": {
+        "titulo": "Avec des identifiants (recommandé)",
+        "descripcion": "GO Admin crée chaque paiement avec le montant et la commande déjà remplis. Le paiement se confirme tout seul."
+      },
+      "link": {
+        "titulo": "Avec votre lien de paiement",
+        "descripcion": "Le client ouvre votre lien, saisit le montant et vous confirmez le paiement dans la commande. Aucune clé nécessaire."
+      },
+      "lasDos": "Vous pouvez connecter les deux. Avec les identifiants connectés, le lien n’apparaît que si Mercado Pago refuse le paiement.",
+      "nombre": "Nom de la connexion",
+      "nombreAyuda": "Vous le verrez dans Moyens de paiement et dans les rapports.",
+      "nombrePorDefecto": "Mercado Pago · link",
+      "riesgo": {
+        "titulo": "Mercado Pago refuse vos paiements pour risque ?",
+        "descripcion": "Réglez-le d’abord avec eux. Le lien ne lève pas ce blocage et ils peuvent restreindre tout le compte."
+      }
+    },
+    "datos": {
+      "titulo": "Connecter Mercado Pago avec un lien",
+      "tituloEditar": "Modifier le lien Mercado Pago",
+      "subtitulo": "Collez votre lien et vérifiez qu’il s’ouvre",
+      "link": "Lien de paiement",
+      "linkAyuda": "Créez-le dans Mercado Pago sans montant fixe, pour que le client saisisse celui de sa commande.",
+      "abrir": "Ouvrir le lien",
+      "nombre": "Nom que le client verra dans Mercado Pago",
+      "nombreAyuda": "Nous l’affichons avant le paiement, pour qu’il vérifie qu’il vous paie bien.",
+      "nombreEjemplo": "Boutique Exemple",
+      "token": "Access Token du même compte (facultatif)",
+      "tokenAyuda": "Avec lui, GO Admin recherche le paiement et le confirme tout seul quand il n’y a aucun doute. Sans lui, c’est vous qui confirmez.",
+      "tokenYaGuardado": "Il y en a déjà un enregistré. Laissez vide pour le conserver.",
+      "revisar": "Vérifier le lien",
+      "guardar": "Enregistrer",
+      "errorCarga": "Impossible de charger les données de la connexion. Fermez et réessayez."
+    },
+    "errores": {
+      "link": "Ce lien n’est pas de Mercado Pago. Copiez-le en entier, avec https.",
+      "linkVacio": "Collez votre lien de paiement.",
+      "nombre": "Saisissez le nom que le client verra.",
+      "tokenRechazado": "Mercado Pago n’accepte pas cet Access Token. Copiez-le à nouveau ou laissez vide.",
+      "tokenSinRespuesta": "Mercado Pago n’a pas répondu et nous n’avons pas pu tester l’Access Token. Réessayez ou laissez vide.",
+      "tokenDePrueba": "Cet Access Token est de test. Utilisez celui de production.",
+      "yaConectado": "Vous avez déjà un lien Mercado Pago connecté. Modifiez-le depuis sa connexion.",
+      "metodoEnUso": "Le moyen « Mercado Pago (link) » est déjà utilisé par une autre connexion.",
+      "guardar": "Impossible d’enregistrer. Réessayez."
+    },
+    "listo": {
+      "titulo": "Mercado Pago avec lien est actif",
+      "guardado": "Enregistré : {fecha}",
+      "verConexion": "Voir la connexion",
+      "prueba": {
+        "titulo": "Faites un achat test dans votre boutique",
+        "descripcion": "Vous verrez ce que votre client verra en payant."
+      }
+    },
+    "filas": {
+      "link": "Lien de paiement",
+      "nombre": "Nom sur le paiement",
+      "buscar": "Recherche du paiement",
+      "confirmacion": "Confirmation",
+      "usadoPor": "Utilisé par"
+    },
+    "valores": {
+      "buscarCuenta": "Dans le compte {cuenta}",
+      "buscarSi": "Oui, avec l’Access Token",
+      "buscarNo": "Non, sans Access Token",
+      "automatica": "Automatique quand il n’y a aucun doute",
+      "aMano": "À la main, dans la commande",
+      "tiendaWeb": "Boutique en ligne"
+    },
+    "detalle": {
+      "titulo": "Lien de paiement",
+      "editar": "Modifier"
+    },
+    "otra": {
+      "lasDosTitulo": "Vous avez les deux façons d’encaisser",
+      "lasDosDescripcion": "Le client paie avec les identifiants. Si Mercado Pago refuse ce paiement, nous lui proposons le lien dans la même commande.",
+      "credenciales": {
+        "titulo": "Encaissez aussi avec des identifiants",
+        "descripcion": "Le montant est rempli et le paiement se confirme tout seul. Le lien reste pour les paiements refusés par Mercado Pago.",
+        "ver": "Voir la connexion avec identifiants",
+        "conectar": "Connecter avec des identifiants"
+      },
+      "link": {
+        "titulo": "Ajoutez votre lien de paiement",
+        "descripcion": "Si Mercado Pago refuse un paiement, le client peut payer avec votre lien dans la même commande.",
+        "ver": "Voir la connexion avec lien",
+        "conectar": "Connecter votre lien"
+      }
+    },
+    "verificar": {
+      "boton": "Vérifier le paiement",
+      "botonAyuda": "Recherchez le paiement du lien Mercado Pago et confirmez-le avec son numéro d’opération.",
+      "aviso": "{tieneNombre, select, si {{nombre}} other {Le client}} a indiqué à {hora} avoir payé {monto} avec le lien Mercado Pago.",
+      "avisoDetalle": "Vérifiez le paiement avant de préparer la commande.",
+      "titulo": "Vérifier le paiement de {numero}",
+      "descripcion": "Choisissez le paiement arrivé sur votre compte Mercado Pago.",
+      "descripcionManual": "Retrouvez le paiement dans votre Mercado Pago et saisissez ici son numéro d’opération et son montant.",
+      "buscando": "Recherche des paiements dans Mercado Pago…",
+      "errorCarga": "Impossible de rechercher les paiements.",
+      "reintentar": "Réessayer",
+      "sinRespuesta": "Mercado Pago n’a pas répondu. Vérifiez dans votre compte et saisissez le numéro d’opération et le montant.",
+      "sinPagos": "Aucun paiement pour cette commande pour l’instant",
+      "sinPagosDetalle": "Cela peut prendre quelques minutes. Si le client vous a donné le numéro d’opération, recherchez-le ci-dessous.",
+      "pagosEncontrados": "Paiements trouvés dans Mercado Pago",
+      "calce": {
+        "exacto": "Montant exact",
+        "falta": "Il manque {monto}",
+        "sobra": "{monto} en trop",
+        "usado": "Déjà utilisé dans une autre commande",
+        "usadoEn": "Déjà utilisé dans {pedido}",
+        "no_aprobado": "Non approuvé"
+      },
+      "operacion": "Opération {numero}",
+      "operacionAprobada": "Opération {numero} · approuvé",
+      "numeroNoAparece": "Il n’apparaît pas ? Saisissez le numéro d’opération",
+      "numero": "Numéro d’opération",
+      "numeroAyuda": "Il figure sur le justificatif Mercado Pago du client.",
+      "buscar": "Rechercher",
+      "noAparece": "Il n’est pas dans le compte connecté. Vérifiez le numéro ; si vous l’avez déjà vu dans votre Mercado Pago, saisissez le montant.",
+      "valor": "Montant reçu",
+      "valorAyuda": "Celui que vous voyez dans votre Mercado Pago, avant commissions.",
+      "resumen": {
+        "total": "Total de la commande",
+        "abonado": "Déjà reçu",
+        "elegido": "Paiement choisi (Mercado Pago · link)",
+        "porCobrar": "Reste à encaisser",
+        "sobra": "Payé en trop",
+        "queda": "La commande devient",
+        "pagado": "Payée",
+        "incompleto": "Paiement incomplet"
+      },
+      "nota": "Un même paiement ne peut pas servir pour deux commandes. GO Admin propose ; c’est vous qui confirmez, et l’auteur est enregistré.",
+      "notaAbono": "Il est enregistré comme acompte. La commande n’est pas marquée payée tant que le total n’est pas atteint.",
+      "avisar": "Prévenir le client que sa commande est confirmée",
+      "confirmar": "Confirmer le paiement",
+      "registrarAbono": "Enregistrer l’acompte",
+      "eligePago": "Choisissez un paiement ou saisissez son numéro d’opération et son montant",
+      "hecho": "Paiement de {numero} confirmé",
+      "abonoHecho": "Acompte de {numero} enregistré",
+      "abonoFalta": "Il manque {monto} pour compléter la commande.",
+      "errores": {
+        "OPERACION_YA_USADA": "Ce paiement a déjà été utilisé dans une autre commande.",
+        "yaUsadaEn": "Ce paiement a déjà été utilisé dans la commande {pedido}.",
+        "OPERACION_INVALIDA": "Le numéro d’opération ne contient que des chiffres, entre 6 et 20.",
+        "MONTO_INVALIDO": "Saisissez un montant supérieur à zéro.",
+        "NO_ES_PAGO_CON_LINK": "Cette commande ne se paie plus avec le lien. Rechargez-la.",
+        "PEDIDO_NO_CONFIRMABLE": "La commande est annulée : impossible d’y enregistrer un paiement.",
+        "SIN_PERMISO": "Vous n’avez pas la permission de confirmer des paiements.",
+        "sin_acceso_sucursal": "Vous n’avez pas accès à l’établissement de cette commande.",
+        "METODO_INVALIDO": "Le moyen de paiement n’est pas actif. Vérifiez la connexion Mercado Pago.",
+        "TOTAL_PEDIDO_INCONSISTENTE": "Le total de la commande ne correspond pas à ses produits ou à sa facture. Rechargez-la et vérifiez.",
+        "STOCK_INSUFICIENTE": "Stock insuffisant pour confirmer la commande. Ajustez l’inventaire et réessayez ; le paiement n’a pas été enregistré.",
+        "OTRO": "Impossible de confirmer le paiement. Réessayez."
+      }
+    }
   }
 }

@@ -23,6 +23,8 @@ const TONO: Record<ClaveCeldaPasarela, TonoBadge> = {
   enProceso: 'informacion',
   esperando: 'advertencia',
   vencido: 'peligro',
+  porVerificar: 'advertencia',
+  incompleto: 'advertencia',
 };
 
 export function PagoPasarelaCelda({ pedido, timezone }: { pedido: WebOrder; timezone: string }) {

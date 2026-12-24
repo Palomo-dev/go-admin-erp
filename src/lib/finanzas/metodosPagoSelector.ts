@@ -27,6 +27,7 @@ export interface OpcionMetodoPago {
 export const INTEGRACION_DE_CONECTOR: Readonly<Record<string, string>> = {
   wompi_co: 'wompi',
   mp_checkout: 'mercadopago',
+  mp_link: 'mp_link',
   payu_co: 'payu',
   stripe_payments: 'stripe',
   paypal_checkout: 'paypal',

@@ -144,7 +144,7 @@ describe('contraentrega', () => {
   test('texto: anticipo fijo con Bold, plazo, medios al recibir y transportadora', () => {
     const t = textoMetodosPago(armarPagosChat(FILAS, CONEXIONES, SEDES));
     expect(t).toBe(
-      'MÉTODOS DE PAGO (configuración real):\n' +
+      'MÉTODOS DE PAGO (datos reales):\n' +
       '- Formas de pago que el cliente puede elegir en la tienda: Pago contra entrega y Mercado Pago.\n' +
       '- Bold: solo se usa para pagar el anticipo de la contraentrega; NO es una forma de pago del pedido.\n' +
       '- Pago contra entrega (domicilio): anticipo fijo de $55.000 que se paga en línea con Bold en los próximos 30 minutos para confirmar el pedido (si no se paga, el pedido se cancela sin cobro); el resto se paga al recibir; al recibir se paga en efectivo, tarjeta (datáfono), transferencia o QR; también con envío por transportadora; si no recibe el pedido, se le devuelve el anticipo.\n',

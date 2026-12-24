@@ -17,6 +17,8 @@ import { construirCatalogo, conexionConProblemas, type ItemCatalogo } from './ca
 import { LLAVES, validarFormatoLlaves, type Ambiente, type ErrorFormato, type ProveedorLlaves } from './definicionesLlaves';
 import { probarLlaves, type CuentaVerificada, type Prueba } from './probadoresLlaves.server';
 import { enmascararSecreto, esReferenciaDeBoveda, resolverSecretos } from './secretosConexion';
+import { tokenParaBuscar } from '@/lib/pagos/buscarPagosLink.server';
+import { METODO_PAGO_LINK, linkMercadoPago } from '@/lib/pagos/pagoLinkMercadoPago';
 import { hostPrincipalVerificado, usaDominioDeTienda, webhookDeConexion, type OrigenWebhook, type WebhookDeConexion } from './urlsWebhook';
 
 type Fila = Record<string, unknown>;
@@ -345,6 +347,8 @@ export async function detalleConexion(db: SupabaseClient, organizationId: number
         hotelId: texto(settings.hotel_id) || null,
         propertyId: texto(settings.property_id) || null,
         modo: texto(settings.modo) || null,
+        linkPago: texto(settings.link_pago) || null,
+        nombreCobro: texto(settings.nombre_cobro) || null,
       },
       cuentaVerificada: cuentaDeSettings(c.settings),
     },
@@ -362,7 +366,44 @@ export async function detalleConexion(db: SupabaseClient, organizationId: number
     webhookSinDominio: webhook.sinDominioVerificado,
     asistenteLlaves: (Object.values(LLAVES).find((d) => d.conector === con?.code)?.proveedor ?? null) as ProveedorLlaves | null,
     metodoGuardado: await metodoGuardadoDeConexion(db, organizationId, id, Object.values(LLAVES).find((d) => d.conector === con?.code)?.metodoPago ?? null),
+    mercadoPago: await formasMercadoPago(db, organizationId, cons, con?.code ?? null),
   };
+}
+
+const CONECTOR_MP_CREDENCIALES = 'mp_checkout';
+
+/**
+ * Las dos formas de cobrar con Mercado Pago (con credenciales y con link) se complementan: el
+ * detalle de una dice si la otra ya está conectada. null si la conexión no es de Mercado Pago.
+ */
+async function formasMercadoPago(
+  db: SupabaseClient,
+  organizationId: number,
+  cons: ConectorFila[],
+  codigo: string | null,
+): Promise<{ forma: 'link' | 'credenciales'; otra: string | null; buscaPagos: boolean } | null> {
+  if (codigo !== METODO_PAGO_LINK && codigo !== CONECTOR_MP_CREDENCIALES) return null;
+  const otroCodigo = codigo === METODO_PAGO_LINK ? CONECTOR_MP_CREDENCIALES : METODO_PAGO_LINK;
+  const [otra, token] = await Promise.all([
+    conexionViva(db, organizationId, cons, otroCodigo),
+    codigo === METODO_PAGO_LINK ? tokenParaBuscar(db, organizationId) : null,
+  ]);
+  return { forma: codigo === METODO_PAGO_LINK ? 'link' : 'credenciales', otra, buscaPagos: !!token };
+}
+
+/** Id de la conexión viva (ni borrador ni desconectada) de un conector, o null. */
+async function conexionViva(db: SupabaseClient, organizationId: number, cons: ConectorFila[], codigo: string): Promise<string | null> {
+  const conector = cons.find((x) => x.code === codigo);
+  if (!conector) return null;
+  const { data, error } = await db
+    .from('integration_connections')
+    .select('id')
+    .eq('organization_id', organizationId)
+    .eq('connector_id', conector.id)
+    .in('status', ['connected', 'error', 'paused'])
+    .limit(1);
+  if (error) throw new Error(`integration_connections: ${error.message}`);
+  return texto(((data as Fila[] | null) ?? [])[0]?.id) || null;
 }
 
 /** Lo guardado en el método de pago que «Dónde se usa» actualizaría (para no partir de los valores por defecto). */
@@ -557,7 +598,8 @@ async function registrarEvento(db: SupabaseClient, organizationId: number, conne
 export async function probarConexion(db: SupabaseClient, actor: Actor, id: string): Promise<Prueba & { proveedor: string }> {
   const c = await conexionPropia(db, actor.organizationId, id);
   const con = (await conectores(db)).find((x) => x.id === texto(c.connector_id));
-  const def = Object.values(LLAVES).find((d) => d.conector === con?.code);
+  // El link se prueba con el Access Token de su cuenta, si lo tiene (es opcional).
+  const def = con?.code === METODO_PAGO_LINK ? LLAVES.mercadopago : Object.values(LLAVES).find((d) => d.conector === con?.code);
   let prueba: Prueba;
   if (!def) {
     prueba = { resultado: 'sin_prueba', verificado: [] };
@@ -566,7 +608,9 @@ export async function probarConexion(db: SupabaseClient, actor: Actor, id: strin
     if (error) throw new Error(`integration_credentials: ${error.message}`);
     const valores = await resolverSecretos(db, id, ((data as Fila[] | null) ?? []).map((r) => ({ purpose: texto(r.purpose), secret_ref: texto(r.secret_ref) })));
     const ambiente: Ambiente = texto(c.environment) === 'production' ? 'production' : 'sandbox';
-    prueba = await probarLlaves(def.proveedor, ambiente, valores);
+    prueba = con?.code === METODO_PAGO_LINK && !valores.access_token
+      ? { resultado: 'sin_prueba', verificado: [] }
+      : await probarLlaves(def.proveedor, ambiente, valores);
   }
   const ahora = new Date().toISOString();
   if (prueba.resultado !== 'sin_prueba') {
@@ -649,6 +693,17 @@ async function escribirEnBoveda(db: SupabaseClient, connectionId: string, def: (
   }
 }
 
+/** `(organization_id, name)` es único: se numera si ya existe. */
+async function nombreLibre(db: SupabaseClient, organizationId: number, base: string): Promise<string> {
+  let nombre = base;
+  for (let n = 2; n < 20; n += 1) {
+    const { data: dup } = await db.from('integration_connections').select('id').eq('organization_id', organizationId).eq('name', nombre).limit(1);
+    if (((dup as Fila[] | null) ?? []).length === 0) break;
+    nombre = `${base} (${n})`;
+  }
+  return nombre;
+}
+
 /**
  * Prueba las llaves contra el proveedor y, SOLO si responde que son correctas, las guarda.
  * Llaves rechazadas o sin respuesta → no se guarda nada (la UI muestra 85-08).
@@ -698,13 +753,7 @@ export async function guardarLlaves(db: SupabaseClient, actor: Actor, entrada: G
   if (!conexionId) {
     const connectorId = await conectorPorCodigo(db, def.conector);
     const base = (entrada.nombre ?? '').trim().slice(0, 80) || `${entrada.proveedor} · ${entrada.ambiente === 'production' ? 'producción' : 'pruebas'}`;
-    // `(organization_id, name)` es único: se numera si ya existe.
-    let nombre = base;
-    for (let n = 2; n < 20; n += 1) {
-      const { data: dup } = await db.from('integration_connections').select('id').eq('organization_id', actor.organizationId).eq('name', nombre).limit(1);
-      if (((dup as Fila[] | null) ?? []).length === 0) break;
-      nombre = `${base} (${n})`;
-    }
+    const nombre = await nombreLibre(db, actor.organizationId, base);
     // Se crea en borrador: pasa a `connected` solo cuando las llaves quedaron guardadas.
     const { data, error } = await db
       .from('integration_connections')
@@ -762,8 +811,8 @@ export async function enlazarUso(db: SupabaseClient, actor: Actor, id: string, u
   const c = await conexionPropia(db, actor.organizationId, id);
   const con = (await conectores(db)).find((x) => x.id === texto(c.connector_id));
   const def = Object.values(LLAVES).find((d) => d.conector === con?.code);
-  if (!def?.metodoPago) throw new ConexionError(400, 'SIN_METODO', 'Esta conexión no cobra pagos.');
-  const codigo = def.metodoPago;
+  const codigo = con?.code === METODO_PAGO_LINK ? METODO_PAGO_LINK : def?.metodoPago;
+  if (!codigo) throw new ConexionError(400, 'SIN_METODO', 'Esta conexión no cobra pagos.');
 
   const { data: sucursales, error: errSuc } = await db.from('branches').select('id').eq('organization_id', actor.organizationId);
   if (errSuc) throw new Error(`branches: ${errSuc.message}`);
@@ -779,7 +828,7 @@ export async function enlazarUso(db: SupabaseClient, actor: Actor, id: string, u
   if (error) throw new Error(`organization_payment_methods: ${error.message}`);
   const actual = ((existentes as Fila[] | null) ?? [])[0];
   const ahora = new Date().toISOString();
-  const ajustes = (previos: unknown) => ({ ...fila(previos), gateway: con?.provider_name ?? def.proveedor, usar_en_pos: uso.pos });
+  const ajustes = (previos: unknown) => ({ ...fila(previos), gateway: con?.provider_name ?? def?.proveedor ?? codigo, usar_en_pos: uso.pos });
   if (actual) {
     const enlazada = texto(actual.integration_connection_id);
     if (enlazada && enlazada !== id) {
@@ -814,6 +863,115 @@ export async function enlazarUso(db: SupabaseClient, actor: Actor, id: string, u
   });
   if (e3) throw new Error(`organization_payment_methods: ${e3.message}`);
   return { metodo: codigo, creado: true };
+}
+
+// ─── Mercado Pago con link ───────────────────────────────────────────────────
+
+export interface GuardarMercadoPagoLink {
+  /** Link de pago sin valor fijo que la tienda creó en Mercado Pago. */
+  link: string;
+  /** Nombre que ve el comprador en Mercado Pago, para que compruebe a quién le paga. */
+  nombreCobro: string;
+  /** Opcional: con él GO Admin busca el pago y lo confirma solo si no hay dudas. Vacío = no cambia. */
+  accessToken?: string | null;
+  /** Nombre de la conexión nueva; al editar no cambia. */
+  nombre?: string | null;
+  conexionId?: string | null;
+}
+
+export interface ResultadoMercadoPagoLink {
+  conexionId: string;
+  link: string;
+  nombreCobro: string;
+  /** Hay un Access Token con qué buscar el pago (el del link o el de las credenciales). */
+  conToken: boolean;
+  /** Resultado de probar el Access Token; null si no se mandó uno. */
+  prueba: Prueba | null;
+}
+
+/**
+ * Conecta (o edita) el link de pago. No depende de la conexión con credenciales: la tienda puede
+ * tener una, la otra o las dos. Un Access Token que Mercado Pago no acepta no se guarda, y tampoco
+ * lo demás: se responde la prueba para que la persona lo corrija o siga sin él.
+ */
+export async function guardarMercadoPagoLink(db: SupabaseClient, actor: Actor, entrada: GuardarMercadoPagoLink): Promise<ResultadoMercadoPagoLink> {
+  const link = linkMercadoPago(entrada.link);
+  if (!link) throw new ConexionError(400, 'LINK_INVALIDO', 'Ese enlace no es de Mercado Pago.');
+  const nombreCobro = entrada.nombreCobro.trim().replace(/\s+/g, ' ').slice(0, 80);
+  if (!nombreCobro) throw new ConexionError(400, 'NOMBRE_REQUERIDO', 'Escribe el nombre que verá el comprador en Mercado Pago.');
+  const token = (entrada.accessToken ?? '').trim();
+
+  const cons = await conectores(db);
+  let conexionId = entrada.conexionId ?? null;
+  if (conexionId) {
+    const c = await conexionPropia(db, actor.organizationId, conexionId);
+    if (cons.find((x) => x.id === texto(c.connector_id))?.code !== METODO_PAGO_LINK || c.status === 'revoked') {
+      throw new ConexionError(404, 'NO_ENCONTRADA', 'Conexión no encontrada.');
+    }
+  } else {
+    const viva = await conexionViva(db, actor.organizationId, cons, METODO_PAGO_LINK);
+    if (viva) throw new ConexionError(409, 'YA_CONECTADO', 'Ya tienes un link de Mercado Pago conectado.', { conexionId: viva });
+  }
+
+  let prueba: Prueba | null = null;
+  if (token) {
+    prueba = await probarLlaves('mercadopago', 'production', { access_token: token });
+    if (prueba.resultado !== 'correcta') return { conexionId: conexionId ?? '', link, nombreCobro, conToken: false, prueba };
+    if (prueba.cuenta?.ambiente === 'sandbox') throw new ConexionError(400, 'AMBIENTE', 'Ese Access Token es de prueba. Usa el de producción.');
+  }
+
+  const nueva = !conexionId;
+  if (!conexionId) {
+    const connectorId = await conectorPorCodigo(db, METODO_PAGO_LINK);
+    const { data, error } = await db
+      .from('integration_connections')
+      .insert({
+        organization_id: actor.organizationId,
+        connector_id: connectorId,
+        branch_id: null,
+        name: await nombreLibre(db, actor.organizationId, (entrada.nombre ?? '').trim().slice(0, 80) || 'Mercado Pago · link'),
+        environment: 'production',
+        country_code: 'CO',
+        status: 'draft',
+        settings: {},
+        created_by: actor.userId,
+      })
+      .select('id')
+      .single();
+    if (error || !data) throw new Error(`integration_connections: ${error?.message ?? 'sin fila'}`);
+    conexionId = texto((data as Fila).id);
+  }
+
+  const ahora = new Date().toISOString();
+  try {
+    if (token) await escribirComoHoy(db, conexionId, LLAVES.mercadopago, { access_token: token });
+    if (nueva) await enlazarUso(db, actor, conexionId, { tienda: true, pos: false, sucursales: [] });
+    const { data: previa, error: errPrevia } = await db.from('integration_connections').select('settings').eq('id', conexionId).eq('organization_id', actor.organizationId).maybeSingle();
+    if (errPrevia) throw new Error(`integration_connections: ${errPrevia.message}`);
+    // Al editar no cambia el estado: una conexión pausada sigue pausada.
+    const { error } = await db
+      .from('integration_connections')
+      .update({
+        settings: { ...fila((previa as Fila | null)?.settings), link_pago: link, nombre_cobro: nombreCobro },
+        updated_at: ahora,
+        ...(nueva ? { status: 'connected', connected_at: ahora } : {}),
+        ...(token ? { last_health_check_at: ahora, last_error_message: null } : {}),
+      })
+      .eq('id', conexionId)
+      .eq('organization_id', actor.organizationId);
+    if (error) throw new Error(`integration_connections: ${error.message}`);
+  } catch (err) {
+    if (nueva) {
+      await db.from('organization_payment_methods').update({ integration_connection_id: null, show_on_website: false, updated_at: ahora }).eq('organization_id', actor.organizationId).eq('integration_connection_id', conexionId);
+      await db.from('integration_connections').delete().eq('id', conexionId).eq('organization_id', actor.organizationId).eq('status', 'draft');
+    }
+    throw err;
+  }
+  if (prueba) {
+    await guardarCuentaVerificada(db, actor.organizationId, conexionId, prueba.cuenta);
+    await registrarEvento(db, actor.organizationId, conexionId, nueva ? 'prueba_de_conexion' : 'llaves_reemplazadas', prueba);
+  }
+  return { conexionId, link, nombreCobro, conToken: (await tokenParaBuscar(db, actor.organizationId)) !== null, prueba };
 }
 
 // ─── Pausar / reanudar / desconectar ─────────────────────────────────────────

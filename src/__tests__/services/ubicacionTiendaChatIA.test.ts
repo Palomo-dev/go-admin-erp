@@ -60,17 +60,17 @@ describe('armarUbicacionTienda + textoUbicacion', () => {
     expect(textoUbicacion(u)).toContain('- Ciudad de la tienda: Cali, Valle del Cauca (Colombia)');
   });
 
-  test('org y sede sin ciudad (caso Click Boom) → «no configurada», sin inventar', () => {
+  test('org y sede sin ciudad → «sin dato», sin inventar', () => {
     const u = armarUbicacionTienda({ city: null, state: null, country: 'Colombia' }, [{ id: 543, name: 'Sucursal 543', city: null, state: null, is_main: true, is_active: true }]);
     const t = textoUbicacion(u);
-    expect(t).toContain('- Ciudad de la tienda: no configurada');
-    expect(t).toContain('- Despachamos desde: sede Sucursal 543 (ciudad de la sede no configurada)');
+    expect(t).toContain('- Ciudad de la tienda: sin dato');
+    expect(t).toContain('- Despachamos desde: sede Sucursal 543 (ciudad de la sede sin dato)');
     expect(t).not.toMatch(/Medell|Bogot/);
   });
 
-  test('sin sedes ni ciudad → las dos líneas «no configurada»', () => {
+  test('sin sedes ni ciudad → las dos líneas «sin dato»', () => {
     const t = textoUbicacion(armarUbicacionTienda(null, []));
-    expect(t).toBe('- Ciudad de la tienda: no configurada\n- Despachamos desde: no configurada\n');
+    expect(t).toBe('- Ciudad de la tienda: sin dato\n- Despachamos desde: sin dato\n');
   });
 
   test('varias sedes → lista, y la de despacho con la regla de sedeDePedidoWeb (fuente web > principal > primera)', () => {

@@ -41,8 +41,8 @@ export function HistorialIntentos({
     <section aria-label={titulo} className="rounded-lg bg-subtle px-3 py-2.5">
       <p className="text-xs font-semibold uppercase tracking-wide text-fg-secondary">{titulo}</p>
       <ol className="mt-2 space-y-2.5">
-        {intentos.map((i) => {
-          const linea = textos.lineaIntento(i, { concepto, intentosReales, plazoMinutos, formatear });
+        {intentos.map((i, n) => {
+          const linea = textos.lineaIntento(i, { concepto, intentosReales, plazoMinutos, formatear, ultimo: n === intentos.length - 1 });
           return (
             <li key={i.id} className="grid grid-cols-[auto_auto_minmax(0,1fr)] items-start gap-x-2.5 text-[13px]">
               <span className="tabular-nums leading-5 text-fg-secondary">{formatTimeInTz(i.created_at, timezone)}</span>

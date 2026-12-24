@@ -26,6 +26,7 @@ import { resolveLineTaxWith } from './taxResolverCore';
 import { resolveOrgCurrency } from './monedaOrganizacion';
 import { redimirCuponPedidoWeb } from './cuponPedidoWeb';
 import { normalizarCodigoMoneda } from '@/lib/utils/moneda';
+import { esMetodoPagoLink } from '@/lib/pagos/pagoLinkMercadoPago';
 import {
   ERROR_MEMBRESIA_SIN_CLIENTE,
   esErrorMembresiaSinCliente,
@@ -54,6 +55,7 @@ const WOMPI_SUB_METHODS = new Set([
 function mapWebPaymentMethodToInvoice(method: string | null | undefined): string {
   if (!method) return 'wompi';
   if (WOMPI_SUB_METHODS.has(method)) return 'wompi';
+  if (esMetodoPagoLink(method)) return 'mp'; // igual que fn_pasarela_metodo_pago
   return method;
 }
 

@@ -13,7 +13,7 @@ import { Area, AreaChart, CartesianGrid, Line, ResponsiveContainer, Tooltip, XAx
 import { ChipsOpcion } from '@/components/kit';
 import type { PuntoSerie } from '@/lib/analiticaWeb/analiticaWeb';
 import { formatPlainDate } from '@/lib/utils/dateDisplay';
-import { todayInTz } from '@/lib/utils/dateCore';
+import { toPlainDate } from '@/lib/utils/dateCore';
 import { useTextosSeoAnalitica } from '@/components/sitio-web/seoanalitica/textos';
 import { CLASE_TAMANO_ICONO, TRAZO_ICONO } from '@/components/sitio-web/ui/iconosSitio';
 import { ICONO_BLOQUE_ANALITICA, ICONO_KPI_ANALITICA } from './iconosAnalitica';
@@ -43,7 +43,7 @@ export function puntosGrafico(
   ahora: Date = new Date(),
 ): Array<{ fecha: string; hora: number | null; actual: number | null; anterior: number }> {
   const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 1000) / 10 : 0);
-  const hoy = zona ? todayInTz(zona) : null;
+  const hoy = zona ? toPlainDate(ahora, zona) : null;
   const horaHoy = zona ? horaEnZona(zona, ahora) : null;
   return serie.map((p) => {
     const hora = p.hora ?? null;

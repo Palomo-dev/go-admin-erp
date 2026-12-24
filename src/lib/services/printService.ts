@@ -107,6 +107,7 @@ const PAYMENT_METHOD_NAMES: Record<string, string> = {
   pse: 'PSE',
   payu: 'PayU',
   mp: 'Mercado Pago',
+  mp_link: 'Mercado Pago · link',
   credit: 'Crédito',
   check: 'Cheque',
   other: 'Otro'

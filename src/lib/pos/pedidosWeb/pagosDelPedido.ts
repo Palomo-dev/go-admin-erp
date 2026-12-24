@@ -46,6 +46,7 @@ const PASARELA_POR_CODIGO: Record<string, Pasarela> = {
   mercadopago: 'mercadopago',
   mercado_pago: 'mercadopago',
   mp_checkout: 'mercadopago',
+  mp_link: 'mercadopago',
   bold: 'bold',
   bold_link: 'bold',
   bold_qr: 'bold',

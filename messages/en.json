@@ -42429,6 +42429,7 @@
       "envioCreado": "Shipment created"
     },
     "cobro": {
+      "verificarPagoLink": "This order is paid with the Mercado Pago link: use “Verify payment” and confirm the operation number.",
       "cobrar": "Charge",
       "cobrarYEntregar": "Charge and hand over",
       "sinCaja": "The branch has no open cash register.",
@@ -73768,6 +73769,8 @@
   },
   "pagosIntentos": {
     "insignias": {
+      "H": "Payment to verify",
+      "H2": "Incomplete payment",
       "A": "Awaiting payment",
       "B": "Payment in progress",
       "C": "Payment declined",
@@ -73778,6 +73781,12 @@
       "G": "Awaiting receipt"
     },
     "filas": {
+      "metodo": "Method",
+      "compradorAviso": "Customer reported it",
+      "operacion": "Operation number",
+      "apartadosHasta": "Products held until",
+      "recibido": "Received",
+      "falta": "Remaining",
       "estado": "Status",
       "estadoPedido": "Order status",
       "metodoElegido": "Chosen method",
@@ -73791,6 +73800,9 @@
       "importe": "Amount"
     },
     "valores": {
+      "porVerificar": "To verify",
+      "incompleto": "Incomplete payment",
+      "sinVerificar": "Not verified",
       "porCobrar": "To collect",
       "rechazadoReintentar": "Declined · can retry",
       "expiradoSinCobro": "Expired · not charged",
@@ -73868,9 +73880,13 @@
       "noInformaGenerico": "The gateway does not report it"
     },
     "intentos": {
+      "operacion": "operation {numero}",
+      "faltaVerificarlo": "Still to be verified",
       "titulo": "Payment attempts",
       "tituloAnticipo": "Deposit attempts",
       "eventos": {
+        "linkMostrado": "Payment link shown",
+        "avisoDePago": "The customer said they paid",
         "link_created": "Payment link created",
         "enlaceAnticipo": "Deposit link created",
         "pending": "Payment in progress",
@@ -73903,12 +73919,15 @@
       "cargando": "Preparing the link…"
     },
     "mensajes": {
+      "porVerificar": "{tieneNombre, select, si {Hi {nombre},} other {Hi,}} we are verifying the payment for your order {numero}. Could you send us the Mercado Pago operation number or receipt?",
+      "incompleto": "{tieneNombre, select, si {Hi {nombre},} other {Hi,}} we received part of the payment for your order {numero}. You can see what is left and complete it here: {url}",
       "esperando": "{tieneNombre, select, si {Hi {nombre},} other {Hi,}} we have not received the payment for your order {numero} yet. You can pay it before {hora} here: {url}",
       "rechazado": "{tieneNombre, select, si {Hi {nombre},} other {Hi,}} your payment for order {numero} did not go through: {motivo}. You can try again with another card, Nequi or PSE before {hora} here: {url}",
       "rechazadoSinMotivo": "{tieneNombre, select, si {Hi {nombre},} other {Hi,}} your payment for order {numero} was not completed. You can try again before {hora} here: {url}",
       "vencido": "{tieneNombre, select, si {Hi {nombre},} other {Hi,}} your order {numero} expired because we did not receive the payment, and the products were released. If you still want them, you can place a new order in the store{tieneUrl, select, si {: {url}} other {.}}"
     },
     "acciones": {
+      "escribirA": "Message {nombre} on WhatsApp",
       "reenviar": "Resend link via WhatsApp",
       "copiar": "Copy link",
       "escribir": "Message the customer",
@@ -73918,6 +73937,8 @@
       "sinEnlace": "The order link could not be built: check that the store is published"
     },
     "lista": {
+      "porVerificar": "Payment to verify",
+      "incompleto": "Incomplete payment",
       "rechazado": "Payment declined",
       "enProceso": "Payment in progress",
       "esperando": "Awaiting payment",
@@ -74886,5 +74907,165 @@
   "avisosPagoPedido": {
     "titulo": "Online order payments",
     "detalle": "When a customer pays an online store order or its deposit, and when it is refunded"
+  },
+  "mercadoPagoLink": {
+    "forma": {
+      "titulo": "Connect Mercado Pago",
+      "subtitulo": "How do you want to get paid?",
+      "credenciales": {
+        "titulo": "With credentials (recommended)",
+        "descripcion": "GO Admin creates each charge with the amount and order already filled in. The payment confirms itself."
+      },
+      "link": {
+        "titulo": "With your payment link",
+        "descripcion": "The customer opens your link, types the amount and you confirm the payment in the order. No keys needed."
+      },
+      "lasDos": "You can connect both. With credentials connected, the link only appears if Mercado Pago declines the payment.",
+      "nombre": "Connection name",
+      "nombreAyuda": "You will see it in Payment methods and in reports.",
+      "nombrePorDefecto": "Mercado Pago · link",
+      "riesgo": {
+        "titulo": "Is Mercado Pago declining your charges for risk?",
+        "descripcion": "Solve it with them first. The link does not remove that block and they may restrict the whole account."
+      }
+    },
+    "datos": {
+      "titulo": "Connect Mercado Pago with a link",
+      "tituloEditar": "Edit the Mercado Pago link",
+      "subtitulo": "Paste your link and check that it opens",
+      "link": "Payment link",
+      "linkAyuda": "Create it in Mercado Pago without a fixed amount, so the customer types their order total.",
+      "abrir": "Open the link",
+      "nombre": "Name the customer will see in Mercado Pago",
+      "nombreAyuda": "We show it before paying, so they can check they are paying you.",
+      "nombreEjemplo": "Example Store",
+      "token": "Access Token of the same account (optional)",
+      "tokenAyuda": "With it, GO Admin looks up the payment and confirms it by itself when there is no doubt. Without it, you confirm it.",
+      "tokenYaGuardado": "One is already saved. Leave it empty to keep it.",
+      "revisar": "Check link",
+      "guardar": "Save changes",
+      "errorCarga": "The connection details could not be loaded. Close and try again."
+    },
+    "errores": {
+      "link": "That is not a Mercado Pago link. Copy it in full, with https.",
+      "linkVacio": "Paste your payment link.",
+      "nombre": "Type the name the customer will see.",
+      "tokenRechazado": "Mercado Pago does not accept that Access Token. Copy it again or leave it empty.",
+      "tokenSinRespuesta": "Mercado Pago did not respond and we could not test the Access Token. Try again or leave it empty.",
+      "tokenDePrueba": "That is a test Access Token. Use the production one.",
+      "yaConectado": "You already have a Mercado Pago link connected. Edit it from its connection.",
+      "metodoEnUso": "The “Mercado Pago (link)” method is already used by another connection.",
+      "guardar": "It could not be saved. Try again."
+    },
+    "listo": {
+      "titulo": "Mercado Pago with a link is active",
+      "guardado": "Saved: {fecha}",
+      "verConexion": "View connection",
+      "prueba": {
+        "titulo": "Make a test purchase in your store",
+        "descripcion": "You will see exactly what your customer sees when paying."
+      }
+    },
+    "filas": {
+      "link": "Payment link",
+      "nombre": "Name on the charge",
+      "buscar": "Payment lookup",
+      "confirmacion": "Confirmation",
+      "usadoPor": "Used by"
+    },
+    "valores": {
+      "buscarCuenta": "In account {cuenta}",
+      "buscarSi": "Yes, with the Access Token",
+      "buscarNo": "No, without an Access Token",
+      "automatica": "Automatic when there is no doubt",
+      "aMano": "By hand, in the order",
+      "tiendaWeb": "Online store"
+    },
+    "detalle": {
+      "titulo": "Payment link",
+      "editar": "Edit"
+    },
+    "otra": {
+      "lasDosTitulo": "You have both ways to get paid",
+      "lasDosDescripcion": "The customer pays with credentials. If Mercado Pago declines that payment, we offer the link in the same order.",
+      "credenciales": {
+        "titulo": "Get paid with credentials too",
+        "descripcion": "The amount is filled in and the payment confirms itself. The link stays for when Mercado Pago declines a payment.",
+        "ver": "View the credentials connection",
+        "conectar": "Connect with credentials"
+      },
+      "link": {
+        "titulo": "Add your payment link",
+        "descripcion": "If Mercado Pago declines a payment, the customer can pay with your link in the same order.",
+        "ver": "View the link connection",
+        "conectar": "Connect your link"
+      }
+    },
+    "verificar": {
+      "boton": "Verify payment",
+      "botonAyuda": "Find the Mercado Pago link payment and confirm it with its operation number.",
+      "aviso": "{tieneNombre, select, si {{nombre}} other {The customer}} said at {hora} that they paid {monto} with the Mercado Pago link.",
+      "avisoDetalle": "Verify the payment before preparing the order.",
+      "titulo": "Verify payment for {numero}",
+      "descripcion": "Choose the payment that reached your Mercado Pago account.",
+      "descripcionManual": "Find the payment in your Mercado Pago and type its operation number and amount here.",
+      "buscando": "Looking up payments in Mercado Pago…",
+      "errorCarga": "The payments could not be looked up.",
+      "reintentar": "Try again",
+      "sinRespuesta": "Mercado Pago did not respond. Check it in your account and type the operation number and amount.",
+      "sinPagos": "No payment for this order yet",
+      "sinPagosDetalle": "It may take a few minutes. If the customer gave you the operation number, look it up below.",
+      "pagosEncontrados": "Payments found in Mercado Pago",
+      "calce": {
+        "exacto": "Exact amount",
+        "falta": "{monto} short",
+        "sobra": "{monto} extra",
+        "usado": "Already used in another order",
+        "usadoEn": "Already used in {pedido}",
+        "no_aprobado": "Not approved"
+      },
+      "operacion": "Operation {numero}",
+      "operacionAprobada": "Operation {numero} · approved",
+      "numeroNoAparece": "Not listed? Type the operation number",
+      "numero": "Operation number",
+      "numeroAyuda": "It is on the customer’s Mercado Pago receipt.",
+      "buscar": "Search",
+      "noAparece": "It is not in the connected account. Check the number; if you already saw it in your Mercado Pago, type the amount.",
+      "valor": "Amount received",
+      "valorAyuda": "The one you see in your Mercado Pago, before fees.",
+      "resumen": {
+        "total": "Order total",
+        "abonado": "Already received",
+        "elegido": "Chosen payment (Mercado Pago · link)",
+        "porCobrar": "Left to collect",
+        "sobra": "Overpaid",
+        "queda": "The order becomes",
+        "pagado": "Paid",
+        "incompleto": "Incomplete payment"
+      },
+      "nota": "The same payment cannot be used in two orders. GO Admin suggests; you are the one who confirms, and who did it is recorded.",
+      "notaAbono": "It is recorded as a partial payment. The order is not marked as paid until the total is complete.",
+      "avisar": "Tell the customer their order is confirmed",
+      "confirmar": "Confirm payment",
+      "registrarAbono": "Record partial payment",
+      "eligePago": "Choose a payment or type its operation number and amount",
+      "hecho": "Payment for {numero} confirmed",
+      "abonoHecho": "Partial payment for {numero} recorded",
+      "abonoFalta": "{monto} left to complete the order.",
+      "errores": {
+        "OPERACION_YA_USADA": "That payment was already used in another order.",
+        "yaUsadaEn": "That payment was already used in order {pedido}.",
+        "OPERACION_INVALIDA": "The operation number has only digits, between 6 and 20.",
+        "MONTO_INVALIDO": "Type an amount greater than zero.",
+        "NO_ES_PAGO_CON_LINK": "This order is no longer paid with the link. Reload it.",
+        "PEDIDO_NO_CONFIRMABLE": "The order is cancelled: a payment cannot be recorded.",
+        "SIN_PERMISO": "You do not have permission to confirm payments.",
+        "sin_acceso_sucursal": "You do not have access to this order’s branch.",
+        "METODO_INVALIDO": "The payment method is not active. Check the Mercado Pago connection.",
+        "TOTAL_PEDIDO_INCONSISTENTE": "The order total does not match its products or invoice. Reload and review it.",
+        "STOCK_INSUFICIENTE": "There is not enough stock to confirm the order. Adjust the inventory and try again; the payment was not recorded.",
+        "OTRO": "The payment could not be confirmed. Try again."
+      }
+    }
   }
 }

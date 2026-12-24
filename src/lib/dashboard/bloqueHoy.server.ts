@@ -34,7 +34,7 @@ import { moduleManagementService } from '@/lib/services/moduleManagementService'
 import { listadoCartera } from '@/lib/services/cartera/cuentasPorCobrar.server';
 import { listarStock } from '@/lib/services/stockService';
 import { getOrganizationTimezone } from '@/lib/services/organizationTimezoneService';
-import { nextPlainDay, plainDateToInstant, todayInTz } from '@/lib/utils/dateDisplay';
+import { nextPlainDay, plainDateToInstant, toPlainDate } from '@/lib/utils/dateDisplay';
 import { limiteReservaHuerfana } from '@/lib/pos/reservasStock';
 import { listarPorDespachar } from '@/lib/services/logistica/despachoService';
 import { kpisDespacho } from '@/lib/logistica/despacho';
@@ -226,7 +226,7 @@ export async function datosHoy(ctx: Ctx, sucursal: number | null, ahora: Date = 
   // uno (las tareas asignadas a la persona).
   const activo = (codigo: string) => modulos !== null && activos.has(codigo);
 
-  const hoy = todayInTz(zona);
+  const hoy = toPlainDate(ahora, zona);
   const inicioHoy = plainDateToInstant(hoy, zona);
   const inicioManana = plainDateToInstant(nextPlainDay(hoy), zona);
 

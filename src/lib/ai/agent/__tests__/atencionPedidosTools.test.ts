@@ -237,7 +237,7 @@ describe('ampliación 29-nov: avisos al cliente y ubicación (siempre la organiz
     const d = r.data as Record<string, any>;
     expect(d.configuracionGuardada).toBe(false);
     expect(d.whatsappConectado).toBe(false);
-    expect(d.momentos.find((m: any) => m.momento === 'en_camino')).toEqual({ momento: 'en_camino', correo: 'no', whatsapp: 'configurado pero sin canal conectado' });
+    expect(d.momentos.find((m: any) => m.momento === 'en_camino')).toEqual({ momento: 'en_camino', correo: 'configurado, sin envíos recientes', whatsapp: 'configurado pero sin canal conectado' });
     expect(d.ultimos30Dias.whatsapp).toMatchObject({ enviados: 0, fallidos: 2 });
     expect(d.ultimos30Dias.whatsapp.motivos).toContainEqual({ codigo: 'NO_CHANNEL', n: 2, motivo: 'la tienda no tiene un canal de WhatsApp conectado' });
     expect(d.ultimos30Dias.correo.enviados).toBe(1);
@@ -268,12 +268,12 @@ describe('ampliación 29-nov: avisos al cliente y ubicación (siempre la organiz
     expect(sb.llamadas.find((l) => l.tabla === 'organizations')?.ops).toContainEqual(['eq', ['id', 358]]);
   });
 
-  it('consultar_ubicacion_tienda: sin ciudad → «no configurada» y dónde cargarla', async () => {
+  it('consultar_ubicacion_tienda: sin ciudad → «sin dato» y dónde cargarla', async () => {
     const r = await consultarUbicacionTienda.execute(
       ctx(sesion({ ...DATOS, organizations: [{ id: 358, city: null, state: null, country: 'Colombia' }], branches: [{ id: 543, name: 'Sucursal 543', is_main: true, is_active: true }] })),
       {},
     );
-    expect(r.message).toContain('- Ciudad de la tienda: no configurada');
+    expect(r.message).toContain('- Ciudad de la tienda: sin dato');
     expect(r.message).toContain(RUTA_SUCURSALES);
   });
 

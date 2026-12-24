@@ -239,9 +239,9 @@ export function tiemposOrientativos(t: TiemposChat, sedeId?: number | null): Par
   return salida;
 }
 
-/** Bloque `TIEMPOS DE DESPACHO CONFIGURADOS:` del prompt estable. */
+/** Bloque `TIEMPOS DE DESPACHO DE LA TIENDA:` del prompt estable. */
 export function textoTiempos(t: TiemposChat): string {
-  let s = 'TIEMPOS DE DESPACHO CONFIGURADOS (aproximados; si el pedido trae fecha estimada, manda esa fecha):\n';
+  let s = 'TIEMPOS DE DESPACHO DE LA TIENDA (aproximados; si el pedido trae fecha estimada, manda esa fecha):\n';
   for (const tipo of TIPOS_TIEMPO) {
     s += `- ${lineaTipo(tipo, t.generales[tipo])}${t.propios[tipo] ? '' : ' (valor por defecto)'}\n`;
   }

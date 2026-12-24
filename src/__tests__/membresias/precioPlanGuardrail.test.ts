@@ -36,6 +36,17 @@ const FUENTES = archivos(SRC).map((abs) => ({ ruta: rel(abs), codigo: sinComenta
 const PIDE_PRECIO = /(^|[\s,(])price($|[\s,)])/;
 const PIDE_TODO = /(^|[\s,(])\*($|[\s,)])/;
 
+/** Quita las relaciones embebidas (`product_prices ( price )`): su `price` no es el del plan. */
+function sinRelaciones(columnas: string): string {
+  let previo = '';
+  let texto = columnas;
+  while (texto !== previo) {
+    previo = texto;
+    texto = texto.replace(/\([^()]*\)/g, '');
+  }
+  return texto;
+}
+
 /** Resuelve `select(CONSTANTE)` y `${CONSTANTE}` a su texto dentro del mismo archivo. */
 function resolverSelect(arg: string, codigo: string): string {
   const constante = (nombre: string) => {
@@ -43,7 +54,11 @@ function resolverSelect(arg: string, codigo: string): string {
     return m ? m[1].replace(/['"`+\n]/g, ' ') : '';
   };
   const limpio = arg.trim();
-  if (/^[A-Z_][A-Z0-9_]*$/.test(limpio)) return constante(limpio);
+  if (/^[A-Z_][A-Z0-9_]*$/.test(limpio)) {
+    // La constante puede venir importada de otro archivo.
+    const origen = FUENTES.find((f) => new RegExp(`export\\s+const\\s+${limpio}\\s*=`).test(f.codigo));
+    return constante(limpio) || (origen ? resolverSelect(limpio, origen.codigo) : '');
+  }
   return limpio.replace(/\$\{\s*([A-Za-z_]\w*)\s*\}/g, (_, n: string) => constante(n));
 }
 
@@ -83,7 +98,7 @@ describe('P9: nadie en src/ lee ni escribe membership_plans.price', () => {
       for (const tramo of cadenasDePlanes(codigo)) {
         const sel = /\.select\(\s*(?:(['"`])([\s\S]*?)\1|([A-Z_][A-Z0-9_]*))?\s*[,)]/.exec(tramo);
         if (sel) {
-          const texto = resolverSelect(sel[2] ?? sel[3] ?? '', codigo);
+          const texto = sinRelaciones(resolverSelect(sel[2] ?? sel[3] ?? '', codigo));
           if (texto.trim() === '') malos.push(`${ruta}: .select() sin columnas (equivale a *)`);
           else if (PIDE_PRECIO.test(texto) || PIDE_TODO.test(texto)) malos.push(`${ruta}: .select(${texto.trim().slice(0, 80)})`);
         }

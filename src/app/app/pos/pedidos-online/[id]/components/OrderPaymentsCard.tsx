@@ -13,6 +13,7 @@ import { ordenarPagos, textoMetodoPago, tonoEstadoPago } from '@/lib/pos/pedidos
 import { estadoTarjetaPagos, historialIntentos } from '@/lib/pos/pedidosWeb/intentosPago';
 import { ChipPasarela } from '@/components/pos/pedidos-online/pagos/ChipPasarela';
 import { HistorialIntentos } from '@/components/pos/pedidos-online/pagos/HistorialIntentos';
+import { CuerpoPagoLink } from '@/components/pos/pedidos-online/pagos/CuerpoPagoLink';
 import { CuerpoPagosIntentos, InsigniaPagos, type PedidoConStock } from '@/components/pos/pedidos-online/pagos/TarjetaPagosIntentos';
 import type { DatosIntentosPago } from '@/components/pos/pedidos-online/pagos/useIntentosPago';
 import type { PaymentStatus } from '@/lib/services/webOrdersService';
@@ -42,6 +43,8 @@ interface OrderPaymentsCardProps {
   movil?: boolean;
   /** Contraentrega (estado F): «Ver «Pago contra entrega»» lleva a esa tarjeta. */
   onVerContraentrega?: () => void;
+  /** Pago con link de Mercado Pago (H, H2): abre «Verificar pago». Sin permiso, no se pasa. */
+  onVerificarPago?: () => void;
 }
 
 const CLAVE_ESTADO: Record<PaymentStatus, string> = {
@@ -81,6 +84,7 @@ export function OrderPaymentsCard({
   intentosPago,
   movil = false,
   onVerContraentrega,
+  onVerificarPago,
 }: OrderPaymentsCardProps) {
   const t = useTranslations('pedidoWeb');
   const tm = useTranslations('detallesMarca.pagos');
@@ -132,7 +136,20 @@ export function OrderPaymentsCard({
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        {intentosPago && estado && estado !== 'D' ? (
+        {intentosPago && (estado === 'H' || estado === 'H2') ? (
+          <>
+            <CuerpoPagoLink
+              order={order}
+              estado={estado}
+              datos={intentosPago}
+              timezone={timezone}
+              recibido={lista.reduce((s, p) => s + (tonoEstadoPago(p.estado) === 'exito' ? p.monto : 0), 0)}
+              movil={movil}
+              onVerificar={onVerificarPago}
+            />
+            {listaPagos}
+          </>
+        ) : intentosPago && estado && estado !== 'D' && estado !== 'H' && estado !== 'H2' ? (
           <>
             <CuerpoPagosIntentos
               order={order}

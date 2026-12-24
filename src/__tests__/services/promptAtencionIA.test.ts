@@ -104,8 +104,8 @@ describe('construirPromptEstable', () => {
 
 describe('construirContextoDinamico y mensajesDeSistema', () => {
   test('el contexto lleva cliente y canal; sin canal, «chat»', () => {
-    expect(construirContextoDinamico({ customerName: 'Ana', canal: 'whatsapp', productsResult: { text: '' } })).toBe('Cliente: Ana | Canal: whatsapp\n\n');
-    expect(construirContextoDinamico({ customerName: 'Ana', canal: null, productsResult: { text: '' } })).toBe('Cliente: Ana | Canal: chat\n\n');
+    expect(construirContextoDinamico({ customerName: 'Ana', canal: 'whatsapp', productsResult: { text: '' } })).toBe('Cliente: Ana | Medio: whatsapp\n\n');
+    expect(construirContextoDinamico({ customerName: 'Ana', canal: null, productsResult: { text: '' } })).toBe('Cliente: Ana | Medio: chat\n\n');
   });
 
   test('productos, guía de tallas, pedidos y sondeo de correos', () => {
@@ -134,16 +134,16 @@ describe('construirContextoDinamico y mensajesDeSistema', () => {
 });
 
 describe('configuración real de la tienda (pagos, promociones, tiempos) y estados', () => {
-  const PAGOS = 'MÉTODOS DE PAGO (configuración real):\n- Formas de pago que el cliente puede elegir en la tienda: Pago contra entrega y Mercado Pago.\n- Bold: solo se usa para pagar el anticipo de la contraentrega; NO es una forma de pago del pedido.\n';
+  const PAGOS = 'MÉTODOS DE PAGO (datos reales):\n- Formas de pago que el cliente puede elegir en la tienda: Pago contra entrega y Mercado Pago.\n- Bold: solo se usa para pagar el anticipo de la contraentrega; NO es una forma de pago del pedido.\n';
   const PROMOS = 'PROMOCIONES VIGENTES EN LA WEB:\n- «3 X 2»: lleva 3 y paga 2; aplica a toda la tienda; sin fecha de fin; COMBINABLE.\nREGLA DE COMBINACIÓN: ...\n';
-  const TIEMPOS = 'TIEMPOS DE DESPACHO CONFIGURADOS (aproximados; si el pedido trae fecha estimada, manda esa fecha):\n- Domicilio: 2 días de alistado + 10 días de entrega\n';
+  const TIEMPOS = 'TIEMPOS DE DESPACHO DE LA TIENDA (aproximados; si el pedido trae fecha estimada, manda esa fecha):\n- Domicilio: 2 días de alistado + 10 días de entrega\n';
   const conTodo = { ...base, textoPagos: PAGOS, textoPromociones: PROMOS, textoTiempos: TIEMPOS, pedidosDetallados: true };
 
   test('sin datos nuevos el prompt no cambia (ni bloques ni reglas nuevas)', () => {
     const p = construirPromptEstable(base);
     expect(construirPromptEstable({ ...base, textoPagos: null, textoPromociones: null, textoTiempos: null, pedidosDetallados: false })).toBe(p);
     expect(p).toContain('- Métodos de pago: Efectivo\n\n');
-    expect(p).not.toMatch(/MÉTODOS DE PAGO \(configuración real\)|PROMOCIONES VIGENTES|TIEMPOS DE DESPACHO|- PAGOS:|- PROMOCIONES:|- ESTADO DEL PEDIDO:|- GUÍAS:|- TIEMPOS:/);
+    expect(p).not.toMatch(/MÉTODOS DE PAGO \(datos reales\)|PROMOCIONES VIGENTES|TIEMPOS DE DESPACHO|- PAGOS:|- PROMOCIONES:|- ESTADO DEL PEDIDO:|- GUÍAS:|- TIEMPOS:/);
     expect(p).toContain('- Usa [IMG:url] para mostrar imágenes de productos del catálogo.\n\n');
     expect(reglasConfiguracion({ esRetail: true })).toBe('');
   });
@@ -151,11 +151,11 @@ describe('configuración real de la tienda (pagos, promociones, tiempos) y estad
   test('el bloque de pagos reemplaza la línea «Métodos de pago», y los tres van en el prompt ESTABLE', () => {
     const p = construirPromptEstable(conTodo);
     expect(p).not.toContain('- Métodos de pago: ');
-    const iPagos = p.indexOf('MÉTODOS DE PAGO (configuración real):');
+    const iPagos = p.indexOf('MÉTODOS DE PAGO (datos reales):');
     const iPromos = p.indexOf('PROMOCIONES VIGENTES EN LA WEB:');
-    const iTiempos = p.indexOf('TIEMPOS DE DESPACHO CONFIGURADOS');
+    const iTiempos = p.indexOf('TIEMPOS DE DESPACHO DE LA TIENDA');
     const iFlujo = p.indexOf('FLUJO DE PEDIDO:');
-    expect(iPagos).toBeGreaterThan(p.indexOf('CONFIGURACIÓN DE PEDIDOS:'));
+    expect(iPagos).toBeGreaterThan(p.indexOf('DATOS DE PEDIDOS:'));
     expect(iPromos).toBeGreaterThan(iPagos);
     expect(iTiempos).toBeGreaterThan(iPromos);
     expect(iFlujo).toBeGreaterThan(iTiempos);
@@ -193,13 +193,13 @@ describe('configuración real de la tienda (pagos, promociones, tiempos) y estad
 
   test('verticales que no venden catálogo: sin bloques de tienda (solo la regla de estados)', () => {
     const p = construirPromptEstable({ ...conTodo, vertical: 'hotel' });
-    expect(p).not.toMatch(/MÉTODOS DE PAGO \(configuración real\)|PROMOCIONES VIGENTES|TIEMPOS DE DESPACHO|- PAGOS:|- PROMOCIONES:|- TIEMPOS:/);
+    expect(p).not.toMatch(/MÉTODOS DE PAGO \(datos reales\)|PROMOCIONES VIGENTES|TIEMPOS DE DESPACHO|- PAGOS:|- PROMOCIONES:|- TIEMPOS:/);
   });
 });
 
 describe('ubicación de la tienda (TIENDA) y avisos al cliente (AVISOS) — ampliación 29-nov', () => {
   const UBICACION = '- Ciudad de la tienda: Medellín, Antioquia (Colombia)\n- Despachamos desde: Medellín, Antioquia (sede Sucursal 538)\n';
-  const AVISOS = 'AVISOS AL CLIENTE (configuración real; GoAdmin los envía solo al correo y al WhatsApp que el cliente dejó en el pedido):\n- Por correo: cuando lo confirmamos y cuando está listo (alistado).\n- WhatsApp: configurado pero sin canal conectado (la tienda no tiene un canal de WhatsApp activo en GoAdmin). Hoy NO sale ningún aviso automático por WhatsApp: no lo prometas.\n';
+  const AVISOS = 'AVISOS AL CLIENTE (datos reales; llegan solo al correo que el cliente dejó en el pedido):\n- Por correo: cuando lo confirmamos y cuando está listo (alistado).\n- Por WhatsApp: hoy no se envían avisos automáticos (no los prometas ni expliques por qué).\n';
   const conNuevos = { ...base, textoUbicacion: UBICACION, textoAvisos: AVISOS };
 
   test('sin datos nuevos el texto actual no cambia', () => {
@@ -218,8 +218,8 @@ describe('ubicación de la tienda (TIENDA) y avisos al cliente (AVISOS) — ampl
     expect(iCiudad).toBeGreaterThan(iTienda);
     expect(iUrl).toBeGreaterThan(iCiudad);
     expect(p).toContain('- Despachamos desde: Medellín, Antioquia (sede Sucursal 538)');
-    expect(p.indexOf('AVISOS AL CLIENTE (configuración real')).toBeGreaterThan(p.indexOf('CONFIGURACIÓN DE PEDIDOS:'));
-    expect(p.indexOf('AVISOS AL CLIENTE (configuración real')).toBeLessThan(p.indexOf('FLUJO DE PEDIDO:'));
+    expect(p.indexOf('AVISOS AL CLIENTE (datos reales')).toBeGreaterThan(p.indexOf('DATOS DE PEDIDOS:'));
+    expect(p.indexOf('AVISOS AL CLIENTE (datos reales')).toBeLessThan(p.indexOf('FLUJO DE PEDIDO:'));
     // Nada de esto en el contexto por mensaje.
     expect(construirContextoDinamico({ customerName: 'Ana', canal: 'webchat', productsResult: { text: '' } })).not.toMatch(/AVISOS AL CLIENTE|Ciudad de la tienda/);
   });
@@ -227,25 +227,26 @@ describe('ubicación de la tienda (TIENDA) y avisos al cliente (AVISOS) — ampl
   test('no retail: también salen TIENDA con ciudad y AVISOS', () => {
     const p = construirPromptEstable({ ...conNuevos, vertical: 'restaurante' });
     expect(p.indexOf('- Ciudad de la tienda: Medellín')).toBeGreaterThan(p.indexOf('TIENDA:\n- Nombre:'));
-    expect(p).toContain('AVISOS AL CLIENTE (configuración real');
+    expect(p).toContain('AVISOS AL CLIENTE (datos reales');
     expect(p).toContain('- UBICACIÓN: ');
     expect(p).toContain('- AVISOS: ');
   });
 
   test('reglas nuevas presentes, sin quitar las actuales', () => {
-    const p = construirPromptEstable({ ...conNuevos, systemRules: 'Regla del dueño.', textoPagos: 'MÉTODOS DE PAGO (configuración real):\n- x\n', pedidosDetallados: true });
+    const p = construirPromptEstable({ ...conNuevos, systemRules: 'Regla del dueño.', textoPagos: 'MÉTODOS DE PAGO (datos reales):\n- x\n', pedidosDetallados: true });
     expect(p.startsWith('INSTRUCCIONES PRINCIPALES:\nRegla del dueño.')).toBe(true);
     expect(p).toContain('- NO INVENTAR: nunca inventes estados de pedidos');
     expect(p).toContain('- PAGOS: ');
     expect(p).toContain('- ESTADO DEL PEDIDO: ');
     expect(p).toContain('- UBICACIÓN: si preguntan desde dónde envían o dónde está la tienda');
-    expect(p).toContain('Si dice «no configurada», di que no tienes ese dato a la mano y ofrece un asesor.');
+    expect(p).toContain('Si dice «sin dato», di que no tienes ese dato a la mano y ofrece un asesor.');
     expect(p).toContain('Nunca inventes ciudades ni direcciones');
     expect(p).toContain('«Punto de retiro»');
     expect(p).toContain('- AVISOS: si preguntan si les avisan o notifican');
-    expect(p).toContain('«configurado pero sin canal conectado»');
-    expect(p).toContain('NO prometas ese aviso');
-    expect(p).toContain('Nunca digas «no tengo confirmación» si el bloque trae la configuración.');
+    expect(p).toContain('no des motivos técnicos ni internos');
+    expect(p).not.toContain('sin canal conectado');
+    expect(p).toContain('NO lo prometas, no digas que ya le llegó');
+    expect(p).toContain('Nunca digas «no tengo confirmación» si el bloque trae los avisos.');
     expect(reglasConfiguracion({ esRetail: true, textoUbicacion: null, textoAvisos: null })).toBe('');
   });
 });

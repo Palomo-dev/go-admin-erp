@@ -37,7 +37,7 @@ export const MOMENTOS_POR_DEFECTO: MomentosAviso = {
   recibido: { email: true, whatsapp: false },
   confirmado: { email: true, whatsapp: true },
   listo: { email: true, whatsapp: true },
-  en_camino: { email: false, whatsapp: true },
+  en_camino: { email: true, whatsapp: true },
   entregado: { email: true, whatsapp: false },
   rechazado: { email: true, whatsapp: true },
 };
@@ -190,7 +190,7 @@ export function whatsappSeEnvia(a: AvisosChat, m: MomentoAviso): boolean {
   return true;
 }
 
-/** Motivo de un aviso que no salió, en palabras (sin datos del cliente). */
+/** Motivo de un aviso que no salió, en palabras, para el equipo (sin datos del cliente). */
 export function motivoAviso(detalle: string | null | undefined): string {
   switch (detalle) {
     case 'NO_CHANNEL':
@@ -210,10 +210,34 @@ export function motivoAviso(detalle: string | null | undefined): string {
   }
 }
 
-/** Bloque `AVISOS AL CLIENTE (configuración real):` del prompt ESTABLE. */
+/** Motivos internos de la tienda: al cliente no se le cuentan (el aviso se omite). */
+const MOTIVOS_INTERNOS = new Set(['NO_CHANNEL']);
+
+/** Motivo de un aviso que no salió, dicho al cliente. `null` si es interno y no se menciona. */
+function motivoParaCliente(detalle: string | null | undefined): string | null {
+  if (detalle && MOTIVOS_INTERNOS.has(detalle)) return null;
+  switch (detalle) {
+    case 'sin_correo':
+      return 'el pedido no tiene correo';
+    case 'sin_telefono':
+      return 'el pedido no tiene teléfono';
+    case 'NO_PHONE':
+      return 'el número de WhatsApp no es válido';
+    case 'OPTED_OUT':
+      return 'pediste no recibir WhatsApp';
+    default:
+      return 'no se pudo enviar';
+  }
+}
+
+/**
+ * Bloque `AVISOS AL CLIENTE (datos reales; …):` del prompt ESTABLE. Lo lee la IA que atiende al
+ * comprador: solo dice qué le llega; ni canales sin conectar ni otros motivos internos.
+ */
 export function textoAvisosCliente(a: AvisosChat, opciones: { dominio?: string | null } = {}): string {
   const consulta = opciones.dominio ? ` en https://${opciones.dominio}/consultar-pedido` : '';
-  let s = 'AVISOS AL CLIENTE (configuración real; GoAdmin los envía solo al correo y al WhatsApp que el cliente dejó en el pedido):\n';
+  const waSi = MOMENTOS_AVISO.filter((m) => whatsappSeEnvia(a, m));
+  let s = `AVISOS AL CLIENTE (datos reales; llegan solo al correo${waSi.length ? ' y al WhatsApp' : ''} que el cliente dejó en el pedido):\n`;
 
   const correoSi = MOMENTOS_AVISO.filter((m) => correoSeEnvia(a, m));
   const correoSinEnvios = MOMENTOS_AVISO.filter((m) => a.momentos[m].correo && !correoSeEnvia(a, m));
@@ -221,26 +245,19 @@ export function textoAvisosCliente(a: AvisosChat, opciones: { dominio?: string |
     ? `- Por correo: ${unir(correoSi.map((m) => MOMENTO_PALABRAS[m]))}.\n`
     : '- Por correo: hoy no se envían avisos automáticos.\n';
   if (correoSinEnvios.length) {
-    s += `- Por correo, configurado pero sin envíos en los últimos ${a.conteos?.dias ?? DIAS_CONTEO_AVISOS} días (no lo prometas): ${unir(correoSinEnvios.map((m) => MOMENTO_PALABRAS[m]))}.\n`;
+    s += `- Por correo, sin envíos en los últimos ${a.conteos?.dias ?? DIAS_CONTEO_AVISOS} días (no lo prometas): ${unir(correoSinEnvios.map((m) => MOMENTO_PALABRAS[m]))}.\n`;
   }
-
-  const waSi = MOMENTOS_AVISO.filter((m) => whatsappSeEnvia(a, m));
-  const waEncendido = MOMENTOS_AVISO.filter((m) => a.momentos[m].whatsapp !== 'no');
-  if (waSi.length) {
-    s += `- Por WhatsApp: ${unir(waSi.map((m) => MOMENTO_PALABRAS[m]))}.\n`;
-  } else if (waEncendido.length && !a.whatsappActivo) {
-    s += '- WhatsApp: configurado pero sin canal conectado (la tienda no tiene un canal de WhatsApp activo en GoAdmin). Hoy NO sale ningún aviso automático por WhatsApp: no lo prometas.\n';
-  } else if (waEncendido.length) {
-    s += '- WhatsApp: hay canal conectado, pero los avisos recientes por WhatsApp no salieron. No lo prometas.\n';
-  } else {
-    s += '- WhatsApp: no se envían avisos automáticos por WhatsApp.\n';
-  }
+  s += waSi.length
+    ? `- Por WhatsApp: ${unir(waSi.map((m) => MOMENTO_PALABRAS[m]))}.\n`
+    : '- Por WhatsApp: hoy no se envían avisos automáticos (no los prometas ni expliques por qué).\n';
 
   const enCamino = [correoSeEnvia(a, 'en_camino') ? 'un correo' : null, whatsappSeEnvia(a, 'en_camino') ? 'un WhatsApp' : null].filter(Boolean) as string[];
   s += enCamino.length
     ? `- Cuando sale a domicilio (en camino): le llega ${unir(enCamino)}.\n`
     : `- Cuando sale a domicilio (en camino): hoy no se envía aviso automático; el cliente puede seguirlo con su número de pedido o de guía${consulta}.\n`;
-  s += '- Condiciones: el correo solo llega si el pedido tiene correo; el WhatsApp solo si tiene teléfono y la tienda tiene el canal conectado.\n';
+  s += waSi.length
+    ? '- Condiciones: el correo solo llega si el pedido tiene correo; el WhatsApp, si el pedido tiene teléfono.\n'
+    : '- Condiciones: el correo solo llega si el pedido tiene correo.\n';
   s += `- Siempre puede consultar el estado con su número de pedido o de guía${consulta}.\n`;
   return s;
 }
@@ -361,9 +378,14 @@ export async function adjuntarAvisos<T extends { id?: string | null }>(
 
 /**
  * Línea `AVISOS DE ESTE PEDIDO:` (vacía si no se leyeron). Dice qué salió y por qué canal, o por
- * qué no salió; nunca el correo ni el teléfono.
+ * qué no salió; nunca el correo ni el teléfono. Al cliente no se le cuentan los motivos internos;
+ * el equipo (`audiencia: 'interno'`, GO Assistant) los ve todos.
  */
-export function lineaAvisosPedido(p: { avisos?: AvisoDePedido[] | null; customer_email?: string | null }): string {
+export function lineaAvisosPedido(
+  p: { avisos?: AvisoDePedido[] | null; customer_email?: string | null },
+  opciones: { audiencia?: 'cliente' | 'interno' } = {},
+): string {
+  const interno = opciones.audiencia === 'interno';
   if (!Array.isArray(p.avisos)) return '';
   const partes: string[] = [];
   const vistos = new Set<string>();
@@ -376,7 +398,11 @@ export function lineaAvisosPedido(p: { avisos?: AvisoDePedido[] | null; customer
     const momento = MOMENTO_CORTO[a.moment] ?? String(a.moment || '').replace(/_/g, ' ');
     if (a.status === 'sent' || a.status === 'delivered') partes.unshift(`${canal} «${momento}» enviado`);
     else if (a.status === 'queued') partes.unshift(`${canal} «${momento}» en cola`);
-    else partes.unshift(`${canal} «${momento}» no salió (${motivoAviso(a.detail)})`);
+    else if (interno) partes.unshift(`${canal} «${momento}» no salió (${motivoAviso(a.detail)})`);
+    else {
+      const motivo = motivoParaCliente(a.detail);
+      if (motivo) partes.unshift(`${canal} «${momento}» no salió (${motivo})`);
+    }
   }
   let t = `  AVISOS DE ESTE PEDIDO: ${partes.length ? partes.join('; ') : 'ninguno registrado'}\n`;
   if ('customer_email' in p && !p.customer_email) t += '  (El pedido no tiene correo: no recibe avisos por correo.)\n';

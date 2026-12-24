@@ -48,6 +48,7 @@ import { useFormatDate } from '@/lib/context/OrganizationTimezoneContext';
 import { apiConexiones, ErrorApiConexiones, type DetalleConexion, type EventoResumen, type ItemCatalogo, type Prueba } from '@/lib/services/integrations/conexiones/clienteConexiones';
 import { TarjetaLinkMercadoPago, TarjetaOtraFormaMercadoPago } from '@/components/integraciones/conexiones-v2/TarjetasMercadoPago';
 import { ConectadoComo } from '@/components/integraciones/conexiones-v2/ConectadoComo';
+import { sePuedeProbar } from '@/components/integraciones/conexiones-v2/presentacion';
 
 type Pestana = 'resumen' | 'credenciales' | 'actividad';
 const ID_TABS = 'detalle-conexion';
@@ -222,6 +223,7 @@ export default function DetalleConexionPage() {
     { id: 'desconectar', etiqueta: t('detalle.peligro.boton', { nombre: nombreProveedor }), icono: Unplug, onSelect: () => setConfirmar('desconectar'), deshabilitada: c.estado === 'revoked', destructiva: true },
     { id: 'borrar', etiqueta: t('detalle.borrar.boton'), icono: Trash2, onSelect: () => setConfirmar('borrar'), deshabilitada: detalle.usadaPor.length > 0, motivo: detalle.usadaPor.length > 0 ? t('detalle.borrar.bloqueado') : undefined, destructiva: true },
   ];
+  const conPrueba = sePuedeProbar(c.conector, detalle.credenciales.length > 0);
   const ambiente = c.ambiente === 'production' ? t('comun.produccion') : t('comun.pruebas');
   const subtitulo = [ambiente, c.conectadaEn ? t('detalle.desde', { fecha: formatDate(c.conectadaEn) }) : null].filter(Boolean).join(' · ');
   const ultimaPrueba = c.ultimaPrueba ? t('detalle.ultimaPrueba', { fecha: formatDateTime(c.ultimaPrueba) }) : t('detalle.sinPruebas');
@@ -438,10 +440,12 @@ export default function DetalleConexionPage() {
         ]}
         volverA="/app/integraciones/conexiones"
         acciones={
-          <button type="button" className={clasesBoton({ variante: 'secundario' })} onClick={() => void probar()} disabled={probando || c.estado === 'revoked'} aria-busy={probando || undefined}>
-            <RefreshCw aria-hidden="true" className="size-4" />
-            {probando ? t('detalle.probando') : t('detalle.probar')}
-          </button>
+          conPrueba ? (
+            <button type="button" className={clasesBoton({ variante: 'secundario' })} onClick={() => void probar()} disabled={probando || c.estado === 'revoked'} aria-busy={probando || undefined}>
+              <RefreshCw aria-hidden="true" className="size-4" />
+              {probando ? t('detalle.probando') : t('detalle.probar')}
+            </button>
+          ) : undefined
         }
         // En celular (< lg) el PageHeader no se dibuja: «Probar» se repite en la fila de estado (abajo)
         // y el «⋯» del MobileHeader lleva Desconectar y Borrar (guardarraíl `accionesMovil.test.ts`).
@@ -450,16 +454,18 @@ export default function DetalleConexionPage() {
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-fg-secondary">
         <span>{ultimaPrueba} · {errores}</span>
-        <button
-          type="button"
-          className={clasesBoton({ variante: 'secundario', tamano: 'sm', className: 'lg:hidden' })}
-          onClick={() => void probar()}
-          disabled={probando || c.estado === 'revoked'}
-          aria-busy={probando || undefined}
-        >
-          <RefreshCw aria-hidden="true" className="size-4" />
-          {probando ? t('detalle.probando') : t('detalle.probar')}
-        </button>
+        {conPrueba && (
+          <button
+            type="button"
+            className={clasesBoton({ variante: 'secundario', tamano: 'sm', className: 'lg:hidden' })}
+            onClick={() => void probar()}
+            disabled={probando || c.estado === 'revoked'}
+            aria-busy={probando || undefined}
+          >
+            <RefreshCw aria-hidden="true" className="size-4" />
+            {probando ? t('detalle.probando') : t('detalle.probar')}
+          </button>
+        )}
         {activa && (
           <button type="button" className={clasesBoton({ variante: 'fantasma', tamano: 'sm' })} onClick={() => setConfirmar('pausar')}>
             <Pause aria-hidden="true" className="size-4" />

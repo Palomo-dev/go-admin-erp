@@ -1,5 +1,5 @@
 /** Presentación de Conexiones: estados honestos y explicación de errores de eventos. */
-import { accionDeTarjeta, codigoErrorEvento, estadoConexion, resultadoEvento } from '../presentacion';
+import { accionDeTarjeta, codigoErrorEvento, estadoConexion, resultadoEvento, sePuedeProbar } from '../presentacion';
 
 describe('presentación de Conexiones', () => {
   it('una conexión con errores en 24 h no se ve «Activa»', () => {
@@ -22,6 +22,12 @@ describe('presentación de Conexiones', () => {
     expect(codigoErrorEvento('prueba:sin_prueba')).toBe('sin_prueba');
     expect(codigoErrorEvento('timeout de base')).toBe('otro');
     expect(codigoErrorEvento(null)).toBeNull();
+  });
+
+  it('«Probar» no se ofrece en Mercado Pago con link sin Access Token; en las demás siempre', () => {
+    expect(sePuedeProbar('mp_link', false)).toBe(false);
+    expect(sePuedeProbar('mp_link', true)).toBe(true);
+    expect(sePuedeProbar('mp_checkout', false)).toBe(true);
   });
 
   it('acción de la tarjeta: servicio de GO Admin → ir; con conexión → ver; sin ella → conectar', () => {

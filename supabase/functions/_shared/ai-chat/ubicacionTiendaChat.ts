@@ -5,7 +5,7 @@
  *
  * SOLO lectura y SIN imports (Deno lo importa con `.ts`; Next y Jest sin extensión). El cargador
  * recibe el cliente de Supabase y filtra SIEMPRE por la organización que recibe. Nada fijo por
- * tienda: si la organización y sus sedes no tienen ciudad, el bloque dice «no configurada» y la
+ * tienda: si la organización y sus sedes no tienen ciudad, el bloque dice «sin dato» y la
  * IA no inventa (cuando se cargue en el ERP, sale sola).
  *
  * Privacidad: por defecto solo ciudad y departamento. La dirección exacta solo sale cuando la
@@ -110,21 +110,21 @@ export function armarUbicacionTienda(
 
 /**
  * Líneas para el bloque `TIENDA:` del prompt ESTABLE (cambian solo cuando cambia la configuración).
- * Siempre traen la ciudad o «no configurada», para que la IA no invente.
+ * Siempre traen la ciudad o «sin dato», para que la IA no invente.
  */
 export function textoUbicacion(u: UbicacionTienda): string {
   let s = u.ciudadTienda
     ? `- Ciudad de la tienda: ${u.ciudadTienda}${u.pais ? ` (${u.pais})` : ''}\n`
-    : '- Ciudad de la tienda: no configurada\n';
+    : '- Ciudad de la tienda: sin dato\n';
   if (u.despacho) {
     s += u.despacho.lugar
       ? `- Despachamos desde: ${u.despacho.lugar} (sede ${u.despacho.nombre})\n`
-      : `- Despachamos desde: sede ${u.despacho.nombre} (ciudad de la sede no configurada)\n`;
+      : `- Despachamos desde: sede ${u.despacho.nombre} (ciudad de la sede sin dato)\n`;
   } else if (!u.ciudadTienda) {
-    s += '- Despachamos desde: no configurada\n';
+    s += '- Despachamos desde: sin dato\n';
   }
   if (u.sedes.length > 1) {
-    const lista = u.sedes.map((x) => `${x.lugar ?? 'ciudad no configurada'} (${x.nombre}${x.principal ? ', principal' : ''})`);
+    const lista = u.sedes.map((x) => `${x.lugar ?? 'ciudad sin dato'} (${x.nombre}${x.principal ? ', principal' : ''})`);
     s += `- Sedes: ${lista.join('; ')}\n`;
   }
   for (const p of u.puntosRetiro) {

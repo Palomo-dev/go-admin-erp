@@ -521,9 +521,9 @@ export function textoContraentrega(c: ContraentregaChat): string {
   return `${partes.join('; ')}.`;
 }
 
-/** Bloque `MÉTODOS DE PAGO (configuración real):` del prompt estable. */
+/** Bloque `MÉTODOS DE PAGO (datos reales):` del prompt estable. */
 export function textoMetodosPago(p: PagosChat): string {
-  let t = 'MÉTODOS DE PAGO (configuración real):\n';
+  let t = 'MÉTODOS DE PAGO (datos reales):\n';
   t += p.opcionesDePago.length > 0
     ? `- Formas de pago que el cliente puede elegir en la tienda: ${listaConY(p.opcionesDePago.map((m) => m.name))}.\n`
     : '- La tienda no tiene formas de pago activas en la web: no ofrezcas ninguna; ofrece un asesor.\n';

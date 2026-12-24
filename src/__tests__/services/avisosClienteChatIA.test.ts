@@ -81,13 +81,13 @@ describe('armarAvisosChat + textoAvisosCliente', () => {
     expect(textoAvisosCliente(a)).toContain('- Cuando sale a domicilio (en camino): le llega un correo.');
   });
 
-  test('WhatsApp encendido sin canal activo → «configurado pero sin canal conectado» y NO se promete', () => {
+  test('WhatsApp encendido sin canal activo → NO se promete ni se cuenta el motivo', () => {
     const a = armarAvisosChat({ moments: null, guardados: false, whatsappActivo: false, conteos: contarAvisos(AVISOS_HOY) });
     expect(a.momentos.confirmado.whatsapp).toBe('sin_canal');
     const t = textoAvisosCliente(a, { dominio: 'tienda.example.com' });
-    expect(t).toContain('WhatsApp: configurado pero sin canal conectado');
-    expect(t).toContain('NO sale ningún aviso automático por WhatsApp');
-    expect(t).not.toContain('Por WhatsApp:');
+    expect(t).toContain('- Por WhatsApp: hoy no se envían avisos automáticos (no los prometas ni expliques por qué).');
+    expect(t).toContain('llegan solo al correo que el cliente dejó');
+    expect(t).not.toMatch(/canal|GoAdmin|configura/i);
     expect(t).toContain('- Por correo: cuando lo confirmamos y cuando está listo (alistado).');
     expect(t).toContain('- Cuando sale a domicilio (en camino): hoy no se envía aviso automático; el cliente puede seguirlo con su número de pedido o de guía en https://tienda.example.com/consultar-pedido.');
     // Configurado pero sin envíos recientes: no se promete.
@@ -106,15 +106,15 @@ describe('armarAvisosChat + textoAvisosCliente', () => {
   test('canal activo pero todo el WhatsApp reciente falló → no se promete', () => {
     const conteos = contarAvisos(filas(4, { moment: 'listo', channel: 'whatsapp', status: 'failed', detail: 'NO_PHONE' }));
     const t = textoAvisosCliente(armarAvisosChat({ moments: null, guardados: false, whatsappActivo: true, conteos }));
-    expect(t).toContain('los avisos recientes por WhatsApp no salieron');
-    expect(t).not.toContain('Por WhatsApp:');
+    expect(t).toContain('- Por WhatsApp: hoy no se envían avisos automáticos');
+    expect(t).not.toContain('Por WhatsApp: cuando');
   });
 
   test('todo apagado → lo dice', () => {
     const off = Object.fromEntries(['recibido', 'confirmado', 'listo', 'en_camino', 'entregado', 'rechazado'].map((m) => [m, { email: false, whatsapp: false }]));
     const t = textoAvisosCliente(armarAvisosChat({ moments: off, guardados: true, whatsappActivo: true }));
     expect(t).toContain('- Por correo: hoy no se envían avisos automáticos.');
-    expect(t).toContain('- WhatsApp: no se envían avisos automáticos por WhatsApp.');
+    expect(t).toContain('- Por WhatsApp: hoy no se envían avisos automáticos');
   });
 
   test('contarAvisos refleja NO_CHANNEL, sin datos y motivos; nunca guarda destinatarios', () => {
@@ -191,7 +191,9 @@ describe('avisos de UN pedido', () => {
     expect(reg.ops).toContainEqual(['eq', ['organization_id', 7]]);
     expect(String(reg.ops.find((o) => o[0] === 'select')?.[1][0])).not.toContain('recipient');
     const linea = lineaAvisosPedido(p);
-    expect(linea).toBe('  AVISOS DE ESTE PEDIDO: correo «confirmado» enviado; WhatsApp «confirmado» no salió (la tienda no tiene un canal de WhatsApp conectado)\n');
+    // Al cliente no se le cuenta que falta el canal; al equipo sí.
+    expect(linea).toBe('  AVISOS DE ESTE PEDIDO: correo «confirmado» enviado\n');
+    expect(lineaAvisosPedido(p, { audiencia: 'interno' })).toBe('  AVISOS DE ESTE PEDIDO: correo «confirmado» enviado; WhatsApp «confirmado» no salió (la tienda no tiene un canal de WhatsApp conectado)\n');
     expect(linea).not.toMatch(/x@y|3001112233/);
   });
 

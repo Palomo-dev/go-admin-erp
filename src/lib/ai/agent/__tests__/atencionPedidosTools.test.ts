@@ -268,12 +268,12 @@ describe('ampliación 29-nov: avisos al cliente y ubicación (siempre la organiz
     expect(sb.llamadas.find((l) => l.tabla === 'organizations')?.ops).toContainEqual(['eq', ['id', 358]]);
   });
 
-  it('consultar_ubicacion_tienda: sin ciudad → «no configurada» y dónde cargarla', async () => {
+  it('consultar_ubicacion_tienda: sin ciudad → «sin dato» y dónde cargarla', async () => {
     const r = await consultarUbicacionTienda.execute(
       ctx(sesion({ ...DATOS, organizations: [{ id: 358, city: null, state: null, country: 'Colombia' }], branches: [{ id: 543, name: 'Sucursal 543', is_main: true, is_active: true }] })),
       {},
     );
-    expect(r.message).toContain('- Ciudad de la tienda: no configurada');
+    expect(r.message).toContain('- Ciudad de la tienda: sin dato');
     expect(r.message).toContain(RUTA_SUCURSALES);
   });
 

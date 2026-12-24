@@ -108,13 +108,13 @@ export function reglasConfiguracion(e: { esRetail: boolean; textoPagos?: string 
     r += '- LOGÍSTICA: el ENVÍO de cada pedido dice cómo va (preparando, en camino, novedad con su motivo y el nuevo intento, entregado con la fecha), quién lo lleva (solo el nombre de pila o la transportadora con su enlace) y la entrega estimada. Úsalo: NUNCA digas que no tienes esa información si el pedido la trae. Si en PAGO aparece un saldo a pagar al recibir, dilo con ese valor exacto.\n';
   }
   if (e.esRetail && e.textoTiempos) {
-    r += '- TIEMPOS: si el pedido trae ENTREGA ESTIMADA con fecha, usa esa fecha. Si no, usa los TIEMPOS DE DESPACHO CONFIGURADOS como aproximados («entre X y Y días»), nunca como promesa. Si la fecha estimada ya pasó, no la presentes como futura y ofrece un asesor.\n';
+    r += '- TIEMPOS: si el pedido trae ENTREGA ESTIMADA con fecha, usa esa fecha. Si no, usa los TIEMPOS DE DESPACHO DE LA TIENDA como aproximados («entre X y Y días»), nunca como promesa. Si la fecha estimada ya pasó, no la presentes como futura y ofrece un asesor.\n';
   }
   if (e.textoUbicacion) {
-    r += '- UBICACIÓN: si preguntan desde dónde envían o dónde está la tienda, responde con «Despachamos desde» y «Ciudad de la tienda» del bloque TIENDA. Si el pedido ya existe y trae SALE DE, usa la sede de ese pedido. Si dice «no configurada», di que no tienes ese dato a la mano y ofrece un asesor. Nunca inventes ciudades ni direcciones, y no des una dirección exacta salvo que el bloque TIENDA la traiga como «Punto de retiro».\n';
+    r += '- UBICACIÓN: si preguntan desde dónde envían o dónde está la tienda, responde con «Despachamos desde» y «Ciudad de la tienda» del bloque TIENDA. Si el pedido ya existe y trae SALE DE, usa la sede de ese pedido. Si dice «sin dato», di que no tienes ese dato a la mano y ofrece un asesor. Nunca inventes ciudades ni direcciones, y no des una dirección exacta salvo que el bloque TIENDA la traiga como «Punto de retiro».\n';
   }
   if (e.textoAvisos) {
-    r += '- AVISOS: si preguntan si les avisan o notifican (por correo o WhatsApp), responde según el bloque AVISOS AL CLIENTE: qué avisos sí llegan, en qué momento y por qué canal. Si un canal dice «configurado pero sin canal conectado» o «no lo prometas», NO prometas ese aviso. Di siempre que puede consultar el estado con su número de pedido o de guía. Nunca digas «no tengo confirmación» si el bloque trae la configuración. Si el pedido trae AVISOS DE ESTE PEDIDO, di qué salió y por qué canal, sin dar el correo ni el teléfono.\n';
+    r += '- AVISOS: si preguntan si les avisan o notifican (por correo o WhatsApp), responde según el bloque AVISOS AL CLIENTE: qué avisos sí le llegan, en qué momento y por qué medio (p. ej. «Te avisamos por correo cuando confirmamos y cuando alistamos tu pedido»). Si un aviso no está entre los que llegan o el bloque dice «no lo prometas», NO lo prometas, no digas que ya le llegó y no des motivos técnicos ni internos; tampoco digas que la tienda no usa WhatsApp. En ese caso ofrece seguimiento con su número de pedido o de guía (con el enlace, si el bloque lo trae). Nunca digas «no tengo confirmación» si el bloque trae los avisos. Si el pedido trae AVISOS DE ESTE PEDIDO, di qué salió y por qué medio, sin dar el correo ni el teléfono.\n';
   }
   return r;
 }
@@ -314,7 +314,7 @@ export function construirPromptEstable(entrada: EntradaPromptEstable): string {
     const hasPickup = checkoutConfig.deliveryTypes.includes('pickup');
     const hasDelivery = checkoutConfig.deliveryTypes.some(d => d === 'delivery_own' || d === 'delivery_third_party');
     const onlyDelivery = hasDelivery && !hasPickup;
-    if (esRetail) systemPrompt += `CONFIGURACIÓN DE PEDIDOS:\n- Tipos de entrega: ${availableDeliveries}\n`;
+    if (esRetail) systemPrompt += `DATOS DE PEDIDOS:\n- Tipos de entrega: ${availableDeliveries}\n`;
     if (esRetail && checkoutConfig.shippingEnabled && hasDelivery) {
       systemPrompt += `- Costo de envío: $${checkoutConfig.shippingRate.toLocaleString()}\n- Envío gratis en compras desde: $${checkoutConfig.freeShippingThreshold.toLocaleString()}\n`;
     }
@@ -408,7 +408,7 @@ export function construirContextoDinamico(entrada: EntradaContextoDinamico): str
       contextoDinamico += `IMAGEN RECIBIDA DEL CLIENTE:\nAnálisis: ${imageAnalysis}\n\nINSTRUCCIÓN IMPORTANTE: Verifica si este producto EXISTE en la lista de PRODUCTOS de abajo. Si encuentras el mismo producto o modelo en la lista, confirma que SÍ lo tenemos disponible, muestra su precio e imagen con [IMG:url]. Si NO existe en la lista, ofrece alternativas similares del catálogo.\n\n`;
     }
 
-    contextoDinamico += `Cliente: ${customerName} | Canal: ${canal || 'chat'}\n\n`;
+    contextoDinamico += `Cliente: ${customerName} | Medio: ${canal || 'chat'}\n\n`;
 
     if (categoriesText || productsResult.text) {
       contextoDinamico += `DATOS DEL INVENTARIO REAL Y DISPONIBLE:\n\n`;

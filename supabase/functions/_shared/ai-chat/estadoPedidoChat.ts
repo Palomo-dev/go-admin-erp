@@ -511,7 +511,7 @@ export function sedeDeSalida(p: PedidoEstadoChat, envio: EnvioEstadoChat | null 
   if (id === null || id === undefined || !Array.isArray(ctx.sedes)) return null;
   const s = ctx.sedes.find((x) => Number(x.id) === Number(id));
   if (!s) return null;
-  return `sede ${s.nombre} (${s.lugar ?? 'ciudad no configurada'})`;
+  return `sede ${s.nombre} (${s.lugar ?? 'ciudad sin dato'})`;
 }
 
 export function resolverEstadoPedido(p: PedidoEstadoChat, envio: EnvioEstadoChat | null | undefined, ctx: ContextoEstadoChat): EstadoPedidoResuelto {

@@ -174,7 +174,7 @@ test('respuesta real: mismo prompt que la IA de atención, ajustes de la prueba,
   expect(sistema.content).toContain('INSTRUCCIONES PRINCIPALES:\nResponde en tono cercano.');
   expect(sistema.content).toContain('REGLAS CRÍTICAS:');
   expect(sistema.content).toContain('- Envíos: Gratis desde 150.000 en Envigado.');
-  expect(contexto.content).toContain('Cliente: Cliente | Canal: whatsapp');
+  expect(contexto.content).toContain('Cliente: Cliente | Medio: whatsapp');
   expect(usuario).toEqual({ role: 'user', content: CUERPO.query });
 
   expect(chargeAiCredits).toHaveBeenCalledTimes(1);
@@ -190,7 +190,7 @@ test('respuesta real: mismo prompt que la IA de atención, ajustes de la prueba,
 test('un canal propio se prueba con su tipo', async () => {
   const res = await POST(peticion({ ...CUERPO, canal: '0b9a8c7d-6e5f-4a3b-8c2d-1e0f9a8b7c6d' }));
   expect(res.status).toBe(200);
-  expect(generar.mock.calls[0][0].chatMessages[1].content).toContain('Canal: instagram');
+  expect(generar.mock.calls[0][0].chatMessages[1].content).toContain('Medio: instagram');
 });
 
 test('el proveedor falla: 502 `proveedor` y NO se cobra', async () => {

@@ -41,7 +41,7 @@ describe('texto del prompt', () => {
   test('org 358: 2+10 a domicilio, 2+13 por transportadora, 1 día para recoger', () => {
     const t = copia.armarTiemposChat(AJUSTES_358, 1, [{ id: 562, name: 'Sucursal 562' }]);
     expect(copia.textoTiempos(t)).toBe(
-      'TIEMPOS DE DESPACHO CONFIGURADOS (aproximados; si el pedido trae fecha estimada, manda esa fecha):\n' +
+      'TIEMPOS DE DESPACHO DE LA TIENDA (aproximados; si el pedido trae fecha estimada, manda esa fecha):\n' +
       '- Domicilio: 2 días de alistado + 10 días de entrega\n' +
       '- Envío por transportadora: 2 días de alistado + 13 días de entrega\n' +
       '- Recoger en tienda: listo en 1 día\n',

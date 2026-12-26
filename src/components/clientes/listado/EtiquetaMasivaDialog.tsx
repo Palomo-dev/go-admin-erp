@@ -134,10 +134,10 @@ export function EtiquetaMasivaDialog({
         )}
 
         <DialogFooter className="flex-col gap-2 sm:flex-row">
-          <Button variant="outline" onClick={() => onAbiertoChange(false)} disabled={procesando}>
+          <Button className="h-10" variant="outline" onClick={() => onAbiertoChange(false)} disabled={procesando}>
             {tk('comun.cancelar')}
           </Button>
-          <Button onClick={() => void aplicar()} disabled={!etiqueta.trim() || procesando}>
+          <Button className="h-10" onClick={() => void aplicar()} disabled={!etiqueta.trim() || procesando}>
             {procesando && <Loader2 aria-hidden="true" className="mr-2 size-4 animate-spin" />}
             {procesando
               ? t('etiquetaMasiva.procesando')

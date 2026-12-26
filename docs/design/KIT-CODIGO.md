@@ -920,6 +920,7 @@ Variantes de `Button`: `primary` = `primario`, `secondary` = `tinte`, `outline` 
 ### Pendiente
 
 - Altura de `ui/button` e `ui/input` (36 px; Figma 40) y `secondary` de `ui/button` (gris; Figma, tinte
-  de marca): por módulos, porque mueven pantallas en uso.
+  de marca): por módulos, porque mueven pantallas en uso. Alturas ya en 40 px con `className="h-10"`:
+  **Clientes** (2026-12-24: formulario, contactos de empresa, facturación, unificar y diálogos del listado).
 - Texto de `clasesBoton`: `sm` 13 px y `lg` 16 px, frente a 12 y 14 en `Button` `9:343`. Antes de tocarlo
   hay que leer `KbdButton` `237:76798`; el cupo del MCP de Figma se agotó en esta tanda.

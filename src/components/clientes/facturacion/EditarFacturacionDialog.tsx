@@ -351,12 +351,12 @@ export function EditarFacturacionDialog({ abierto, onAbiertoChange, organization
           error={otraFicha ? t('editar.errores.enOtraFicha', { tipo: nit ? 'NIT' : t('editar.documento') }) : mostrar('numero') ? t('editar.errores.numero') : null}
         >
           {(campo) => (
-            <Input {...campo} inputMode={nit ? 'numeric' : 'text'} autoComplete="off" value={form.numero} onChange={(e) => cambiar('numero', e.target.value)} />
+            <Input className="h-10" {...campo} inputMode={nit ? 'numeric' : 'text'} autoComplete="off" value={form.numero} onChange={(e) => cambiar('numero', e.target.value)} />
           )}
         </FormField>
         {nit && (
           <FormField etiqueta={t('editar.dv')} ayuda={t('editar.automatico')} className="max-sm:col-span-2">
-            {(campo) => <Input {...campo} value={dv ?? ''} readOnly tabIndex={-1} aria-readonly="true" className="bg-subtle" />}
+            {(campo) => <Input {...campo} value={dv ?? ''} readOnly tabIndex={-1} aria-readonly="true" className="h-10 bg-subtle" />}
           </FormField>
         )}
       </div>
@@ -389,19 +389,19 @@ export function EditarFacturacionDialog({ abierto, onAbiertoChange, organization
       {form.tipoPersona === 'company' ? (
         <>
           <FormField etiqueta={t('editar.razonSocial')} obligatorio ayuda={t('editar.razonSocialAyuda')} error={mostrar('razonSocial') ? t('editar.errores.obligatorio') : null}>
-            {(campo) => <Input {...campo} value={form.razonSocial} onChange={(e) => cambiar('razonSocial', e.target.value)} />}
+            {(campo) => <Input className="h-10" {...campo} value={form.razonSocial} onChange={(e) => cambiar('razonSocial', e.target.value)} />}
           </FormField>
           <FormField etiqueta={t('editar.nombreComercial')}>
-            {(campo) => <Input {...campo} value={form.nombreComercial} onChange={(e) => cambiar('nombreComercial', e.target.value)} />}
+            {(campo) => <Input className="h-10" {...campo} value={form.nombreComercial} onChange={(e) => cambiar('nombreComercial', e.target.value)} />}
           </FormField>
         </>
       ) : (
         <div className="grid grid-cols-2 gap-3">
           <FormField etiqueta={t('editar.nombres')} obligatorio error={mostrar('nombres') ? t('editar.errores.obligatorio') : null}>
-            {(campo) => <Input {...campo} value={form.nombres} onChange={(e) => cambiar('nombres', e.target.value)} />}
+            {(campo) => <Input className="h-10" {...campo} value={form.nombres} onChange={(e) => cambiar('nombres', e.target.value)} />}
           </FormField>
           <FormField etiqueta={t('editar.apellidos')} obligatorio error={mostrar('apellidos') ? t('editar.errores.obligatorio') : null}>
-            {(campo) => <Input {...campo} value={form.apellidos} onChange={(e) => cambiar('apellidos', e.target.value)} />}
+            {(campo) => <Input className="h-10" {...campo} value={form.apellidos} onChange={(e) => cambiar('apellidos', e.target.value)} />}
           </FormField>
         </div>
       )}
@@ -411,7 +411,7 @@ export function EditarFacturacionDialog({ abierto, onAbiertoChange, organization
         error={mostrar('correo') ? t('editar.errores.correo') : null}
         ayuda={ficha.email ? t('editar.correoAyuda', { correo: ficha.email }) : t('editar.correoAyudaSinContacto')}
       >
-        {(campo) => <Input {...campo} type="email" inputMode="email" autoComplete="off" value={form.correoFactura} onChange={(e) => cambiar('correoFactura', e.target.value)} />}
+        {(campo) => <Input className="h-10" {...campo} type="email" inputMode="email" autoComplete="off" value={form.correoFactura} onChange={(e) => cambiar('correoFactura', e.target.value)} />}
       </FormField>
 
       <FormField

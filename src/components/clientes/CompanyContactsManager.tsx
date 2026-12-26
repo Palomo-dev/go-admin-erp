@@ -576,7 +576,7 @@ function ContactRow({
               value={positionValue}
               onChange={(e) => setPositionValue(e.target.value)}
               placeholder={t('contactos.cargoPlaceholderCorto')}
-              className="h-7 text-xs max-w-[200px]"
+              className="h-8 text-xs max-w-[200px]"
               autoFocus
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
@@ -593,7 +593,7 @@ function ContactRow({
               type="button"
               size="sm"
               variant="ghost"
-              className="h-7 px-2"
+              className="px-2"
               onClick={() => {
                 onUpdatePosition(rowId, positionValue);
                 setEditingPosition(false);
@@ -738,7 +738,7 @@ function AddContactModal({
                       value={searchTerm}
                       onChange={(e) => onSearch(e.target.value)}
                       placeholder={t('contactos.buscarPlaceholder')}
-                      className="pl-9"
+                      className="h-10 pl-9"
                       autoFocus
                     />
                     {searching && (
@@ -829,6 +829,7 @@ function AddContactModal({
                     {t('contactos.cargo')}
                   </Label>
                   <Input
+                    className="h-10"
                     id="position"
                     value={newPosition}
                     onChange={(e) => onPositionChange(e.target.value)}
@@ -842,7 +843,7 @@ function AddContactModal({
                     type="button"
                     variant="outline"
                     onClick={onClose}
-                    className="flex-1"
+                    className="h-10 flex-1"
                     disabled={adding}
                   >
                     {tk('comun.cancelar')}
@@ -851,7 +852,7 @@ function AddContactModal({
                     type="button"
                     onClick={onAddExisting}
                     disabled={adding}
-                    className="flex-1 bg-blue-600 hover:bg-blue-700"
+                    className="h-10 flex-1 bg-blue-600 hover:bg-blue-700"
                   >
                     {adding ? (
                       <Loader2 className="h-4 w-4 animate-spin mr-1" />
@@ -894,6 +895,7 @@ function AddContactModal({
                       {t('contactos.nombre')} <span className="text-red-500">*</span>
                     </Label>
                     <Input
+                      className="h-10"
                       value={newPersonData.first_name}
                       onChange={(e) => onNewPersonChange({ ...newPersonData, first_name: e.target.value })}
                       placeholder={t('contactos.nombrePlaceholder')}
@@ -905,6 +907,7 @@ function AddContactModal({
                       {t('contactos.apellido')} <span className="text-red-500">*</span>
                     </Label>
                     <Input
+                      className="h-10"
                       value={newPersonData.last_name}
                       onChange={(e) => onNewPersonChange({ ...newPersonData, last_name: e.target.value })}
                       placeholder={t('contactos.apellidoPlaceholder')}
@@ -916,6 +919,7 @@ function AddContactModal({
                   <div className="space-y-1">
                     <Label className="text-sm font-medium">{t('contactos.email')}</Label>
                     <Input
+                      className="h-10"
                       type="email"
                       value={newPersonData.email}
                       onChange={(e) => onNewPersonChange({ ...newPersonData, email: e.target.value })}
@@ -925,6 +929,7 @@ function AddContactModal({
                   <div className="space-y-1">
                     <Label htmlFor="new-contact-phone" className="text-sm font-medium">{t('contactos.telefono')}</Label>
                     <PhoneInput
+                      tamano="md"
                       id="new-contact-phone"
                       value={newPersonData.phone}
                       onChange={(v) => onNewPersonChange({ ...newPersonData, phone: v })}
@@ -938,7 +943,7 @@ function AddContactModal({
                     <select
                       value={newPersonData.document_type}
                       onChange={(e) => onNewPersonChange({ ...newPersonData, document_type: e.target.value })}
-                      className="h-10 w-full rounded-md border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 px-3 py-2 text-sm"
+                      className="h-10 w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 px-3 py-2 text-sm"
                     >
                       <option value="national_id">{t('contactos.tiposDocumento.cedula')}</option>
                       <option value="tax_id">NIT</option>
@@ -950,6 +955,7 @@ function AddContactModal({
                   <div className="space-y-1">
                     <Label className="text-sm font-medium">{t('contactos.numeroDocumento')}</Label>
                     <Input
+                      className="h-10"
                       value={newPersonData.document_number}
                       onChange={(e) => onNewPersonChange({ ...newPersonData, document_number: e.target.value })}
                       placeholder={t('contactos.numeroDocumentoPlaceholder')}
@@ -972,6 +978,7 @@ function AddContactModal({
                 <div className="space-y-1">
                   <Label className="text-sm font-medium">{t('contactos.cargo')}</Label>
                   <Input
+                    className="h-10"
                     value={newPosition}
                     onChange={(e) => onPositionChange(e.target.value)}
                     placeholder={t('contactos.cargoPlaceholder')}
@@ -984,7 +991,7 @@ function AddContactModal({
                   type="button"
                   variant="outline"
                   onClick={onClose}
-                  className="flex-1"
+                  className="h-10 flex-1"
                   disabled={adding}
                 >
                   {tk('comun.cancelar')}
@@ -993,7 +1000,7 @@ function AddContactModal({
                   type="button"
                   onClick={onAddNew}
                   disabled={adding}
-                  className="flex-1 bg-blue-600 hover:bg-blue-700"
+                  className="h-10 flex-1 bg-blue-600 hover:bg-blue-700"
                 >
                   {adding ? (
                     <Loader2 className="h-4 w-4 animate-spin mr-1" />

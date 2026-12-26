@@ -18,7 +18,7 @@ import { useFormatDate } from '@/lib/context/OrganizationTimezoneContext';
 import { apiConexiones, type ConexionResumen, type ItemCatalogo } from '@/lib/services/integrations/conexiones/clienteConexiones';
 import type { GrupoCatalogo } from '@/lib/services/integrations/conexiones/catalogoConexiones';
 import { LogoServicio } from './logos';
-import { estadoConexion } from './presentacion';
+import { estadoConexion, sePuedeProbar } from './presentacion';
 import { filtrarConexiones, type Filtros } from './filtrosConexiones';
 
 export interface PestanaMisConexionesProps {
@@ -138,8 +138,10 @@ export function PestanaMisConexiones({ conexiones, catalogo, cargando, error, bu
   const acciones = (c: ConexionResumen): AccionFila[] => {
     const lista: AccionFila[] = [
       { id: 'ver', etiqueta: t('misConexiones.accion.ver'), icono: Eye, onSelect: () => router.push(`/app/integraciones/conexiones/${c.id}`) },
-      { id: 'probar', etiqueta: t('misConexiones.accion.probar'), icono: PlugZap, onSelect: () => void probar(c), deshabilitada: ocupada === c.id },
     ];
+    if (sePuedeProbar(c.conector, c.credencial !== null)) {
+      lista.push({ id: 'probar', etiqueta: t('misConexiones.accion.probar'), icono: PlugZap, onSelect: () => void probar(c), deshabilitada: ocupada === c.id });
+    }
     if (c.estado === 'paused') {
       lista.push({ id: 'reanudar', etiqueta: t('misConexiones.accion.reanudar'), icono: Play, onSelect: () => void cambiarEstado(c, 'reanudar'), deshabilitada: ocupada === c.id });
     } else if (c.estado === 'connected' || c.estado === 'error') {

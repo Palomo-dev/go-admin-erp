@@ -5,6 +5,7 @@
 import type { TonoBadge } from '@/components/kit';
 import type { EstadoCatalogo, GrupoCatalogo, ItemCatalogo } from '@/lib/services/integrations/conexiones/catalogoConexiones';
 import type { EventoResumen } from '@/lib/services/integrations/conexiones/clienteConexiones';
+import { METODO_PAGO_LINK } from '@/lib/pagos/pagoLinkMercadoPago';
 
 export const TONO_ESTADO_CATALOGO: Record<EstadoCatalogo, TonoBadge> = {
   conectado: 'exito',
@@ -22,6 +23,14 @@ export function estadoConexion(status: string, necesitaAtencion: boolean): { cla
   if (status === 'error') return { clave: 'revisar', tono: 'peligro' };
   if (necesitaAtencion) return { clave: 'conErrores', tono: 'advertencia' };
   return { clave: 'activa', tono: 'exito' };
+}
+
+/**
+ * ¿Tiene sentido «Probar»? «Mercado Pago con link» se prueba con su Access Token, que es opcional:
+ * sin él no hay nada que preguntarle al proveedor y el botón no se ofrece.
+ */
+export function sePuedeProbar(conector: string, tieneLlave: boolean): boolean {
+  return conector !== METODO_PAGO_LINK || tieneLlave;
 }
 
 /** Resultado de un evento → clave i18n `actividad.resultado.*` y tono. */

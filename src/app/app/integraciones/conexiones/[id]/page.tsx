@@ -49,6 +49,7 @@ import { apiConexiones, ErrorApiConexiones, type DetalleConexion, type EventoRes
 import { TarjetaLinkMercadoPago, TarjetaOtraFormaMercadoPago } from '@/components/integraciones/conexiones-v2/TarjetasMercadoPago';
 import { ConectadoComo } from '@/components/integraciones/conexiones-v2/ConectadoComo';
 import { sePuedeProbar } from '@/components/integraciones/conexiones-v2/presentacion';
+import { tiendaReenviaAlErp } from '@/lib/services/integrations/conexiones/urlsWebhook';
 
 type Pestana = 'resumen' | 'credenciales' | 'actividad';
 const ID_TABS = 'detalle-conexion';
@@ -332,7 +333,7 @@ export default function DetalleConexionPage() {
     <Tarjeta titulo={t('detalle.webhook.titulo')} descripcion={t('detalle.webhook.descripcion', { nombre: nombreProveedor })}>
       <div className="flex flex-col gap-3">
         <CampoCopiar valor={detalle.webhookUrl} etiquetaCopiar={t('comun.copiar')} etiquetaCopiado={t('comun.copiado')} />
-        {detalle.webhookOrigen === 'tienda' && <p className="text-[13px] leading-[18px] text-fg-secondary">{t('webhookWompi.dominioTienda')}</p>}
+        {detalle.webhookOrigen === 'tienda' && tiendaReenviaAlErp(c.conector) && <p className="text-[13px] leading-[18px] text-fg-secondary">{t('webhookWompi.dominioTienda')}</p>}
         {detalle.webhookSinDominio && (
           <AvisoTonal tono="advertencia" titulo={t('webhookWompi.sinDominioTitulo')} descripcion={t('webhookWompi.sinDominioDescripcion', { nombre: nombreProveedor })} />
         )}

@@ -7,7 +7,7 @@
 import fs from 'fs';
 import path from 'path';
 import { crearBaseFalsa, type Fila } from './baseFalsa';
-import { hostPrincipalVerificado, RUTA_WEBHOOK_WOMPI_TIENDA, usaDominioDeTienda, webhookDeConexion } from '../urlsWebhook';
+import { hostPrincipalVerificado, RUTA_WEBHOOK_WOMPI_TIENDA, tiendaReenviaAlErp, usaDominioDeTienda, webhookDeConexion } from '../urlsWebhook';
 import { detalleConexion, guardarLlaves } from '../conexiones.server';
 
 const ORG = 7;
@@ -95,7 +95,17 @@ describe('webhookDeConexion', () => {
     expect(webhookDeConexion('payu_co', 'tienda-ejemplo.co', ERP)).toEqual({ url: `${ERP}/api/integrations/payu/webhook`, origen: 'erp', sinDominioVerificado: false });
     expect(webhookDeConexion('booking_ota', 'tienda-ejemplo.co', ERP)).toEqual({ url: null, origen: null, sinDominioVerificado: false });
     expect(usaDominioDeTienda('wompi_co')).toBe(true);
-    expect(usaDominioDeTienda('mp_checkout')).toBe(false);
+    expect(usaDominioDeTienda('payu_co')).toBe(false);
+  });
+  it('Mercado Pago con dominio → la URL de la tienda; sin él, la del ERP y sin el aviso de Wompi/Bold', () => {
+    expect(webhookDeConexion('mp_checkout', 'tienda-ejemplo.co', ERP)).toEqual({ url: 'https://tienda-ejemplo.co/api/webhooks/mercadopago', origen: 'tienda', sinDominioVerificado: false });
+    expect(webhookDeConexion('mp_checkout', null, ERP)).toEqual({ url: `${ERP}/api/integrations/mercadopago/webhook`, origen: 'erp', sinDominioVerificado: false });
+  });
+  it('la nota «pasa a GO Admin los del punto de venta» solo aplica a los que se reenvían', () => {
+    expect(['wompi_co', 'bold_link', 'bold_pos'].every(tiendaReenviaAlErp)).toBe(true);
+    expect(tiendaReenviaAlErp('mp_checkout')).toBe(false);
+    expect(tiendaReenviaAlErp('payu_co')).toBe(false);
+    expect(tiendaReenviaAlErp(null)).toBe(false);
   });
 });
 

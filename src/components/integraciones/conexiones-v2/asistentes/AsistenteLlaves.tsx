@@ -17,6 +17,7 @@ import { SelectorSucursalesMetodoPago } from '@/components/finanzas/metodos-pago
 import { getOrganizationId } from '@/lib/hooks/useOrganization';
 import { apiConexiones, ErrorApiConexiones, type ItemCatalogo, type Prueba } from '@/lib/services/integrations/conexiones/clienteConexiones';
 import { LLAVES, prefijoEsperado, validarFormatoLlaves, type Ambiente, type ErrorFormato } from '@/lib/services/integrations/conexiones/definicionesLlaves';
+import { tiendaReenviaAlErp } from '@/lib/services/integrations/conexiones/urlsWebhook';
 import { CampoCopiar, ListaNumerada, MarcoAsistente, type BotonMarco } from './MarcoAsistente';
 import { claveFalloPrueba, estadoTrasPrueba, pasoAnterior, pasosLlaves, pasoSiguiente, usoInicialLlaves, verificacionesDePrueba, type EstadoPruebaUI, type PasoLlaves, type UsoLlaves } from './pasosLogica';
 import { useNombreServicio } from './useNombreServicio';
@@ -396,7 +397,7 @@ export function AsistenteLlaves({ item, abierto, onCerrar, onConectado, conexion
         ) : (
           <AvisoTonal tono="advertencia" titulo={t('asistente.llaves.webhook.sinUrl')} />
         )}
-        {webhookUrl && webhookOrigen === 'tienda' && <p className="text-[13px] leading-[18px] text-fg-secondary">{t('webhookWompi.dominioTienda')}</p>}
+        {webhookUrl && webhookOrigen === 'tienda' && tiendaReenviaAlErp(def.conector) && <p className="text-[13px] leading-[18px] text-fg-secondary">{t('webhookWompi.dominioTienda')}</p>}
         {webhookUrl && webhookSinDominio && (
           <AvisoTonal tono="advertencia" titulo={t('webhookWompi.sinDominioTitulo')} descripcion={t('webhookWompi.sinDominioDescripcion', { nombre })} />
         )}

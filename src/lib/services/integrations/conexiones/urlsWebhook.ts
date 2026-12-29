@@ -57,12 +57,28 @@ export const RUTA_WEBHOOK_WOMPI_TIENDA = '/api/webhooks/wompi_co';
  */
 export const RUTA_WEBHOOK_BOLD_TIENDA = '/api/webhooks/bold';
 
+/**
+ * Receptor de Mercado Pago en la tienda (2026-12-28). Es el que confirma los pedidos web; cada cobro
+ * de la tienda ya le avisa ahí por su propia `notification_url`. El del ERP solo anota el evento, y
+ * exige la clave secreta del webhook. Aquí no hay reenvío al ERP: no tiene cobros que confirmar.
+ */
+export const RUTA_WEBHOOK_MERCADOPAGO_TIENDA = '/api/webhooks/mercadopago';
+
 /** Conectores cuya URL de eventos es la de la tienda cuando la organización tiene dominio. */
 const POR_DOMINIO_DE_TIENDA: Readonly<Record<string, string>> = {
   wompi_co: RUTA_WEBHOOK_WOMPI_TIENDA,
   bold_link: RUTA_WEBHOOK_BOLD_TIENDA,
   bold_pos: RUTA_WEBHOOK_BOLD_TIENDA,
+  mp_checkout: RUTA_WEBHOOK_MERCADOPAGO_TIENDA,
 };
+
+/**
+ * ¿La tienda le pasa al ERP los cobros que no son suyos? Wompi y Bold sí. Mercado Pago no: por eso
+ * no lleva la nota del reenvío ni el aviso de «sin dominio» (sus pagos web se confirman igual).
+ */
+export function tiendaReenviaAlErp(connectorCode: string | null | undefined): boolean {
+  return usaDominioDeTienda(connectorCode) && connectorCode !== 'mp_checkout';
+}
 
 export function usaDominioDeTienda(connectorCode: string | null | undefined): boolean {
   return !!connectorCode && connectorCode in POR_DOMINIO_DE_TIENDA;
@@ -97,7 +113,8 @@ export interface WebhookDeConexion {
 /**
  * URL que se le muestra a la organización para pegar en el proveedor. Wompi con dominio
  * principal verificado → `https://{dominio}/api/webhooks/wompi_co`; sin él, la del ERP (como
- * antes) marcada `sinDominioVerificado`. Bold, igual con `/api/webhooks/bold`. El resto, sin cambios.
+ * antes) marcada `sinDominioVerificado`. Bold, igual con `/api/webhooks/bold`. Mercado Pago, con
+ * `/api/webhooks/mercadopago` y sin esa marca. El resto, sin cambios.
  */
 export function webhookDeConexion(
   connectorCode: string | null | undefined,
@@ -108,5 +125,5 @@ export function webhookDeConexion(
   const host = hostPrincipal ? hostSitio([{ host: hostPrincipal, domain_type: 'custom_domain', status: 'verified', is_primary: true, is_active: true }], null) : null;
   if (rutaTienda && host) return { url: `https://${host}${rutaTienda}`, origen: 'tienda', sinDominioVerificado: false };
   const url = urlWebhookDeConector(connectorCode, origen);
-  return { url, origen: url ? 'erp' : null, sinDominioVerificado: !!rutaTienda && !!url };
+  return { url, origen: url ? 'erp' : null, sinDominioVerificado: !!url && tiendaReenviaAlErp(connectorCode) };
 }

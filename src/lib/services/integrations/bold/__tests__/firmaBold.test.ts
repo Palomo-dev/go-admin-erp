@@ -104,7 +104,7 @@ describe('URL de eventos de Bold', () => {
     });
   });
 
-  it('Mercado Pago sigue con la del ERP: la tienda manda su propia URL en cada pago', () => {
-    expect(usaDominioDeTienda('mp_checkout')).toBe(false);
+  it('Mercado Pago también muestra la de la tienda (2026-12-28), que es la que confirma sus pagos', () => {
+    expect(usaDominioDeTienda('mp_checkout')).toBe(true);
   });
 });
